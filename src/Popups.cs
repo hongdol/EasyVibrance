@@ -77,7 +77,7 @@ namespace EasyVibrance
             body.Margin=new Thickness(0,8,0,0);
             body.TextWrapping=TextWrapping.Wrap;
             stack.Children.Add(body);
-            toast=Floating(Root.Resources,stack,365);
+            toast=Floating(Root?.Resources ?? new ResourceDictionary(),stack,365);
             toast.ShowActivated=false;
             toast.MouseLeftButtonDown+=(s,e)=>{ toast?.Close(); toast=null; Show(); };
             toast.SourceInitialized+=(s,e)=>{
@@ -100,8 +100,6 @@ namespace EasyVibrance
                 if (e.Button == WF.MouseButtons.Right && !disposed) OpenTray(WF.Cursor.Position);
             };
             dismiss.Tick+=(s,e)=>{ dismiss.Stop(); toast?.Close(); toast=null; };
-            Root.AddHandler(ContextMenuService.ContextMenuOpeningEvent,
-                new ContextMenuEventHandler(EditMenu),true);
         }
 
         Button Row(string title, string icon, Action click, string hint=null, bool active=false)
@@ -130,7 +128,7 @@ namespace EasyVibrance
                 items.Children.Add(Row(T("Auto"), data.autoApply ? "\uE73E" : "\uECCA",
                     ()=>run(()=>Enable(!data.autoApply)),active:data.autoApply));
                 var gamesButton=Row(T("ByGame"),"\uE7FC",()=>next(null,null,true),"›");
-                gamesButton.IsEnabled=!InDialog;
+                gamesButton.IsEnabled=!InDialog && data.Current!=null;
                 items.Children.Add(gamesButton);
                 items.Children.Add(new Border { Height=1, Background=ColorOf("#343E53"),Margin=new Thickness(6,6,6,6) });
                 items.Children.Add(Row(T("Quit"),"\uE7E8",()=>run(Quit)));
@@ -174,7 +172,7 @@ namespace EasyVibrance
             var head=Row(title,home ? "\uE790" : "\uE72B",()=>{
                 if (home) { panel.Close(); Show(); }
                 else FillTray(panel,monitor!=null ? game : null,null,monitor==null && game!=null);
-            },home ? Label("Version").Text : null);
+            },home ? (Root==null ? VersionCaption() : Label("Version").Text) : null);
             head.Background=ColorOf("#302B50");
             head.Margin=new Thickness(0,0,0,6);
             body.Children.Add(head);
@@ -189,14 +187,14 @@ namespace EasyVibrance
             AppLog.Step("tray.open");
             var work=WF.Screen.FromPoint(click).WorkingArea;
             trayPanel?.Close();
-            var panel=trayPanel=Floating(Root.Resources,new StackPanel(),350);
+            var panel=trayPanel=Floating(TrayResources(),new StackPanel(),350);
             var placement=new TrayPlacement(panel,click,work);
             panel.Opacity=0;
             panel.MaxHeight=Math.Max(1,work.Height/VisualTreeHelper.GetDpi(Window).DpiScaleY-12);
             FillTray(panel,null,null,false);
             panel.PreviewKeyDown+=(s,e)=>{ if (e.Key==Key.Escape) panel.Close(); };
             panel.Deactivated+=(s,e)=>{ if (panel.IsVisible) panel.Close(); };
-            panel.Closed+=(s,e)=>trayPanel=null;
+            panel.Closed+=(s,e)=>{ trayPanel=null; ScheduleRelease(); };
             panel.Show();
             placement.Place();
             panel.Opacity=1;
@@ -213,6 +211,7 @@ namespace EasyVibrance
                         MaxHeight=310, Content=items }
                 }
             };
+            menu.Opened+=(s,e)=>Fade(menu.Child,.5,115);
             items.PreviewKeyDown+=(s,e)=>{ if (e.Key==Key.Escape) menu.IsOpen=false; };
             return menu;
         }

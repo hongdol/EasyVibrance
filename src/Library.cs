@@ -112,28 +112,39 @@ namespace EasyVibrance
             selected = Math.Min(selected, presets.Count - 1);
         }
 
-        internal string SuggestedName(string stem)
+        internal string SuggestedName(string stem,int limit)
         {
-            string label=stem;
-            for (int number=2; presets.Any(p=>String.Equals(p.name,label,StringComparison.OrdinalIgnoreCase)); number++)
-                label=stem+" ("+number+")";
-            return label;
+            for (int number=1; ;number++)
+            {
+                string suffix=number==1 ? "" : " ("+number+")";
+                int length=Math.Min(stem.Length,limit-suffix.Length);
+                if (length>0 && Char.IsHighSurrogate(stem[length-1])) length--;
+                string label=stem.Substring(0,length).TrimEnd()+suffix;
+                if (!HasPresetName(label)) return label;
+            }
         }
 
-        internal void AddPreset(string title, bool copy=false)
+        internal bool HasPresetName(string label) =>
+            presets.Any(p=>String.Equals(label.Trim(),p.name,StringComparison.OrdinalIgnoreCase));
+
+        internal Keys NextPresetKey()
+        {
+            var key=KeyChord.Default(presets.Count);
+            return presets.Any(p=>p.Shortcut==key) ? Keys.None : key;
+        }
+
+        internal void AddPreset(string title, Look source=null)
         {
             var label=(title ?? "").Trim();
-            if (label.Length==0 || presets.Any(p=>String.Equals(label,p.name,StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException(T("BadName"));
-            var key=KeyChord.Default(presets.Count);
-            if (presets.Any(p=>p.Shortcut==key)) key=Keys.None;
-            presets.Add(copy ? Active.Duplicate(label,key) : new Look { name=label, effects=0, binding=(int)key });
+            if (label.Length==0 || HasPresetName(label)) throw new ArgumentException(T("BadName"));
+            var key=NextPresetKey();
+            presets.Add(source!=null ? source.Duplicate(label,key) : new Look { name=label, effects=0, binding=(int)key });
             selected=presets.Count-1;
         }
 
         public void NamePreset(string title, bool duplicate)
         {
-            if (duplicate) { AddPreset(title,true); return; }
+            if (duplicate) { AddPreset(title,Active); return; }
             var label=(title ?? "").Trim();
             if (label.Length==0 || presets.Any(p=>p!=Active && String.Equals(label,p.name,StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException(T("BadName"));
@@ -186,9 +197,16 @@ namespace EasyVibrance
         public string language = "ko";
         public bool autoApply = true, autoUpdates = true;
         public bool minimizeOnStart, hotkeys = true;
-        [ScriptIgnore] public Game Current => games[selectedGame];
+        public Dictionary<string,int> appKeys;
+        [ScriptIgnore] public Game Current => games.Count == 0 ? null : games[selectedGame];
 
-        public Game Match(string id) => games.Find(g => string.Equals(id, g.process, StringComparison.OrdinalIgnoreCase));
+        public Game Match(string id)
+        {
+            if (id!=null)
+                foreach (var game in games)
+                    if (String.Equals(id,game.process,StringComparison.OrdinalIgnoreCase)) return game;
+            return null;
+        }
 
         public void Configure(Game game, string title, string source)
         {
@@ -216,18 +234,24 @@ namespace EasyVibrance
             selectedGame = games.IndexOf(game);
         }
 
+        internal void RemoveCurrent()
+        {
+            if (Current == null) return;
+            games.RemoveAt(selectedGame);
+            selectedGame = Math.Max(0, Math.Min(selectedGame, games.Count - 1));
+        }
+
         public static Library Open(string path)
         {
-            if (!File.Exists(path))
-            {
-                var fresh = new Library();
-                fresh.Configure(null, null, "EscapeFromTarkov");
-                fresh.Configure(null, null, "EscapeFromTarkovArena");
-                fresh.selectedGame = 0;
-                return fresh;
-            }
-            var data = new JavaScriptSerializer().Deserialize<Library>(File.ReadAllText(path));
-            if (data?.games == null || data.selectedGame < 0 || data.selectedGame >= data.games.Count || data.games.Contains(null))
+            if (!File.Exists(path)) return new Library();
+            var json = new JavaScriptSerializer();
+            string raw = File.ReadAllText(path);
+            // An explicitly empty list is valid. A missing games property still signals a bad profile.
+            var fields = json.Deserialize<Dictionary<string,object>>(raw);
+            if (fields == null || !fields.ContainsKey("games")) throw new InvalidDataException(T("BadGames"));
+            var data = json.ConvertToType<Library>(fields);
+            if (data.games == null || data.games.Contains(null) || data.selectedGame < 0 ||
+                data.selectedGame >= Math.Max(1, data.games.Count))
                 throw new InvalidDataException(T("BadGames"));
             data.language = Locale.Normalize(data.language);
             foreach (Game g in data.games) g.Initialize(data.display);

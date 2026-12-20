@@ -1,0 +1,426 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      x:Name="Modal" Background="Transparent" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+  <Grid.Resources>
+      <Style x:Key="settingIcon" TargetType="Path">
+        <Setter Property="Stroke" Value="#B6ABFF"/><Setter Property="StrokeThickness" Value="1.7"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/><Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/><Setter Property="Width" Value="24"/>
+        <Setter Property="Height" Value="24"/><Setter Property="VerticalAlignment" Value="Top"/>
+      </Style>
+      <Geometry x:Key="KeyIcon">M1,5 H23 V19 H1 Z M5,9 H6 M9,9 H10 M13,9 H14 M17,9 H18 M5,12 H6 M9,12 H10 M13,12 H14 M17,12 H18 M8,15 H16</Geometry>
+      <Style x:Key="monitorMode" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="#C0C8DA"/><Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+          <Border x:Name="choice" Background="Transparent" CornerRadius="8" BorderThickness="1" Height="50">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Path Style="{StaticResource settingIcon}" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,0,9,0"/>
+              <ContentPresenter VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="choice" Property="Background" Value="#242B3C"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="choice" Property="Background" Value="Transparent"/>
+              <Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/>
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="choice" Property="BorderBrush" Value="#DED8FF"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="monitorSource" TargetType="ComboBox">
+        <Setter Property="Height" Value="38"/><Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="#F3F5FF"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+          <Grid>
+            <ToggleButton ClickMode="Press" Focusable="False"
+                          IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+              <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+                <Border x:Name="selector" Background="#272F42" CornerRadius="8"/>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="selector" Property="Background" Value="#39435D"/></Trigger>
+                  <Trigger Property="IsChecked" Value="True"><Setter TargetName="selector" Property="Background" Value="#393257"/></Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate></ToggleButton.Template>
+            </ToggleButton>
+            <DockPanel IsHitTestVisible="False" Margin="12,0">
+              <Path x:Name="arrow" RenderTransformOrigin="0.5,0.5" DockPanel.Dock="Right" Data="M0,0 L4,4 8,0" Stroke="#B6ABFF" StrokeThickness="1.5" VerticalAlignment="Center" Margin="8,0,0,0"/>
+              <TextBlock Text="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True"
+                   IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False">
+              <Border Width="292" Padding="6" CornerRadius="12" Background="#191F2F" BorderBrush="#46516A" BorderThickness="1">
+                <ScrollViewer MaxHeight="252" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <ItemsPresenter/>
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Grid>
+        </ControlTemplate></Setter.Value></Setter>
+        <Setter Property="ItemContainerStyle"><Setter.Value>
+          <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#EAEFFF"/><Setter Property="ToolTip" Value="{Binding}"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+              <Border x:Name="option" Background="Transparent" CornerRadius="7" Height="36" Padding="10,0">
+                <TextBlock Text="{TemplateBinding Content}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#72EBD4"/><Setter TargetName="option" Property="Background" Value="#183238"/></Trigger>
+                <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="option" Property="Background" Value="#393257"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+          </Style>
+        </Setter.Value></Setter>
+      </Style>
+      <Style x:Key="dialogHeader" TargetType="Border">
+        <Setter Property="CornerRadius" Value="19,19,0,0"/>
+        <Setter Property="Padding" Value="28,23,24,22"/>
+        <Setter Property="BorderBrush" Value="#32394F"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="Background"><Setter.Value>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.45">
+            <GradientStop Color="#2B284B" Offset="0"/><GradientStop Color="#191F2D" Offset="0.85"/>
+          </LinearGradientBrush>
+        </Setter.Value></Setter>
+      </Style>
+  </Grid.Resources>
+  <Border x:Name="EditorPanel" Visibility="Collapsed" Width="664" MaxHeight="704" VerticalAlignment="Center"
+          Style="{DynamicResource panel}" BorderBrush="#48506B" CornerRadius="20">
+    <Border.Resources>
+      <Style x:Key="editorLabel" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextWrapping" Value="Wrap"/>
+      </Style>
+    </Border.Resources>
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <Border Style="{StaticResource dialogHeader}">
+        <DockPanel>
+          <Button x:Name="EditorClose" DockPanel.Dock="Right" Style="{DynamicResource glyph}" Content="&#xE8BB;"
+                  ToolTip="{DynamicResource Loc.Close}" AutomationProperties.Name="{DynamicResource Loc.Close}"/>
+          <Border Width="40" Height="40" Background="#403970" CornerRadius="12" Margin="0,0,14,0">
+            <Path x:Name="EditorIcon" Style="{StaticResource settingIcon}" VerticalAlignment="Center" Stroke="#DBD5FF"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+            <TextBlock Style="{DynamicResource heading}" FontSize="22" Text="{Binding Text, ElementName=ModalTitle}"/>
+            <TextBlock x:Name="EditorGame" Style="{DynamicResource sub}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <ScrollViewer x:Name="EditorBody" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,20,28,22">
+          <StackPanel x:Name="GameEditor" Visibility="Collapsed">
+            <DockPanel Margin="0,0,0,12">
+              <Button x:Name="BrowseGame" DockPanel.Dock="Right" Height="38" Background="#343054"
+                      AutomationProperties.Name="{DynamicResource Loc.Browse}">
+                <StackPanel Orientation="Horizontal">
+                  <Path Data="M1,4 Q1,2 3,2 H8 L11,5 H19 Q21,5 21,7 V16 Q21,18 19,18 H3 Q1,18 1,16 Z M1,8 H21"
+                        Stroke="#C4BAFF" StrokeThickness="1.6" StrokeLineJoin="Round" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock Text="{DynamicResource Loc.Browse}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Style="{StaticResource settingIcon}" Data="M2,4 H22 V17 H2 Z M12,17 V21 M7,21 H17" Margin="0,0,10,0"/>
+                <TextBlock Style="{StaticResource editorLabel}" Text="{DynamicResource Loc.Running}"/>
+                <TextBlock x:Name="ProcessCount" Margin="9,0,0,0" Style="{DynamicResource sub}" Foreground="#BEB3FF"/>
+              </StackPanel>
+            </DockPanel>
+            <Border Background="#10141E" BorderThickness="1" CornerRadius="12" BorderBrush="#343E55">
+              <StackPanel>
+                <Border Padding="10,7" BorderThickness="0,0,0,1" BorderBrush="#30384D">
+                  <DockPanel>
+                    <Button x:Name="RefreshProcesses" Style="{DynamicResource glyph}" DockPanel.Dock="Right" Content="&#xE72C;"
+                            ToolTip="{DynamicResource Loc.Refresh}" AutomationProperties.Name="{DynamicResource Loc.Refresh}"/>
+                    <Path Data="M1,8 A7,7 0 1 0 15,8 A7,7 0 1 0 1,8 M13,13 L19,19" Stroke="#B6ABFF" StrokeThickness="1.7"
+                          VerticalAlignment="Center" Margin="5,0,0,0"/>
+                    <Grid>
+                      <TextBox x:Name="ProcessQuery" AutomationProperties.Name="{DynamicResource Loc.ProcessSearch}"
+                               Height="34" Background="Transparent" BorderBrush="Transparent" MaxLength="128"/>
+                      <TextBlock x:Name="QueryHint" Style="{DynamicResource inputHint}" Text="{DynamicResource Loc.ProcessSearch}"/>
+                    </Grid>
+                  </DockPanel>
+                </Border>
+                <Grid Height="184" Margin="6">
+                  <ListBox x:Name="ProcessResults" AutomationProperties.Name="{DynamicResource Loc.Running}"/>
+                  <StackPanel x:Name="ProcessMessage" VerticalAlignment="Center" Margin="26,0" IsHitTestVisible="False">
+                    <TextBlock x:Name="ProcessMessageIcon" Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="25"
+                               Foreground="#B6ABFF" Margin="0,0,0,10" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="ProcessHint" TextAlignment="Center" LineHeight="21" TextWrapping="Wrap" Foreground="#C5CDE4"/>
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="{DynamicResource Loc.GameSource}" Style="{StaticResource editorLabel}" Margin="0,18,0,8"/>
+            <DockPanel>
+              <Border x:Name="GamePicture" Width="42" Height="42" CornerRadius="9" Background="#262D40" Margin="0,0,10,0"
+                      Padding="7"/>
+              <Grid>
+                <TextBox x:Name="GameFile" MaxLength="2048" Height="42" AutomationProperties.Name="{DynamicResource Loc.GameSource}"/>
+                <TextBlock x:Name="SourceHint" Style="{DynamicResource inputHint}" Text="{DynamicResource Loc.GameHint}"/>
+              </Grid>
+            </DockPanel>
+            <TextBlock Style="{StaticResource editorLabel}" Margin="0,15,0,8" Text="{DynamicResource Loc.OptionalName}"/>
+            <Grid>
+              <TextBox x:Name="GameNameInput" MaxLength="80" AutomationProperties.Name="{DynamicResource Loc.OptionalName}"/>
+              <TextBlock x:Name="TitleHint" Style="{DynamicResource inputHint}" Text="{DynamicResource Loc.AutomaticName}"/>
+            </Grid>
+          </StackPanel>
+          <StackPanel x:Name="UpdateEditor" Visibility="Collapsed" Margin="0,4,0,2">
+            <DockPanel>
+              <Border DockPanel.Dock="Right" VerticalAlignment="Center" Background="#252C40" CornerRadius="14" Padding="13,6">
+                <TextBlock x:Name="InstalledVersion" FontWeight="SemiBold" Foreground="#CBC2FF" FontSize="14"/>
+              </Border>
+              <Image x:Name="UpdateLogo" Width="52" Height="52" Margin="0,0,14,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="EasyVibrance" FontSize="19" FontWeight="Bold"/>
+                <TextBlock Text="GitHub / hongdol / EasyVibrance" Style="{DynamicResource sub}" Margin="0,3,0,0"/>
+              </StackPanel>
+            </DockPanel>
+            <Border Margin="0,22,0,18" Background="#101520" BorderBrush="#30394E" BorderThickness="1" CornerRadius="14" Padding="20">
+              <StackPanel>
+                <DockPanel>
+                  <Border x:Name="UpdateMark" VerticalAlignment="Top" Width="46" Height="46" CornerRadius="23" Margin="0,0,16,0">
+                    <Path x:Name="UpdateSymbol" Style="{StaticResource settingIcon}" VerticalAlignment="Center" StrokeThickness="2"/>
+                  </Border>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="UpdateHeadline" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="UpdateDetail" TextWrapping="Wrap" LineHeight="21" Foreground="#B1BDD6" Margin="0,5,0,0"/>
+                  </StackPanel>
+                </DockPanel>
+                <ProgressBar x:Name="UpdateProgress" Visibility="Collapsed" Height="6" Margin="0,17,0,0" Maximum="100"
+                             AutomationProperties.Name="{DynamicResource Loc.Updates}">
+                  <ProgressBar.Template><ControlTemplate TargetType="ProgressBar">
+                    <Grid x:Name="PART_Track" Background="#343A53">
+                      <Border x:Name="PART_Indicator" Background="#67E7CF" HorizontalAlignment="Left" CornerRadius="3"/>
+                    </Grid>
+                  </ControlTemplate></ProgressBar.Template>
+                </ProgressBar>
+              </StackPanel>
+            </Border>
+            <DockPanel>
+              <Border DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" CornerRadius="9" Background="#222B3A" Padding="12,7">
+                <TextBlock x:Name="UpdateMode" FontWeight="SemiBold" FontSize="13"/>
+              </Border>
+              <StackPanel>
+                <TextBlock Style="{StaticResource editorLabel}" Text="{DynamicResource Loc.AutoUpdate}"/>
+                <TextBlock x:Name="UpdatePolicy" Style="{DynamicResource sub}" Foreground="#B1BDD6" LineHeight="20" Margin="0,6,0,0" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DockPanel>
+          </StackPanel>
+          <StackPanel x:Name="PresetEditor" Visibility="Collapsed">
+            <DockPanel Margin="0,1,0,9">
+              <TextBlock x:Name="NameCount" DockPanel.Dock="Right" Style="{DynamicResource sub}"/>
+              <TextBlock Text="{DynamicResource Loc.PresetName}" Style="{StaticResource editorLabel}"/>
+            </DockPanel>
+            <TextBox x:Name="PresetInput" Height="44" FontSize="15" MaxLength="80" AutomationProperties.Name="{DynamicResource Loc.PresetName}"/>
+            <Border Background="#101520" BorderBrush="#30394E" BorderThickness="1" CornerRadius="14" Padding="18,15" Margin="0,20,0,0">
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock x:Name="EffectCount" DockPanel.Dock="Right" Margin="16,0,0,0" Foreground="#72EBD4" Style="{DynamicResource sub}"/>
+                  <TextBlock x:Name="PreviewName" Style="{StaticResource editorLabel}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <TextBlock x:Name="PresetHint" Foreground="#ADB7D0" TextWrapping="Wrap" LineHeight="20" Margin="0,4,0,14"/>
+                <UniformGrid x:Name="EffectPreview" Columns="4" Rows="1" Margin="-4,0"/>
+                <Border Background="#2D3549" Height="1" Margin="0,16,0,11"/>
+                <DockPanel>
+                  <Path Style="{StaticResource settingIcon}" Data="M2,4 H22 V17 H2 Z M12,17 V21 M7,21 H17" Margin="0,0,10,0"/>
+                  <TextBlock Style="{DynamicResource sub}" Text="{DynamicResource Loc.Target}" Margin="0,0,12,0"/>
+                  <TextBlock x:Name="PreviewScreens" TextAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <DockPanel Margin="0,10,0,0">
+                  <Path Style="{StaticResource settingIcon}" Data="{StaticResource KeyIcon}" Margin="0,0,10,0"/>
+                  <TextBlock Style="{DynamicResource sub}" Text="{DynamicResource Loc.PresetKey}" Margin="0,0,12,0"/>
+                  <TextBlock x:Name="PreviewKey" Foreground="#C9C0FF" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Right"/>
+                </DockPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel x:Name="ShortcutEditor" Visibility="Collapsed">
+            <DockPanel Margin="0,2,0,14">
+              <TextBlock x:Name="SavedKey" DockPanel.Dock="Right" Style="{DynamicResource sub}" Margin="14,0,0,0" MaxWidth="310" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="ShortcutPreset" Style="{StaticResource editorLabel}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+            <Border x:Name="KeyCapture" CornerRadius="14" Background="#121628" BorderThickness="1" BorderBrush="#7766D1"
+                    Padding="18,25,18,21" Focusable="True" Cursor="Hand" AutomationProperties.Name="{DynamicResource Loc.Bind}">
+              <StackPanel>
+                <WrapPanel x:Name="KeyCaps" HorizontalAlignment="Center" VerticalAlignment="Center" MinHeight="54"/>
+                <TextBlock x:Name="CaptureHint" Foreground="#C2C9E0" TextAlignment="Center" TextWrapping="Wrap" LineHeight="21" Margin="0,16,0,0"/>
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="ShortcutNote" Foreground="#FFD090" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="21"/>
+          </StackPanel>
+          <StackPanel x:Name="MonitorEditor" Visibility="Collapsed">
+            <DockPanel Margin="0,0,0,14">
+              <TextBlock x:Name="TargetCount" DockPanel.Dock="Right" Style="{DynamicResource sub}" Foreground="#72EBD4" Margin="14,0,0,0"/>
+              <TextBlock x:Name="MonitorPreset" Style="{StaticResource editorLabel}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+            <Border Padding="4" CornerRadius="12" BorderThickness="1" BorderBrush="#30374A" Background="#0E121D">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Border x:Name="ModeMarker" CornerRadius="8" Background="#393261" BorderBrush="#8876EB" BorderThickness="1" IsHitTestVisible="False"/>
+                <UniformGrid Grid.ColumnSpan="3" x:Name="MonitorModes" Columns="3" Rows="1">
+                  <RadioButton x:Name="PrimaryOnly" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.Primary}"
+                               Tag="M2,4 H22 V17 H2 Z M12,17 V21 M7,21 H17 M9,10 L11,12 15,8"/>
+                  <RadioButton x:Name="AllDisplays" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.AllScreens}"
+                               Tag="M1,4 H14 V14 H1 Z M6,14 V17 M3,17 H9 M17,8 H23 V18 H11 V17 M17,18 V21 M14,21 H20"/>
+                  <RadioButton x:Name="PickDisplays" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.PickScreens}"
+                               Tag="M2,5 L4,7 8,3 M12,5 H22 M2,12 L4,14 8,10 M12,12 H22 M2,19 L4,21 8,17 M12,19 H22"/>
+                </UniformGrid>
+              </Grid>
+            </Border>
+            <TextBlock x:Name="ModeHint" TextWrapping="Wrap" Foreground="#B7C0D8" LineHeight="21" Margin="1,12,0,10"/>
+            <StackPanel x:Name="MonitorRows"/>
+          </StackPanel>
+          <TextBlock Text="{Binding Text, ElementName=Error}" TextWrapping="Wrap" Foreground="#FF9A9F" LineHeight="20">
+            <TextBlock.Style><Style TargetType="TextBlock">
+              <Setter Property="Margin" Value="0,10,0,0"/>
+              <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+            </Style></TextBlock.Style>
+          </TextBlock>
+        </StackPanel>
+      </ScrollViewer>
+      <Border Grid.Row="2" Background="#131823" BorderBrush="#303749" BorderThickness="0,1,0,0" CornerRadius="0,0,19,19" Padding="28,17">
+        <DockPanel>
+          <Button x:Name="EditorSubmit" DockPanel.Dock="Right" Style="{DynamicResource primary}" MinWidth="114" Height="40"/>
+          <Button x:Name="EditorCancel" DockPanel.Dock="Right" MinWidth="92" Height="40" Margin="0,0,10,0"/>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="ClearPresetKey" Height="40" Visibility="Collapsed" Background="#252C3E"
+                    Content="{DynamicResource Loc.Unbind}"/>
+            <Button x:Name="IdentifyScreens" Height="40" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource Loc.Identify}">
+              <StackPanel Orientation="Horizontal">
+                <Path Data="M1,1 H19 V14 H1 Z M10,14 V18 M6,18 H14 M8,6 L10,4 V11" Stroke="#BEB4FF"
+                      StrokeThickness="1.6" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock Text="{DynamicResource Loc.Identify}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Border>
+  <Border x:Name="SettingsPanel" Visibility="Collapsed" Width="616" VerticalAlignment="Center"
+          Style="{DynamicResource panel}" BorderBrush="#48506B" CornerRadius="20">
+    <Border.Resources>
+      <Style x:Key="settingName" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="#F4F5FF"/><Setter Property="TextWrapping" Value="Wrap"/>
+      </Style>
+      <Style x:Key="settingNote" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14"/><Setter Property="LineHeight" Value="21"/>
+        <Setter Property="Foreground" Value="#ADB7D0"/><Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="0,5,0,0"/>
+      </Style>
+      <Style x:Key="settingSwitch" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+          <Border x:Name="row" Background="Transparent" CornerRadius="10" BorderThickness="1" Padding="11,10">
+            <DockPanel>
+              <Border x:Name="rail" DockPanel.Dock="Right" Margin="20,0,0,0" VerticalAlignment="Center"
+                      Background="#505871" CornerRadius="12" Width="44" Height="24">
+                <Grid>
+                  <Border x:Name="accent" Background="#65E6CC" CornerRadius="12" Opacity="0"/>
+                  <Grid x:Name="knob" Width="16" Height="16" HorizontalAlignment="Left" Margin="4,0">
+                    <Ellipse Fill="#EDF0FA"/>
+                    <Ellipse x:Name="ink" Fill="#123132" Opacity="0"/>
+                  </Grid>
+                </Grid>
+              </Border>
+              <ContentPresenter/>
+            </DockPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="accent" Property="Opacity" Value="1"/>
+              <Setter TargetName="ink" Property="Opacity" Value="1"/>
+              <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="#202638"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="row" Property="BorderBrush" Value="#A697FA"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+      </Style>
+    </Border.Resources>
+    <StackPanel>
+      <Border Style="{StaticResource dialogHeader}">
+        <DockPanel>
+          <Button x:Name="CloseSettings" DockPanel.Dock="Right" Style="{DynamicResource glyph}" Content="&#xE8BB;"
+                  ToolTip="{DynamicResource Loc.Close}" AutomationProperties.Name="{DynamicResource Loc.Close}"/>
+          <Border Width="40" Height="40" Background="#403970" CornerRadius="12" Margin="0,0,14,0">
+            <Path Style="{StaticResource settingIcon}" VerticalAlignment="Center" Stroke="#DBD5FF"
+                  Data="M2,7 H6 M12,7 H22 M6,7 A3,3 0 1 0 12,7 A3,3 0 1 0 6,7 M2,17 H12 M18,17 H22 M12,17 A3,3 0 1 0 18,17 A3,3 0 1 0 12,17"/>
+          </Border>
+          <TextBlock x:Name="SettingsTitle" Style="{DynamicResource heading}" FontSize="22" Text="{DynamicResource Loc.Settings}"/>
+        </DockPanel>
+      </Border>
+      <StackPanel Margin="16,0">
+        <CheckBox x:Name="StartInTray" Style="{StaticResource settingSwitch}" Margin="0,3"
+                  AutomationProperties.Name="{DynamicResource Loc.TrayStart}" AutomationProperties.HelpText="{DynamicResource Loc.TrayHelp}">
+          <DockPanel>
+            <Path Style="{StaticResource settingIcon}" Margin="0,0,12,0" Data="M12,2 V13 M7,8 L12,13 17,8 M3,12 V19 Q3,21 5,21 H19 Q21,21 21,19 V12"/>
+            <StackPanel>
+              <TextBlock Style="{StaticResource settingName}" Text="{DynamicResource Loc.TrayStart}"/>
+              <TextBlock Style="{StaticResource settingNote}" Text="{DynamicResource Loc.TrayHelp}"/>
+            </StackPanel>
+          </DockPanel>
+        </CheckBox>
+        <Border Height="1" Background="#303749" Margin="48,0,12,0"/>
+        <CheckBox x:Name="AutomaticUpdates" Style="{StaticResource settingSwitch}" Margin="0,3,0,6"
+                  AutomationProperties.Name="{DynamicResource Loc.AutoUpdate}" AutomationProperties.HelpText="{DynamicResource Loc.UpdateHelp}">
+          <DockPanel>
+            <Path Style="{StaticResource settingIcon}" Margin="0,0,12,0" Data="M3,10 A9.2,9.2 0 0 1 20.5,8 M21,3 V9 H15 M21,14 A9.2,9.2 0 0 1 3.5,16 M3,21 V15 H9"/>
+            <StackPanel>
+              <TextBlock Style="{StaticResource settingName}" Text="{DynamicResource Loc.AutoUpdate}"/>
+              <TextBlock Style="{StaticResource settingNote}" Text="{DynamicResource Loc.UpdateHelp}"/>
+            </StackPanel>
+          </DockPanel>
+        </CheckBox>
+        <Border Height="1" Background="#303749" Margin="12,0"/>
+        <DockPanel Margin="12,13,12,5">
+          <Button x:Name="DefaultKeys" DockPanel.Dock="Right" Content="{DynamicResource Loc.RestoreKeys}" Height="32" FontSize="13"/>
+          <Path Style="{StaticResource settingIcon}" VerticalAlignment="Center" Margin="0,0,12,0"
+                Data="M1,5 H23 V19 H1 Z M5,9 H6 M9,9 H10 M13,9 H14 M17,9 H18 M5,12 H6 M9,12 H10 M13,12 H14 M17,12 H18 M8,15 H16"/>
+          <TextBlock Style="{StaticResource settingName}" VerticalAlignment="Center" Text="{DynamicResource Loc.AppKeys}"/>
+        </DockPanel>
+        <TextBlock x:Name="ShortcutHint" FontSize="13" TextWrapping="Wrap" LineHeight="19" Margin="12,0,12,10" MinHeight="38"/>
+        <Border Margin="12,0,12,18" BorderBrush="#333B50" Background="#10151F" BorderThickness="1" CornerRadius="12" Padding="12,5,6,5">
+          <ScrollViewer x:Name="CommandScroll" Height="184" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="CommandRows" Margin="0,0,6,0"/>
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
+      <Border Background="#131823" BorderBrush="#303749" BorderThickness="0,1,0,0" CornerRadius="0,0,19,19" Padding="28,18">
+        <DockPanel>
+          <Button x:Name="SaveSettings" DockPanel.Dock="Right" Content="{DynamicResource Loc.Save}" Style="{DynamicResource primary}"
+                  MinWidth="102" Height="40" Margin="10,0,0,0"/>
+          <Button x:Name="CancelSettings" DockPanel.Dock="Right" Content="{DynamicResource Loc.Cancel}" MinWidth="90" Height="40"/>
+          <Grid>
+            <TextBlock x:Name="SettingsVersion" Style="{DynamicResource sub}"/>
+            <StackPanel x:Name="PendingSettings" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+              <Ellipse Width="7" Height="7" Fill="#FFCA82" Margin="0,0,9,0"/>
+              <TextBlock FontSize="13" Foreground="#E6C79B" Text="{DynamicResource Loc.PendingSettings}"/>
+            </StackPanel>
+          </Grid>
+        </DockPanel>
+      </Border>
+    </StackPanel>
+  </Border>
+  <Border x:Name="DialogPanel" Style="{DynamicResource panel}" Width="610" MaxHeight="700" VerticalAlignment="Center" Padding="26" BorderBrush="#444B60">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <Grid>
+        <TextBlock x:Name="ModalTitle" TextWrapping="Wrap" Margin="0,0,42,0" Style="{DynamicResource heading}" FontSize="20"/>
+        <Button x:Name="Cancel" Style="{DynamicResource glyph}" Content="&#xE8BB;" HorizontalAlignment="Right" ToolTip="{DynamicResource Loc.Close}"/>
+      </Grid>
+      <ScrollViewer x:Name="DialogBody" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,14,0,0">
+        <StackPanel x:Name="Fields"/>
+      </ScrollViewer>
+      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="92">
+        <TextBlock x:Name="Error" TextWrapping="Wrap" LineHeight="21" Foreground="#FF9A9F" Margin="0,10,0,0"/>
+      </ScrollViewer>
+      <WrapPanel Grid.Row="3" x:Name="Actions" HorizontalAlignment="Right" Margin="0,6,0,0"/>
+    </Grid>
+  </Border>
+</Grid>

@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using static EasyVibrance.Locale;
 
 namespace EasyVibrance
@@ -79,7 +78,13 @@ namespace EasyVibrance
             catch (Exception) { return null; }
         }
 
-        static bool Same(ushort[] a, ushort[] b) => a == b || (a != null && b != null && a.SequenceEqual(b));
+        static bool Same(ushort[] a, ushort[] b)
+        {
+            if (a==b) return true;
+            if (a==null || b==null || a.Length!=b.Length) return false;
+            for (int i=0;i<a.Length;i++) if (a[i]!=b[i]) return false;
+            return true;
+        }
 
         bool Save(OriginalColors state)
         {

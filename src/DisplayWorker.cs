@@ -19,7 +19,7 @@ namespace EasyVibrance
         Thread worker;
         MonitorInfo[] screens, reconnect;
         Dictionary<MonitorInfo, Look> pending;
-        bool reset, tick, busy, stop, hasWork;
+        bool reset, tick, busy, stop, hasWork, releaseRequested;
         volatile bool suspended;
         volatile int generation, topology;
         int running;
@@ -41,6 +41,7 @@ namespace EasyVibrance
                 suspended = true;
                 generation++;
                 topology++;
+                releaseRequested=false;
                 pending = null;
                 reconnect = null;
                 tick = false;
@@ -91,6 +92,26 @@ namespace EasyVibrance
             }
         }
 
+        internal bool CanReturnPages
+        {
+            get
+            {
+                lock (gate)
+                    return !stop && !suspended && worker!=null && !busy && !tick && !reset && !releaseRequested &&
+                        pending==null && reconnect==null && store!=null && store.Empty;
+            }
+        }
+
+        internal void ReleaseIdleWatcher()
+        {
+            lock (gate)
+            {
+                if (stop || suspended || worker==null || busy || reset || pending!=null || reconnect!=null) return;
+                releaseRequested=true;
+                Monitor.PulseAll(gate);
+            }
+        }
+
         public void Maintain()
         {
             lock (gate)
@@ -132,11 +153,11 @@ namespace EasyVibrance
                 {
                     Dictionary<MonitorInfo, Look> request;
                     MonitorInfo[] devices;
-                    bool restore, maintain;
+                    bool restore, maintain, release;
                     int epoch;
                     lock (gate)
                     {
-                        while (!stop && (suspended || (!reset && !tick && pending == null && reconnect == null)))
+                        while (!stop && (suspended || (!reset && !tick && !releaseRequested && pending == null && reconnect == null)))
                             Monitor.Wait(gate);
                         if (stop) break;
                         running = generation;
@@ -148,7 +169,8 @@ namespace EasyVibrance
                         pending = null;
                         restore = reset;
                         maintain = tick;
-                        tick = reset = false;
+                        release=releaseRequested && !restore && request==null && devices==null;
+                        releaseRequested=tick=reset=false;
                     }
                     try
                     {
@@ -160,6 +182,7 @@ namespace EasyVibrance
                         {
                             if (request != null) group.Apply(m => request[m]);
                             else if (maintain && !restore) group.Maintain();
+                            if (release && running==generation) store.ReleaseIdleWatcher();
                         }
                     }
                     catch (Exception e)
@@ -190,7 +213,7 @@ namespace EasyVibrance
             var timer = System.Diagnostics.Stopwatch.StartNew();
             lock (gate)
             {
-                while (busy || pending != null || reset || tick || reconnect != null)
+                while (busy || releaseRequested || pending != null || reset || tick || reconnect != null)
                 {
                     int left = milliseconds - (int)timer.ElapsedMilliseconds;
                     if (left <= 0 || !Monitor.Wait(gate, left)) return false;

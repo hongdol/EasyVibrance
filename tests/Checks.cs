@@ -152,6 +152,49 @@ namespace EasyVibrance
             }
         }
 
+        internal static void CheckFirstRun(string file)
+        {
+            try
+            {
+                var data = Library.Open(file);
+                Assert(data.games.Count==0 && data.Current==null, "no example games on first launch");
+                data.language="ja";
+                data.Write(file);
+                var restored=Library.Open(file);
+                Assert(restored.Current==null && restored.language=="ja", "save preferences before adding a game");
+                var sim=new Sim();
+                using (var session=new Session(restored,sim,sim))
+                {
+                    session.Track("Game",true);
+                    Assert(sim.shown==null && sim.target==null, "empty library does not activate a game");
+                    restored.Configure(null,"  ","Game.exe");
+                    session.Track("Game",true);
+                    Assert(restored.Current.title=="Game" && restored.Current.Active.Mask==0 &&
+                        sim.shown==restored.Current.Active, "optional game title and neutral preset");
+                    restored.RemoveCurrent();
+                    session.Track("Game",true);
+                    Assert(sim.shown==null && sim.target==null, "last game removal releases output and keys");
+                }
+                restored.Write(file);
+                Assert(Library.Open(file).Current==null, "empty library stays empty after last removal");
+                foreach (var invalid in new[] { "{}", "{\"games\":null}", "{\"games\":[],\"selectedGame\":1}" })
+                {
+                    File.WriteAllText(file,invalid);
+                    try { Library.Open(file); throw new Exception("invalid library accepted"); }
+                    catch (InvalidDataException) { Assert(true,"reject malformed empty library"); }
+                }
+                var apps = new[] { new RunningApp("Agent",""), new RunningApp("Game",""),
+                    new RunningApp("GAME","심야 경기"),new RunningApp("game.test","Arena") };
+                var list=RunningApp.Filter(apps,"").ToArray();
+                Assert(list.Length==3 && list[0].Title=="심야 경기" && list[2].Title=="",
+                    "prefer windowed processes and deduplicate case-insensitively");
+                Assert(RunningApp.Filter(apps," 경기 ").Single().FileName=="GAME.exe" &&
+                    RunningApp.Filter(apps,"Test.EXE").Single().Title=="Arena" &&
+                    !RunningApp.Filter(apps,"absent").Any(), "process search by title or executable");
+            }
+            finally { File.Delete(file); File.Delete(file+".bak"); }
+        }
+
         internal static void CheckLanguages(string file)
         {
             try
@@ -208,8 +251,22 @@ namespace EasyVibrance
         {
             if (args.Length > 0 && args[0]=="--watch")
             {
-                RecoveryGuard.Watch(args, MonitorInfo.Connected);
+                if (Environment.GetEnvironmentVariable("EV_CHECKS_WAIT_ONLY")=="1")
+                    return RecoveryGuard.WaitForOwner(args) ? 42 : 0;
+                RecoveryGuard.Watch(args,MonitorInfo.Connected);
                 return 0;
+            }
+            if (args.Length==1 && args[0]=="guard-owner")
+            {
+                Environment.SetEnvironmentVariable("EV_CHECKS_WAIT_ONLY","1");
+                var guard=new RecoveryGuard();
+                if (!guard.Ensure()) return 1;
+                Console.WriteLine(guard.WatcherProcess.Id);
+                Console.Out.Flush();
+                // End this isolated process without disposing its control pipe.
+                Console.ReadLine();
+                GC.KeepAlive(guard);
+                Environment.Exit(0);
             }
             string scratch = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Guid.NewGuid() + ".json");
             Application.EnableVisualStyles();
@@ -232,6 +289,11 @@ namespace EasyVibrance
                     HardwareChecks.Run(args[1]);
                     return 0;
                 }
+                if (args.Length==2 && (args[0]=="background" || args[0]=="window-only" || args[0]=="commit-probe"))
+                {
+                    Dashboard.MeasureBackground(scratch,Int32.Parse(args[1]),args[0]);
+                    return 0;
+                }
                 if (args.Contains("tray-start"))
                 {
                     ListChecks.TrayStart(scratch);
@@ -242,6 +304,7 @@ namespace EasyVibrance
                     Preview(scratch);
                     return 0;
                 }
+                RecoveryChecks.OwnerExit();
                 DiagnosticChecks.Log(scratch);
                 CheckAmd();
                 ListChecks.Placement();
@@ -250,8 +313,8 @@ namespace EasyVibrance
                 CheckMonitors(scratch);
                 RecoveryChecks.Run(scratch);
                 DisplayChecks.Run(scratch);
+                CheckFirstRun(scratch);
                 var db = Library.Open(scratch);
-                Assert(db.games.Count == 2 && db.Current.title == "Escape from Tarkov", "built-in games");
                 db.Configure(null, "New title", "Foo.Game.exe");
                 Assert(db.Match("foo.game") == db.Current && db.Current.title == "New title", "custom game");
                 Assert(Rejected(() => db.Configure(null, null, "FOO.game")), "process collision");
@@ -391,6 +454,9 @@ namespace EasyVibrance
         static void Preview(string temp)
         {
             var model=Library.Open(temp);
+            model.Configure(null,null,"EscapeFromTarkov");
+            model.Configure(null,null,"EscapeFromTarkovArena");
+            model.selectedGame=0;
             model.Current.NamePreset("야간",true);
             model.Current.Assign(model.Current.Active,Keys.Control|Keys.Shift|Keys.F8);
             model.Current.Active.effects=Look.AllBits;
@@ -427,55 +493,57 @@ namespace EasyVibrance
                 list.SelectedIndex=1;
                 Assert(model.selectedGame==1,"select game");
                 var looks=view.Find<System.Windows.Controls.ListBox>("Looks");
-                var actions=view.Find<System.Windows.Controls.StackPanel>("Actions");
+                Assert(view.Modal==null && view.Find<System.Windows.Controls.Grid>("DialogHost").Children.Count==0,"dashboard defers dialog creation");
                 Click(view.Find<System.Windows.Controls.Button>("Duplicate"));
-                Click((System.Windows.Controls.Button)actions.Children[0]);
+                var actions=view.Find<System.Windows.Controls.WrapPanel>("Actions");
+                var confirm=view.Find<System.Windows.Controls.Button>("EditorSubmit");
+                Assert(view.Find<System.Windows.Controls.Image>("UpdateLogo").Source==
+                    view.Find<System.Windows.Controls.Image>("Logo").Source,"dialogs share the dashboard image");
+                Click(confirm);
                 Assert(looks.Items.Count==2 && model.Current.selected==1,"duplicate via UI");
                 Click(view.Find<System.Windows.Controls.Button>("Bind"));
-                Click((System.Windows.Controls.Button)actions.Children[0]);
-                Click((System.Windows.Controls.Button)actions.Children[1]);
+                Click(view.Find<System.Windows.Controls.Button>("ClearPresetKey"));
+                Click(confirm);
                 Assert(model.Current.Active.Shortcut==Keys.None,"remove assignment");
                 view.LoadShare(()=>Bundle.From(model.games[0],true));
                 Shot(view,"import");
                 Click((System.Windows.Controls.Button)actions.Children[1]);
                 Assert(model.Current.presets.Count==4 && looks.Items.Count==4 && Library.Open(temp).Current.presets.Count==4,"UI import and save");
-                var languages = view.Find<System.Windows.Controls.ListBox>("Languages");
-                var languageButton = view.Find<System.Windows.Controls.Button>("Language");
+                var language = view.Find<System.Windows.Controls.ComboBox>("Language");
                 var saveName = model.Current.Active.name;
-                Click(languageButton);
-                languages.SelectedIndex = 1;
-                Click(view.Find<System.Windows.Controls.Button>("Cancel"));
-                Assert(model.language == "ko" && Library.Open(temp).language == "ko", "cancel language change");
+                DiagnosticChecks.LanguageMenu(view,element=>Shot(element,"language-menu"));
+                DiagnosticChecks.SettingsDraft(view,model,temp,name=>Shot(view,name));
+                view.CheckAppKeys(temp,name=>Shot(view,name));
                 foreach (int i in new[] { 1, 2, 3, 0 })
                 {
-                    Click(languageButton);
-                    languages.SelectedIndex = i;
-                    Assert(actions.Children.Count==1,"settings has no quit action");
-                    var save = (System.Windows.Controls.Button)actions.Children[0];
-                    Assert((string)save.Content == Locale.ForLanguage("Save",i), "save in chosen language");
-                    Click(save);
-                    Shot(view,"preview-" + Locale.Codes[i]);
+                    language.SelectedIndex=i;
+                    string code=Locale.Codes[i];
+                    Assert(model.language==code && Library.Open(temp).language==code && model.Current.Active.name==saveName &&
+                        (string)view.Find<System.Windows.Controls.Button>("Reset").Content==Locale.ForLanguage("Reset",i) &&
+                        view.Find<System.Windows.Controls.TextBlock>("Chord").Text==Locale.T("Unbound"),"quick language applies and persists "+code);
+                    Shot(view,"preview-"+code);
                     DiagnosticChecks.Tooltips(view);
-                    Assert(Library.Open(temp).language == Locale.Codes[i] && model.Current.Active.name == saveName &&
-                        (string)view.Find<System.Windows.Controls.Button>("Reset").Content == Locale.T("Reset") &&
-                        view.Find<System.Windows.Controls.TextBlock>("Chord").Text == Locale.T("Unbound"), "live language switch");
+                    DiagnosticChecks.GameLayout(view,code,name=>Shot(view,name));
+                    view.CheckUpdateView(code,name=>Shot(view,name));
+                    view.CheckPresetEditors(code,temp,name=>Shot(view,name));
                     Click(view.Find<System.Windows.Controls.Button>("Settings"));
-                    Assert(languages.SelectedIndex == i, "selected language");
-                    Shot(view,"settings-" + Locale.Codes[i]);
-                    Click(view.Find<System.Windows.Controls.Button>("Cancel"));
+                    Shot(view,"settings-"+code);
+                    var settingsPanel=view.Find<System.Windows.Controls.Border>("SettingsPanel");
+                    Assert(settingsPanel.IsVisible && settingsPanel.ActualHeight < view.Root.ActualHeight &&
+                        !view.Find<System.Windows.Controls.Button>("SaveSettings").IsEnabled &&
+                        view.Find<System.Windows.Controls.TextBlock>("SettingsTitle").Text==Locale.T("Settings"),
+                        "settings fit and follow dropdown "+code);
+                    Click(view.Find<System.Windows.Controls.Button>("CancelSettings"));
                 }
                 var screen = view.Find<System.Windows.Controls.Button>("Screen");
-                var fields = view.Find<System.Windows.Controls.StackPanel>("Fields");
                 Click(screen);
-                var modes = (System.Windows.Controls.Primitives.UniformGrid)fields.Children[1];
-                Click((System.Windows.Controls.Button)modes.Children[1]);
+                view.Find<System.Windows.Controls.RadioButton>("AllDisplays").IsChecked=true;
                 Shot(view,"monitors");
-                Click((System.Windows.Controls.Button)actions.Children[1]);
+                Click(view.Find<System.Windows.Controls.Button>("EditorCancel"));
                 Assert(model.Current.Active.monitors.mode==MonitorPlan.Primary, "cancel monitor edits");
                 Click(screen);
-                modes = (System.Windows.Controls.Primitives.UniformGrid)fields.Children[1];
-                Click((System.Windows.Controls.Button)modes.Children[1]);
-                Click((System.Windows.Controls.Button)actions.Children[2]);
+                view.Find<System.Windows.Controls.RadioButton>("AllDisplays").IsChecked=true;
+                Click(confirm);
                 Assert(Library.Open(temp).Current.Active.monitors.mode==MonitorPlan.All, "save all monitors via UI");
                 for(int i=0;i<4;i++) model.Configure(null,"Test game "+i,"Game"+i);
                 model.selectedGame=1;
@@ -505,13 +573,33 @@ namespace EasyVibrance
                 Shot((System.Windows.Controls.Border)panel.Content,"tray-presets");
                 panel.Close();
                 ListChecks.Preview(view,model,temp,list,looks);
-                Click(view.Find<System.Windows.Controls.Button>("Update"));
-                Shot(view,"updates");
-                Assert(actions.Children.Count==2 && !actions.Children[1].IsVisible,"updater does not offer unverified installs");
+                DiagnosticChecks.Picker();
+                model.games.Clear();
+                model.selectedGame=0;
+                view.DrawGames();
+                Shot(view,"welcome");
+                Assert(view.Find<System.Windows.Controls.Border>("Welcome").IsVisible &&
+                    !view.Find<System.Windows.Controls.Grid>("Workspace").IsVisible,"empty dashboard");
+                Click(view.Find<System.Windows.Controls.Button>("FirstGame"));
+                var edge=view.Find<System.Windows.Controls.Border>("WindowEdge");
+                Assert(!edge.IsHitTestVisible && edge.BorderThickness.Left==1,"one-pixel edge does not intercept input");
+                var sourceBox=view.Find<System.Windows.Controls.TextBox>("GameFile");
+                var submit=view.Find<System.Windows.Controls.Button>("EditorSubmit");
+                Assert(!submit.IsEnabled && view.Find<System.Windows.Controls.TextBox>("GameNameInput").Text=="","source comes first and is required");
+                sourceBox.Text="FirstGame.exe";
+                Assert(submit.IsEnabled,"name is optional");
+                Click(submit);
+                Assert(model.Current.title=="FirstGame" && list.Items.Count==1 && looks.Items.Count==1,
+                    "first game populates dashboard");
+                Click(view.Find<System.Windows.Controls.Button>("RemoveGame"));
+                Click((System.Windows.Controls.Button)actions.Children[0]);
+                Assert(Library.Open(temp).Current==null && looks.Items.Count==0 && list.Items.Count==0,
+                    "deleting last game persists an empty dashboard");
+                view.LoadShare(()=>throw new Exception("no target game"));
+                Assert(view.Find<System.Windows.Controls.TextBlock>("Error").Text==Locale.T("AddBeforeImport"),
+                    "drop without a target asks for a game");
                 Click(view.Find<System.Windows.Controls.Button>("Cancel"));
-                view.Import();
-                DiagnosticChecks.Picker(view,temp);
-                Shot(view,"picker");
+                DiagnosticChecks.ProcessIcons(view,temp,name=>Shot(view,name));
                 ListChecks.Lifetime(view);
             }
         }

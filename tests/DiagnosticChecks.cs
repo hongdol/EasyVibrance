@@ -5,10 +5,89 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Input;
+using System.Windows.Threading;
 using static EasyVibrance.Checks;
 
 namespace EasyVibrance
 {
+    internal sealed partial class Dashboard
+    {
+        internal void CheckUpdateView(string code, Action<string> shot)
+        {
+            Assert(preview,"only preview fixtures simulate update states");
+            updateState=UpdateState.Checking;
+            Btn("Update").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var submit=Btn("EditorSubmit");
+            Assert(!submit.IsEnabled && staged==null,"no install action while checking");
+            UpdateStatus(UpdateState.Downloading,64);
+            shot("download-"+code);
+            var progress=Find<ProgressBar>("UpdateProgress");
+            Assert(progress.IsVisible && progress.Value==64 && !submit.IsEnabled,"verified progress needed before install");
+            foreach (var state in new[] { UpdateState.Blocked, UpdateState.Failed, UpdateState.NoRelease, UpdateState.InstallFailed })
+            {
+                UpdateStatus(state);
+                Assert(submit.IsEnabled && (string)submit.Content==Locale.T("TryAgain") && !progress.IsVisible,
+                    "retry without offering installation "+state);
+                if (code=="ko" && state==UpdateState.Failed) shot("update-failed");
+            }
+            UpdateStatus(UpdateState.Current);
+            shot("updates-"+code);
+            Assert((string)submit.Content==Locale.T("CheckUpdates") && Find<ScrollViewer>("EditorBody").ScrollableHeight==0,
+                "current release and retry fit "+code);
+            staged=new ReleaseFeed { Version=new Version(1,1,1,0) };
+            UpdateStatus(UpdateState.Ready);
+            Assert((string)submit.Content==Locale.T("RestartUpdate"),"staged release offers explicit restart");
+            shot("ready-"+code);
+            staged=null;
+            CloseDialog();
+            UpdateStatus(UpdateState.Checking);
+        }
+
+        internal void CheckAppKeys(string file, Action<string> shot)
+        {
+            void Press(Key key) => Window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(Window),
+                Environment.TickCount,key) { RoutedEvent=Keyboard.PreviewKeyDownEvent });
+            void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var original=data.Current.Active.Shortcut;
+            Click(Btn("Settings"));
+            Assert(keyButtons.Count==AppCommand.All.Length && Find<ListBox>("Languages")==null,
+                "all commands visible in settings without language selector");
+            Click(keyButtons["NewGame"]);
+            Press(Key.F1);
+            Assert(recording=="NewGame" && Label("ShortcutHint").Text.Contains(Locale.T("Settings")),
+                "duplicate shortcut names the conflicting action");
+            Press(Key.Escape);
+            Assert(InDialog && recording==null && !Btn("SaveSettings").IsEnabled,"escape stops recording without closing settings");
+            Click(keyButtons["NewGame"]);
+            Press(Key.F6);
+            Assert(Btn("SaveSettings").IsEnabled && draftKeys["NewGame"]==(int)System.Windows.Forms.Keys.F6,
+                "custom key recorded in draft");
+            shot("custom-keys");
+            Click(Btn("CancelSettings"));
+            Assert(data.appKeys["NewGame"]==AppCommand.Resolve(null)["NewGame"],"cancel ignores app key draft");
+            Click(Btn("Settings"));
+            Click(keyButtons["NewGame"]);
+            Press(Key.F6);
+            Click(Btn("SaveSettings"));
+            Assert(Library.Open(file).appKeys["NewGame"]==(int)System.Windows.Forms.Keys.F6 &&
+                Btn("NewGame").ToolTip.ToString().Contains("F6"),"custom assignment saved and shown in tooltip");
+            Press(Key.F6);
+            Assert(InDialog && page==DialogPage.Game,"custom shortcut opens game picker");
+            Press(Key.F1);
+            Assert(page==DialogPage.Game,"modal dialog suppresses dashboard shortcuts");
+            Press(Key.Escape);
+            Click(Btn("Settings"));
+            Click((Button)((Grid)Find<StackPanel>("CommandRows").Children[0]).Children[2]);
+            Assert(draftKeys["NewGame"]==0,"clear one action");
+            Click(Btn("DefaultKeys"));
+            Click(Btn("SaveSettings"));
+            Assert(Library.Open(file).appKeys["NewGame"]==AppCommand.Resolve(null)["NewGame"] &&
+                data.Current.Active.Shortcut==original,"restore default app keys without touching preset shortcuts");
+        }
+    }
+
     static class DiagnosticChecks
     {
         internal static void Log(string file)
@@ -78,39 +157,161 @@ namespace EasyVibrance
             finally { File.Delete(path); }
         }
 
-        internal static void Picker(Dashboard view,string scratch)
+        internal static void Picker()
         {
-            var context=System.Threading.SynchronizationContext.Current;
-            try
+            var game=Dashboard.CreatePicker(".exe",null) as Microsoft.Win32.OpenFileDialog;
+            var import=Dashboard.CreatePicker(".evpreset",null) as Microsoft.Win32.OpenFileDialog;
+            var save=Dashboard.CreatePicker(".evpreset","Night") as Microsoft.Win32.SaveFileDialog;
+            Assert(game!=null && game.CheckFileExists && game.RestoreDirectory && !game.Multiselect &&
+                String.IsNullOrEmpty(game.InitialDirectory) && game.Filter.EndsWith("|*.exe"),
+                "native game picker allows Explorer to choose the initial location");
+            Assert(import!=null && import.CheckFileExists && import.Filter.EndsWith("|*.evpreset") &&
+                save!=null && save.FileName=="Night.evpreset" && save.OverwritePrompt && save.CheckPathExists,
+                "native preset dialogs check files and confirm overwrites");
+        }
+
+        internal static void WaitFor(Func<bool> ready, string message)
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            var frame=new DispatcherFrame();
+            var timer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(25) };
+            timer.Tick+=(s,e)=>{ if (ready() || clock.ElapsedMilliseconds>6000) frame.Continue=false; };
+            timer.Start();
+            try { Dispatcher.PushFrame(frame); }
+            finally { timer.Stop(); }
+            Assert(ready(),message);
+        }
+
+        internal static void LanguageMenu(Dashboard view, Action<FrameworkElement> shot)
+        {
+            var menu=view.Find<ComboBox>("Language");
+            Assert(menu.ItemsSource==Locale.Names && menu.SelectedIndex==0,
+                "header lists all native language names and starts in Korean");
+            var popup=(Popup)menu.Template.FindName("PART_Popup",menu);
+            var toggle=(ToggleButton)menu.Template.FindName("languageToggle",menu);
+            menu.IsDropDownOpen=true;
+            WaitFor(()=>toggle.IsChecked==true && popup.IsOpen && popup.Child.IsVisible && popup.Child.RenderSize.Height>0,
+                "globe opens the language dropdown");
+            Assert(view.Modal?.Visibility!=Visibility.Visible,
+                "language menu does not open settings");
+            shot((FrameworkElement)popup.Child);
+            menu.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(view.Window),
+                Environment.TickCount,Key.Escape) { RoutedEvent=Keyboard.KeyDownEvent });
+            Assert(!menu.IsDropDownOpen && menu.SelectedIndex==0,"escape dismisses without changing language");
+        }
+
+        internal static void SettingsDraft(Dashboard view, Library model, string file, Action<string> shot)
+        {
+            void Click(string name) => view.Find<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var minimize=view.Find<CheckBox>("StartInTray");
+            var auto=view.Find<CheckBox>("AutomaticUpdates");
+            var pending=view.Find<StackPanel>("PendingSettings");
+            var save=view.Find<Button>("SaveSettings");
+            bool tray=model.minimizeOnStart, updates=model.autoUpdates;
+            var game=model.Current;
+            var preset=game.Active;
+            Click("Settings");
+            Assert(!save.IsEnabled && !pending.IsVisible, "clean settings disable save");
+            minimize.IsChecked=!tray;
+            Assert(save.IsEnabled && pending.IsVisible, "settings show unsaved changes");
+            minimize.IsChecked=tray;
+            Assert(!save.IsEnabled && !pending.IsVisible, "reverting the draft clears unsaved state");
+            auto.IsChecked=!updates;
+            Assert(Locale.T("Settings")==Locale.ForLanguage("Settings",0) && model.language=="ko" &&
+                view.Find<TextBlock>("SettingsTitle").Text==Locale.ForLanguage("Settings",0) &&
+                model.autoUpdates==updates,"switches stay local to settings");
+            Click("CancelSettings");
+            var restored=Library.Open(file);
+            Assert(restored.language=="ko" && restored.autoUpdates==updates && model.language=="ko",
+                "cancel leaves saved language and switches untouched");
+            Click("Settings");
+            Assert(auto.IsChecked==updates && !save.IsEnabled,"discard cancelled draft");
+            minimize.IsChecked=!tray;
+            shot("settings-pending");
+            view.Window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(view.Window),
+                Environment.TickCount,Key.Escape) { RoutedEvent=Keyboard.PreviewKeyDownEvent });
+            Assert(view.Modal?.IsVisible!=true && model.minimizeOnStart==tray,"escape discards tray change");
+            Click("Settings");
+            minimize.IsChecked=!tray;
+            auto.IsChecked=!updates;
+            Click("SaveSettings");
+            restored=Library.Open(file);
+            Assert(restored.minimizeOnStart!=tray && restored.autoUpdates!=updates &&
+                game==model.Current && preset==game.Active,"save both switches without changing the game or preset");
+            Click("Settings");
+            Assert(minimize.IsChecked!=tray && auto.IsChecked!=updates && !save.IsEnabled,"reopen saved settings");
+            minimize.IsChecked=tray;
+            auto.IsChecked=updates;
+            Click("SaveSettings");
+        }
+
+        internal static void GameLayout(Dashboard view,string code,Action<string> shot)
+        {
+            var names=new[] { "Command Prompt","Notepad","Task Manager","Practice Arena" };
+            var apps=new[] { "cmd","notepad","Taskmgr","TrainingClient" };
+            view.EditGame(null,()=>apps.Select((app,i)=>new RunningApp(app,names[i],
+                i==3 ? null : Path.Combine(Environment.SystemDirectory,app+".exe"))).ToList());
+            var results=view.Find<ListBox>("ProcessResults");
+            WaitFor(()=>results.Items.Count==4 && ((Image)((Grid)results.Items[0]).Children[0]).Source is BitmapSource,
+                "fixed process examples loaded "+code);
+            shot("add-game-"+code);
+            Assert(view.Find<ScrollViewer>("EditorBody").ScrollableHeight==0 &&
+                view.Find<TextBlock>("ModalTitle").Text==Locale.T("AddGame"), "game dialog fits "+code);
+            view.Find<Button>("EditorClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        internal static void ProcessIcons(Dashboard view, string scratch, Action<string> shot)
+        {
+            using (var self=System.Diagnostics.Process.GetCurrentProcess())
             {
-                System.Threading.SynchronizationContext.SetSynchronizationContext(null);
-                view.PickFile(".evpreset",null,_=>{});
-                var overlay=(Border)view.Root.Children[view.Root.Children.Count-1];
-                var body=(StackPanel)((Border)overlay.Child).Child;
-                var row=body.Children.OfType<Grid>().First();
-                var path=(TextBox)row.Children[0];
-                var go=(Button)row.Children[2];
-                var error=body.Children.OfType<TextBlock>().Last();
-                var list=body.Children.OfType<ListBox>().Single();
-                foreach (bool missing in new[]{true,false})
-                {
-                    path.Text=missing ? scratch+".missing" : Path.GetDirectoryName(scratch);
-                    go.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var frame=new System.Windows.Threading.DispatcherFrame();
-                    var timer=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(20) };
-                    var clock=System.Diagnostics.Stopwatch.StartNew();
-                    timer.Tick+=(s,e)=>{
-                        if (list.ItemsSource==null && error.Text=="" && clock.ElapsedMilliseconds<4000) return;
-                        timer.Stop();
-                        frame.Continue=false;
-                    };
-                    timer.Start();
-                    System.Windows.Threading.Dispatcher.PushFrame(frame);
-                    Assert(missing ? error.Text!="" : list.ItemsSource!=null && error.Text=="",
-                        "picker returns "+(missing ? "error" : "contents")+" to UI without a synchronization context");
-                }
+                string path=RunningApp.ExecutablePath(self.Id,self.ProcessName);
+                Assert(String.Equals(path,typeof(Checks).Assembly.Location,StringComparison.OrdinalIgnoreCase) &&
+                    RunningApp.ExecutablePath(self.Id,"DifferentProcess")==null,"resolve only matching process paths");
+                Assert(RunningApp.FindExecutable(self.ProcessName)!=null,"resolve legacy name-only profiles");
             }
-            finally { System.Threading.SynchronizationContext.SetSynchronizationContext(context); }
+            // The screenshot uses fixed examples only. Never publish the runner's actual process list.
+            var system=Environment.SystemDirectory;
+            string executable=Path.Combine(system,"cmd.exe");
+            var sample=new System.Collections.Generic.List<RunningApp> {
+                new RunningApp("cmd","명령 프롬프트",executable),
+                new RunningApp("notepad","메모장",Path.Combine(system,"notepad.exe")),
+                new RunningApp("Taskmgr","작업 관리자",Path.Combine(system,"Taskmgr.exe")),
+                new RunningApp("TrainingClient","훈련장")
+            };
+            view.EditGame(null,()=>sample);
+            var list=view.Find<ListBox>("ProcessResults");
+            Func<int,Image> image=i=>(Image)((Grid)list.Items[i]).Children[0];
+            WaitFor(()=>list.Items.Count==4 && image(0).Source is BitmapSource,"process picker loads real executable icons");
+            Assert(image(0).Source.IsFrozen && image(3).Source is DrawingImage &&
+                ApplicationIcons.Read(scratch+".missing.exe")==null,"inaccessible executables use a neutral icon");
+            var original=image(0).Source;
+            list.SelectedIndex=0;
+            shot("process-picker");
+            var search=view.Find<TextBox>("ProcessQuery");
+            search.Text="not-a-running-app";
+            Assert(list.Items.Count==0 && view.Find<StackPanel>("ProcessMessage").IsVisible,"empty search gives recovery guidance");
+            search.Text="CMD";
+            WaitFor(()=>list.Items.Count==1 && image(0).Source==original,"filtered results reuse the same icon");
+            list.SelectedIndex=0;
+            list.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(view.Window),
+                Environment.TickCount,Key.Enter) { RoutedEvent=Keyboard.KeyDownEvent });
+            var preview=(Image)view.Find<Border>("GamePicture").Child;
+            WaitFor(()=>view.Find<TextBox>("GameFile").Text==executable && preview.Source==original,
+                "selecting a process previews its executable before save");
+            shot("selected-game");
+            view.Find<Button>("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var games=view.Find<ListBox>("Games");
+            WaitFor(()=>games.Items.Count==1 && ((Image)((Grid)games.Items[0]).Children[0]).Source is BitmapSource,
+                "saved game uses the executable icon");
+            Assert(Library.Open(scratch).Current.executable==executable,"game path survives reload");
+            shot("registered-game");
+            view.EditGame(null,()=>throw new InvalidOperationException());
+            WaitFor(()=>view.Find<TextBlock>("ProcessHint").Text==Locale.T("ProcessError"),"snapshot error offers file browsing");
+            view.Find<TextBox>("GameFile").Text="cmd.exe";
+            view.Find<Button>("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(view.Find<TextBlock>("Error").Text==Locale.T("ProcessUsed"),"duplicate process keeps editor open");
+            view.Find<Button>("EditorCancel").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(list.Items.Count==0 && search.Text=="" && view.Find<TextBox>("GameFile").Text=="","picker clears on close");
         }
 
         internal static void Tooltips(Dashboard view)

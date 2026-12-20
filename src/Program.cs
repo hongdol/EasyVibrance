@@ -69,6 +69,8 @@ namespace EasyVibrance
                     var model=Library.Open(file);
                     using (var check=new Dashboard(model,file,true))
                     {
+                        check.EnsureInterface();
+                        check.EnsureDialogs();
                         check.Root.Measure(new System.Windows.Size(1144,744));
                         check.Root.Arrange(new System.Windows.Rect(0,0,1144,744));
                         check.Root.UpdateLayout();
@@ -97,7 +99,7 @@ namespace EasyVibrance
                         if (!Installer.Launch(null,true)) Dashboard.Notice(T("RestartFailed"));
                         return;
                     }
-                    var recovery = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure, guard.Alive);
+                    var recovery = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure, guard.Alive, guard.Release);
                     string import = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
                     source = !File.Exists(file) && File.Exists(import) ? import : file;
                     Library model;

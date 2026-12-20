@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace EasyVibrance
 {
@@ -75,25 +76,53 @@ namespace EasyVibrance
             [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
             readonly Callback callback;
             readonly IntPtr hook;
+            internal bool Connected => hook!=IntPtr.Zero;
             public Watcher(Action refresh)
             {
                 var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
-                callback=(h,evt,win,obj,child,thread,time)=>dispatcher.BeginInvoke(refresh);
+                // The hook runs on this dispatcher. A queued read already resolves
+                // the current foreground window, even during a burst of events.
+                bool queued=false;
+                Action run=()=>{ queued=false; refresh(); };
+                callback=(h,evt,win,obj,child,thread,time)=>{
+                    if (queued) return;
+                    queued=true;
+                    dispatcher.BeginInvoke(run);
+                };
                 hook=SetWinEventHook(3,3,IntPtr.Zero,callback,0,0,0);
             }
             public void Dispose() { if(hook!=IntPtr.Zero) UnhookWinEvent(hook); }
         }
+        // A wait-only handle lets Windows tell us whether the cached PID still
+        // belongs to the same process. No process memory or write rights.
+        const uint Synchronize=0x00100000;
+        [DllImport("kernel32.dll")]
+        static extern SafeWaitHandle OpenProcess(uint access,bool inherit,int pid);
+        [DllImport("kernel32.dll")]
+        static extern uint WaitForSingleObject(SafeWaitHandle handle,uint timeout);
+        SafeWaitHandle lifetime;
+
         public void Dispose()
         {
+            lifetime?.Dispose();
+            lifetime=null;
             lastProcess?.Dispose();
             lastProcess = null;
         }
-        readonly int owner = Process.GetCurrentProcess().Id;
+        readonly int owner;
+        readonly Func<int> foregroundPid;
+        internal Foreground(Func<int> foregroundPid=null)
+        {
+            using (var self=Process.GetCurrentProcess()) owner=self.Id;
+            this.foregroundPid=foregroundPid ?? ReadPid;
+        }
+        static int ReadPid() => GetWindowThreadProcessId(GetForegroundWindow(),out int id)==0 ? 0 : id;
         Process lastProcess;
         string lastName;
         public string Read()
         {
-            if (GetWindowThreadProcessId(GetForegroundWindow(), out int pid) == 0 || pid == owner)
+            int pid=foregroundPid();
+            if (pid==0 || pid==owner)
             {
                 Dispose();
                 return null;
@@ -102,10 +131,18 @@ namespace EasyVibrance
             {
                 if (lastProcess != null && lastProcess.Id == pid)
                 {
-                    try { if (!lastProcess.HasExited) return lastName; }
-                    catch (System.ComponentModel.Win32Exception) { } // Protected games may deny a wait handle.
+                    if (!lifetime.IsInvalid)
+                    {
+                        if (WaitForSingleObject(lifetime,0)==258) return lastName; // WAIT_TIMEOUT
+                    }
+                    else
+                    {
+                        try { if (!lastProcess.HasExited) return lastName; }
+                        catch (System.ComponentModel.Win32Exception) { } // Protected games may deny a wait handle.
+                    }
                 }
                 Dispose();
+                lifetime=OpenProcess(Synchronize,false,pid);
                 lastProcess = Process.GetProcessById(pid);
                 lastName = lastProcess.ProcessName;
                 return lastName;

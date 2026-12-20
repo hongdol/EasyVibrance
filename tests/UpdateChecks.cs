@@ -45,6 +45,11 @@ namespace EasyVibrance
             var sha=ReleaseFeed.Hash(new MemoryStream(source));
             var good=Metadata(sha,3);
             var installed=new Version(1,0,0,0);
+            var minor = good.Replace("v65000.0.0", "v1.1.0");
+            var next = new Version(1,1,0,0);
+            Assert(ReleaseFeed.Parse(minor,installed).Version==next &&
+                ReleaseFeed.Parse(minor,new Version(1,0,9,0)).Version==next &&
+                ReleaseFeed.Parse(minor,next)==null, "offer 1.1.0 once to users on 1.0.x");
             Assert(ReleaseFeed.Parse(good,installed).Size==3, "stable release has verified metadata");
             Assert(ReleaseFeed.Parse(good.Replace("65000","1"),installed)==null &&
                 ReleaseFeed.Parse(good.Replace("65000","0"),installed)==null, "ignore same and older versions");

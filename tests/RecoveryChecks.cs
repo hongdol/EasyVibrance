@@ -34,6 +34,32 @@ namespace EasyVibrance
             public void Dispose() { }
         }
 
+        internal static void OwnerExit()
+        {
+            var start=new System.Diagnostics.ProcessStartInfo {
+                FileName=typeof(RecoveryChecks).Assembly.Location,Arguments="guard-owner",
+                UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
+            };
+            using (var owner=System.Diagnostics.Process.Start(start))
+            {
+                try
+                {
+                    var ready=owner.StandardOutput.ReadLineAsync();
+                    if (!ready.Wait(10000) || !Int32.TryParse(ready.Result,out int id))
+                        throw new Exception("guard fixture startup");
+                    using (var watcher=System.Diagnostics.Process.GetProcessById(id))
+                    {
+                        Assert(watcher.Handle!=IntPtr.Zero && !watcher.HasExited,"guard attached before owner exit");
+                        owner.StandardInput.WriteLine();
+                        owner.StandardInput.Flush();
+                        Assert(owner.WaitForExit(5000) && watcher.WaitForExit(5000) && watcher.ExitCode==42,
+                            "owner exit without release reaches recovery, never the idle path");
+                    }
+                }
+                finally { owner.StandardInput.Close(); }
+            }
+        }
+
         internal static void Run(string scratch)
         {
             string file = scratch + ".recovery";
@@ -43,7 +69,8 @@ namespace EasyVibrance
             var night = new Look { name="Night", saturation=55, gamma=1.75, brightness=.68 };
             var presetJson = new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(night);
             bool ready = true;
-            var store = new RecoveryStore(file, () => ready);
+            int releases=0;
+            var store = new RecoveryStore(file, () => ready, releaseWatcher:()=>releases++);
             Action<string> ignore = _ => { };
             try
             {
@@ -59,8 +86,10 @@ namespace EasyVibrance
                 output.Set(new Look { saturation=11, gamma=1.35 });
                 Assert(driver.saturation==111 && store.Find(monitor).Saturation==73, "switch keeps the first baseline");
                 driver.beforeWrite = null;
+                store.ReleaseIdleWatcher();
+                Assert(releases==0,"never retire watcher with outstanding original colors");
                 // Simulate loss of all in-process state. Do not call Reset or Dispose on the old output.
-                store = new RecoveryStore(file, () => ready);
+                store = new RecoveryStore(file, () => ready, releaseWatcher:()=>releases++);
                 using (var other = new Output("replacement",driver,store,ignore)) other.Reset();
                 Assert(driver.saturation==111 && !store.Empty, "never recover a different monitor");
                 driver.ignoreGamma = true;
@@ -92,10 +121,12 @@ namespace EasyVibrance
                 output.Set(night);
                 output.Disconnect();
                 output.Dispose();
-                Assert(!store.Empty && driver.saturation==155, "keep disconnected monitor recovery");
+                store.ReleaseIdleWatcher();
+                Assert(releases==0 && !store.Empty && driver.saturation==155, "keep disconnected monitor recovery");
                 output = new Output(monitor,driver,store,ignore);
                 output.Reset();
-                Assert(store.Empty && driver.saturation==61, "recover reconnected monitor");
+                store.ReleaseIdleWatcher();
+                Assert(releases==1 && store.Empty && driver.saturation==61, "retire only after reconnected monitor recovers");
                 ready = false;
                 output.Set(night);
                 Assert(store.Empty && driver.saturation==61 && driver.ramp.SequenceEqual(original), "do not apply without watcher");

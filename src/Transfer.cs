@@ -18,7 +18,6 @@ namespace EasyVibrance
                 Margin=new Thickness(0,10,0,14), IsEnabled=game.presets.Count>1 };
             Fields.Children.Add(all);
             Note(T("ShareHint"));
-            Note(T("LocalMonitors"));
             ActionButton(T("SaveFile"),()=>{
                 var bundle=Bundle.From(game,all.IsChecked==true);
                 var raw=bundle.Serialize();
@@ -49,6 +48,12 @@ namespace EasyVibrance
 
         internal void LoadShare(Func<Bundle> read)
         {
+            if (data.Current == null)
+            {
+                EditGame(null);
+                Label("Error").Text = T("AddBeforeImport");
+                return;
+            }
             TryAction(()=>{
                 Bundle bundle=read();
                 Open(T("Preview"));
@@ -62,6 +67,7 @@ namespace EasyVibrance
                     foreach(var look in bundle.Preview(data.games[target.SelectedIndex]))
                     {
                         var name=Text(look.name,15,"#C4B6FF");
+                        name.ToolTip=look.name;
                         name.Margin=new Thickness(0,12,0,3);
                         items.Children.Add(name);
                         var values = new[] { look.brightness, look.contrast, look.gamma, look.saturation };
@@ -89,7 +95,8 @@ namespace EasyVibrance
             var list=new ListBox { MaxHeight=98 };
             foreach(var game in data.games)
             {
-                var item=Text(game.title+"    ·    "+game.process,13);
+                var item=Text(game.title+"    /    "+game.process,13);
+                item.ToolTip=item.Text;
                 item.Height=35;
                 list.Items.Add(item);
             }

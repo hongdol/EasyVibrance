@@ -28,9 +28,9 @@ namespace EasyVibrance
         readonly DispatcherTimer pulse = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         readonly WF.NotifyIcon tray = new WF.NotifyIcon();
         internal readonly Window Window;
-        internal readonly Grid Root;
-        readonly ListBox games, looks;
-        internal readonly RowDrag GameDrag, PresetDrag;
+        internal Grid Root { get; private set; }
+        ListBox games, looks;
+        internal RowDrag GameDrag, PresetDrag;
         Session session;
         readonly DisplayWorker output;
         MonitorInfo[] monitors;
@@ -38,7 +38,7 @@ namespace EasyVibrance
         HwndSource source;
         Foreground.Watcher watcher;
         bool updating, unsaved, quitting, conflictShown, disposed;
-        internal T Find<T>(string name) where T : class => (T)Root.FindName(name);
+        internal T Find<T>(string name) where T : class => (T)(Root.FindName(name) ?? Modal?.FindName(name));
         Button Btn(string name) => Find<Button>(name);
         TextBlock Label(string name) => Find<TextBlock>(name);
         CheckBox Switch(string name) => Find<CheckBox>(name);
@@ -57,6 +57,7 @@ namespace EasyVibrance
         internal Dashboard(Library model, string file, bool preview = false, RecoveryStore recovery = null)
         {
             data = model;
+            data.appKeys = AppCommand.Resolve(data.appKeys);
             output = new DisplayWorker(recovery, DisplayReport, DisplayCapability);
             Locale.Select(data.language);
             path = file;
@@ -64,33 +65,62 @@ namespace EasyVibrance
             badgeTimer.Tick += (s,e) => HideBadges();
             monitors = MonitorInfo.Connected();
             ResolveLegacyDisplays();
-            using (var markup = Resource("Studio.xaml")) Root = (Grid)XamlReader.Load(markup);
-            double scale = Math.Min(1, Math.Min((SystemParameters.WorkArea.Width-12)/Root.Width,
-                (SystemParameters.WorkArea.Height-12)/Root.Height));
             Window = new Window {
-                Title = "EasyVibrance", Width=Root.Width*scale, Height=Root.Height*scale,
-                WindowStyle=WindowStyle.None, ResizeMode=ResizeMode.NoResize,
-                WindowStartupLocation=WindowStartupLocation.CenterScreen,
-                Background=Root.Background, UseLayoutRounding=true,
-                Content=new Viewbox { Child=new System.Windows.Documents.AdornerDecorator { Child=Root } }, AllowDrop=true
+                Title="EasyVibrance", WindowStyle=WindowStyle.None, ResizeMode=ResizeMode.NoResize,
+                WindowStartupLocation=WindowStartupLocation.CenterScreen, UseLayoutRounding=true, AllowDrop=true
             };
-            TextOptions.SetTextFormattingMode(Root, TextFormattingMode.Display);
-            Root.SetValue(TextOptions.TextRenderingModeProperty, TextRenderingMode.ClearType);
             Window.SourceInitialized += Start;
             Window.Closing += Closing;
-            Window.PreviewKeyDown += KeyDown;
+            Window.StateChanged += (s,e) => RefreshDeferredView();
+            Window.IsVisibleChanged += (s,e) => RefreshDeferredView();
+            pending.Tick += (s,e) => Save();
+            pulse.Tick += (s,e) => TrackForeground();
+            SetUpTray();
+            releaseView.Tick+=(s,e)=>ReleaseHiddenResources();
+            returnPages.Tick+=(s,e)=>ReturnIdlePages();
+            SetUpWindowMotion();
+            Window.Deactivated+=(s,e)=>{ GameDrag?.Cancel(); PresetDrag?.Cancel(); };
+            Window.PreviewKeyDown+=(s,e)=>{
+                if (Root==null) return;
+                KeyDown(s,e);
+                if (e.Key==Key.Escape && (GameDrag?.Dragging==true || PresetDrag?.Dragging==true))
+                {
+                    GameDrag?.Cancel();
+                    PresetDrag?.Cancel();
+                    e.Handled=true;
+                }
+            };
             Window.DragOver += (s,e) => {
-                e.Effects = !InDialog && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Effects = Root!=null && !InDialog && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
                 e.Handled = true;
             };
             Window.Drop += (s,e) => {
-                if (!InDialog && e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length == 1)
+                if (Root!=null && !InDialog && e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length == 1)
                     LoadShare(() => Bundle.Read(files[0]));
             };
+
+            if (!StartInTray) EnsureInterface();
+        }
+
+        // A tray launch only needs a message window, the foreground hook and the
+        // display worker. Materialize the dashboard on the first UI request.
+        internal void EnsureInterface()
+        {
+            if (Root!=null) return;
+            using (var markup=Resource("Studio.xaml")) Root=(Grid)XamlReader.Load(markup);
+            double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Width-12)/Root.Width,
+                (SystemParameters.WorkArea.Height-12)/Root.Height));
+            Window.Width=Root.Width*scale;
+            Window.Height=Root.Height*scale;
+            Window.Background=Root.Background;
+            Window.Content=new Viewbox { Child=new System.Windows.Documents.AdornerDecorator { Child=Root } };
+            TextOptions.SetTextFormattingMode(Root, TextFormattingMode.Display);
+            Root.SetValue(TextOptions.TextRenderingModeProperty, TextRenderingMode.ClearType);
+            Root.AddHandler(ContextMenuService.ContextMenuOpeningEvent,new ContextMenuEventHandler(EditMenu),true);
             games = Find<ListBox>("Games");
             looks = Find<ListBox>("Looks");
             games.SelectionChanged += (s,e) => {
-                if (updating || games.SelectedIndex < 0) return;
+                if (s!=games || updating || games.SelectedIndex < 0) return;
                 AppLog.Step("game.select");
                 data.selectedGame = games.SelectedIndex;
                 DrawLooks();
@@ -99,24 +129,31 @@ namespace EasyVibrance
             GameDrag=new RowDrag(this,games);
             PresetDrag=new RowDrag(this,looks);
             looks.SelectionChanged += (s,e) => {
-                if (!updating && looks.SelectedIndex >= 0) Choose(data.Current, looks.SelectedIndex);
+                if (s==looks && !updating && looks.SelectedIndex >= 0) Choose(data.Current, looks.SelectedIndex);
             };
             Find<Grid>("Header").MouseLeftButtonDown += (s,e) => {
                 if (e.ButtonState == MouseButtonState.Pressed) Window.DragMove();
             };
             Click("Hide", HideToTray);
             Click("Minimize", () => Window.WindowState = WindowState.Minimized);
-            Click("Settings", Settings);
+            Click("Settings", OpenSettings);
             Click("Update", Updates);
-            Click("Language", Settings);
-            var languages = Find<ListBox>("Languages");
-            languages.ItemsSource = Locale.Names;
-            languages.SelectionChanged += (s,e) => {
-                if (languages.SelectedIndex >= 0 && languageSave != null)
-                    languageSave.Content = Locale.ForLanguage("Save", languages.SelectedIndex);
+            var quickLanguage = Find<ComboBox>("Language");
+            quickLanguage.ItemsSource = Locale.Names;
+            quickLanguage.PreviewMouseWheel += (s,e) => { if (!quickLanguage.IsDropDownOpen) e.Handled = true; };
+            quickLanguage.SelectionChanged += (s,e) => {
+                int selected = quickLanguage.SelectedIndex;
+                if (selected >= 0 && Locale.Codes[selected] != data.language)
+                {
+                    data.language=Locale.Codes[selected];
+                    ApplyLanguage();
+                    DrawGames();
+                    Save();
+                }
             };
             Click("Screen", Screens);
             Click("NewGame", () => EditGame(null));
+            Click("FirstGame", () => EditGame(null));
             Click("EditGame", () => EditGame(data.Current));
             Click("RemoveGame", RemoveGame);
             Click("NewLook", () => AddLook(false));
@@ -125,27 +162,50 @@ namespace EasyVibrance
             Click("RemoveLook", RemoveLook);
             Click("Bind", Bind);
             Click("Reset", Reset);
-            Click("Cancel", CloseDialog);
             Click("Export", Export);
             Click("Import", Import);
             Switch("KeysOn").IsChecked = data.hotkeys;
             Switch("KeysOn").Click += (s,e) => { data.hotkeys = Switch("KeysOn").IsChecked == true; Changed(); };
             Switch("Enabled").IsChecked = data.autoApply;
             Switch("Enabled").Click += (s,e) => Enable(Switch("Enabled").IsChecked == true);
-            pending.Tick += (s,e) => Save();
-            pulse.Tick += (s,e) => TrackForeground();
-            SetUpTray();
             Artwork();
+            SetUpMotion();
             BuildSliders();
             ApplyLanguage();
             DrawGames();
-            Report(data.autoApply ? T("AutoSave") : T("Paused"));
+            Report(lastStatus ?? T(data.autoApply ? "AutoSave" : "Paused"),lastWarning);
+            RenderDisplayStatus();
+            deferredLook=false;
         }
 
-        void TrackForeground()
+        bool deferredLook;
+        bool CanDraw => Root!=null && Window.IsVisible && Window.WindowState!=WindowState.Minimized;
+        void RefreshDeferredView()
         {
-            string name=session.Enabled || updateCheck!=null ? front.Read() : null;
-            session.Track(name);
+            if (disposed || !CanDraw) return;
+            if (deferredLook) DrawLooks();
+            deferredLook=false;
+            RenderDisplayStatus();
+            if (lastStatus!=null) Report(lastStatus,lastWarning);
+        }
+
+        void TrackForeground() => TrackForeground(false);
+        void TrackForeground(bool force)
+        {
+            bool wasActive=session.Active;
+            string name=data.games.Count>0 && (session.Enabled || updateCheck!=null) ? front.Read() : null;
+            session.Track(name,force);
+            if (!wasActive && session.Active) returnPages.Stop();
+            if (wasActive && !session.Active)
+            {
+                checkWatcher=true;
+                ScheduleRelease();
+            }
+            // WinEvent is the fast path. Keep the original 250 ms fallback
+            // during play, update checks and when Windows refuses the hook.
+            int ms=watcher!=null && watcher.Connected && !session.Active && updateCheck==null ? 2000 : 250;
+            if (pulse.Interval.TotalMilliseconds!=ms) pulse.Interval=TimeSpan.FromMilliseconds(ms);
+            if (session.Active && (idle.IsEnabled || transitions.Count>0)) StopMotion();
             if (updateCheck!=null && (session.Active || data.Match(name)!=null)) updateCheck.Cancel();
         }
 
@@ -154,8 +214,9 @@ namespace EasyVibrance
             Locale.Select(data.language);
             Root.Language = XmlLanguage.GetLanguage(Locale.Culture.Name);
             foreach (var key in Locale.ResourceKeys) Root.Resources["Loc." + key] = T(key);
-            Label("LanguageName").Text = Locale.NativeName;
+            Find<ComboBox>("Language").SelectedIndex = Array.IndexOf(Locale.Codes, data.language);
             foreach (var key in ColorKeys) Root.Resources["Input." + key] = T("ValueInput", T(key));
+            RefreshAppHints();
             looks.Tag = null; // Refresh cached shortcut labels without changing the selected preset.
         }
 
@@ -163,19 +224,22 @@ namespace EasyVibrance
 
         void Show()
         {
+            releaseView.Stop();
+            returnPages.Stop();
             AppLog.Step("window.open");
+            EnsureInterface();
             Window.Show();
             Window.WindowState = WindowState.Normal;
             if (!preview) Window.Activate();
         }
         void Enable(bool enabled)
         {
-            Switch("Enabled").IsChecked = enabled;
+            if (Root!=null) Switch("Enabled").IsChecked = enabled;
             data.autoApply = enabled;
             if (session != null)
             {
                 session.Enabled = enabled;
-                session.Track(enabled ? front.Read() : null, true);
+                TrackForeground(true);
             }
             Save();
             if (!unsaved) Report(enabled ? T("Enabled") : T("Paused"));
@@ -200,7 +264,7 @@ namespace EasyVibrance
             });
             pulse.Start();
             session.Enabled = data.autoApply && !data.NeedsReview;
-            session.Track(front.Read(), true);
+            TrackForeground(true);
             bool first = !File.Exists(path);
             if (data.NeedsReview)
             {
@@ -247,7 +311,10 @@ namespace EasyVibrance
                 if (game != null)
                 {
                     AppLog.Step("preset.hotkey");
-                    if (game == data.Current) DrawLooks();
+                    if (game==data.Current)
+                    {
+                        if (CanDraw) DrawLooks(); else deferredLook=true;
+                    }
                     QueueSave();
                 }
                 handled = true;
@@ -267,17 +334,26 @@ namespace EasyVibrance
             if (index < 0 || index == game.selected) return;
             AppLog.Step("preset.select");
             game.selected = index;
-            if (game == data.Current) DrawLooks();
+            if (game==data.Current)
+            {
+                if (CanDraw) DrawLooks(); else deferredLook=true;
+            }
             Changed();
         }
         void Changed()
         {
             conflictShown = false;
             Save();
-            session?.Track(front.Read(), true);
+            if (session!=null) TrackForeground(true);
         }
+        string lastStatus;
+        bool lastWarning;
         void Report(string text, bool warning=false)
         {
+            lastStatus=text;
+            lastWarning=warning;
+            if (!CanDraw) return;
+            if (Label("Status").Text!=text && !InDialog) Fade(Label("Status"),.65,130);
             Label("Status").Text = text;
             Label("Status").ToolTip = text;
             Find<System.Windows.Shapes.Ellipse>("StatusDot").Fill = ColorOf(warning ? "#FF858F" : "#5DE1C4");
@@ -321,6 +397,7 @@ namespace EasyVibrance
             if (unsaved) Save();
             AppLog.Step("window.hide");
             Window.Hide();
+            ScheduleRelease();
         }
 
         void Closing(object sender, CancelEventArgs args)
@@ -348,6 +425,10 @@ namespace EasyVibrance
         {
             if (disposed) return;
             disposed = true;
+            releaseView.Stop();
+            returnPages.Stop();
+            SystemParameters.StaticPropertyChanged-=MotionSettingsChanged;
+            StopMotion();
             updateTimer.Stop();
             updateCheck?.Cancel();
             HideBadges();

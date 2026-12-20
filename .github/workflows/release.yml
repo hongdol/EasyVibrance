@@ -3,6 +3,8 @@ name: Windows build and release
 on:
   workflow_dispatch:
   push:
+    branches:
+      - 'release/*'
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
 
@@ -25,9 +27,16 @@ jobs:
           persist-credentials: false
 
       - name: Build and test Windows x64
+        id: build
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME.Substring(1) } else { '1.0.0' }
+          $version = (Get-Content -LiteralPath VERSION -Raw -Encoding ASCII).Trim()
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Tag must match VERSION (v$version)"
+          }
+          if ($env:GITHUB_REF_NAME -like 'release/*' -and $env:GITHUB_REF_NAME -cne "release/$version") {
+            throw "Release branch must match VERSION (release/$version)"
+          }
           ./build.ps1 -Version $version -Test
           ./build.ps1 -Version $version -Preview
           ./tools/Measure-Game.ps1 -SelfTest
@@ -46,6 +55,44 @@ jobs:
           $hash = (Get-FileHash 'out/EasyVibrance-win-x64.zip' -Algorithm SHA256).Hash
           ./.github/release-notes/render.ps1 -Tag "v$version" -Hash $hash |
             Set-Content -Encoding utf8 -LiteralPath 'out/release-notes.md'
+
+          if ($env:GITHUB_REF_TYPE -eq 'branch') {
+            $preview = "EasyVibrance-$version-win-x64-preview.zip"
+            Copy-Item 'out/EasyVibrance-win-x64.zip' "out/$preview"
+            "preview=out/$preview" >> $env:GITHUB_OUTPUT
+            "$preview  SHA-256  $hash" >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Save tested Windows ZIP for review
+        if: github.ref_type == 'branch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.build.outputs.preview }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Save UI screenshots with fixed examples
+        if: github.ref_type == 'branch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-picker-preview
+          path: |
+            out/tests/preset-*.png
+            out/tests/updates-*.png
+            out/tests/ready-*.png
+            out/tests/download-*.png
+            out/tests/update-failed.png
+            out/tests/add-game-*.png
+            out/tests/selected-game.png
+            out/tests/custom-keys.png
+            out/tests/settings-*.png
+            out/tests/language-menu.png
+            out/tests/preview-ko.png
+            out/tests/process-picker.png
+            out/tests/registered-game.png
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Publish a release for a pushed version tag
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
