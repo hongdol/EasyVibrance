@@ -30,6 +30,7 @@ namespace EasyVibrance
         internal readonly Window Window;
         internal readonly Grid Root;
         readonly ListBox games, looks;
+        internal readonly RowDrag GameDrag, PresetDrag;
         Session session;
         readonly DisplayWorker output;
         MonitorInfo[] monitors;
@@ -68,7 +69,7 @@ namespace EasyVibrance
                 WindowStyle=WindowStyle.None, ResizeMode=ResizeMode.NoResize,
                 WindowStartupLocation=WindowStartupLocation.CenterScreen,
                 Background=Root.Background, UseLayoutRounding=true,
-                Content=new Viewbox { Child=Root }, AllowDrop=true
+                Content=new Viewbox { Child=new System.Windows.Documents.AdornerDecorator { Child=Root } }, AllowDrop=true
             };
             TextOptions.SetTextFormattingMode(Root, TextFormattingMode.Display);
             Root.SetValue(TextOptions.TextRenderingModeProperty, TextRenderingMode.ClearType);
@@ -91,17 +92,15 @@ namespace EasyVibrance
                 DrawLooks();
                 Save();
             };
-            games.MouseDoubleClick += (s,e) => {
-                if (ItemsControl.ContainerFromElement(games, e.OriginalSource as DependencyObject) != null)
-                    EditGame(data.Current);
-            };
+            GameDrag=new RowDrag(this,games);
+            PresetDrag=new RowDrag(this,looks);
             looks.SelectionChanged += (s,e) => {
                 if (!updating && looks.SelectedIndex >= 0) Choose(data.Current, looks.SelectedIndex);
             };
             Find<Grid>("Header").MouseLeftButtonDown += (s,e) => {
                 if (e.ButtonState == MouseButtonState.Pressed) Window.DragMove();
             };
-            Click("Hide", () => Window.Hide());
+            Click("Hide", HideToTray);
             Click("Minimize", () => Window.WindowState = WindowState.Minimized);
             Click("Settings", Settings);
             Click("Update", Updates);
@@ -116,8 +115,9 @@ namespace EasyVibrance
             Click("NewGame", () => EditGame(null));
             Click("EditGame", () => EditGame(data.Current));
             Click("RemoveGame", RemoveGame);
-            Click("Duplicate", () => NameLook(true));
-            Click("Rename", () => NameLook(false));
+            Click("NewLook", () => AddLook(false));
+            Click("Duplicate", () => AddLook(true));
+            Click("Rename", RenameLook);
             Click("RemoveLook", RemoveLook);
             Click("Bind", Bind);
             Click("Reset", Reset);
@@ -155,11 +155,13 @@ namespace EasyVibrance
             looks.Tag = null; // Refresh cached shortcut labels without changing the selected preset.
         }
 
+        internal bool StartInTray => data.minimizeOnStart && !data.NeedsReview && File.Exists(path);
+
         void Show()
         {
             Window.Show();
             Window.WindowState = WindowState.Normal;
-            Window.Activate();
+            if (!preview) Window.Activate();
         }
         void Enable(bool enabled)
         {
@@ -204,8 +206,6 @@ namespace EasyVibrance
                 return;
             }
             if (first) Save();
-            if (data.minimizeOnStart && !first)
-                Window.Dispatcher.BeginInvoke(new Action(Window.Hide), DispatcherPriority.Loaded);
         }
 
         void FinishMigration(bool oldBehavior)
@@ -307,16 +307,22 @@ namespace EasyVibrance
             quitting = true;
             Window.Close();
         }
+        void HideToTray()
+        {
+            if (unsaved) Save();
+            Window.Hide();
+        }
+
         void Closing(object sender, CancelEventArgs args)
         {
-            if (preview) return;
-            if (unsaved) Save();
             if (!quitting)
             {
                 args.Cancel = true;
-                Window.Hide();
+                HideToTray();
+                return;
             }
-            else if (unsaved && !Notice(T("Unsaved"),true))
+            if (unsaved) Save();
+            if (unsaved && !Notice(T("Unsaved"),true))
             {
                 quitting = false;
                 args.Cancel = true;

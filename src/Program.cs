@@ -15,6 +15,19 @@ namespace EasyVibrance
 {
     internal static class Program
     {
+        internal static void Run(System.Windows.Application app,Dashboard view)
+        {
+            app.ShutdownMode=System.Windows.ShutdownMode.OnMainWindowClose;
+            app.MainWindow=view.Window;
+            if (view.StartInTray)
+            {
+                // Initialize the tray and hotkey window without flashing or stealing focus.
+                new System.Windows.Interop.WindowInteropHelper(view.Window).EnsureHandle();
+                app.Run();
+            }
+            else app.Run(view.Window);
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -77,10 +90,10 @@ namespace EasyVibrance
                         if (!recovery.Empty) recovery.RestoreConnected(MonitorInfo.Connected());
                         throw;
                     }
+                    var app=new System.Windows.Application();
                     using (var view = new Dashboard(model, file, recovery: recovery))
                     {
-                        var app = new System.Windows.Application();
-                        app.Run(view.Window);
+                        Run(app,view);
                         if (view.PendingUpdate!=null && !File.Exists(RecoveryGuard.Journal))
                         {
                             try

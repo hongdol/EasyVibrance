@@ -48,6 +48,10 @@ try {
         if ($LASTEXITCODE) { throw "Cannot compile tests" }
         if ($Preview) { & "$destination/Checks.exe" preview } else { & "$destination/Checks.exe" }
         if ($LASTEXITCODE) { throw "Check failed" }
+        if ($Preview) {
+            & "$destination/Checks.exe" tray-start
+            if ($LASTEXITCODE) { throw "Tray lifecycle failed" }
+        }
     } else {
         & $csc @params /target:winexe "/out:$destination/EasyVibrance.exe" src/*.cs
         if ($LASTEXITCODE) { throw "Cannot compile application" }

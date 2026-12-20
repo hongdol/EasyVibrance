@@ -32,6 +32,13 @@ namespace EasyVibrance
         // Columns follow Codes. Keep complete sentences together so word order can vary.
         static readonly Dictionary<string, string[]> translations = new Dictionary<string, string[]>
         {
+            { "DragHint", new[] { "드래그해서 순서 변경", "Drag to reorder", "ドラッグして並べ替え", "Перетащите для изменения порядка" } },
+            { "AddPreset", new[] { "프리셋 추가", "Add preset", "プリセットを追加", "Добавить пресет" } },
+            { "AddPresetButton", new[] { "＋  프리셋 추가", "＋  Add preset", "＋  プリセットを追加", "＋  Новый пресет" } },
+            { "FreshPreset", new[] { "새 프리셋", "New preset", "新しいプリセット", "Новый пресет" } },
+            { "CreatePreset", new[] { "추가", "Add", "追加", "Добавить" } },
+            { "AddPresetHelp", new[] { "모든 색상 조정이 꺼진 상태로 시작합니다. 필요할 때 원하는 항목만 켜세요.", "All adjustments start off. Enable only the ones you need.", "すべての調整がオフの状態で開始します。必要な項目だけオンにしてください。", "Все настройки отключены. Включите только нужные." } },
+            { "CopyPresetHelp", new[] { "‘{0}’의 색상값, 적용 항목과 모니터 설정을 복사합니다.", "Copy the colors, enabled adjustments and display settings from “{0}”.", "「{0}」の色、調整項目のオン・オフとモニター設定をコピーします。", "Цвета, включённые параметры и настройки монитора будут скопированы из «{0}»." } },
             { "MirrorCount", new[] { "복제 {0}대", "Mirrored × {0}", "複製 {0}台", "Дублирование × {0}" } },
             { "MirrorRecovery", new[] { "원본 복구 대기 중 · 이전 화면 연결과 복제 설정을 복원하세요.", "Restore pending. Reconnect the original displays and restore their layout.", "復元待ちです。元のディスプレイ接続と複製設定に戻してください。", "Восстановление отложено. Верните прежние подключения и режим экранов." } },
             { "Unpublished", new[] { "아직 확인할 수 있는 공개 정식 버전이 없습니다.", "No public stable release is available yet.", "公開されている正式版はまだありません。", "Пока нет доступной публичной стабильной версии." } },
@@ -95,7 +102,6 @@ namespace EasyVibrance
             { "Presets", new[] { "프리셋", "Presets", "プリセット", "Пресеты" } },
             { "RenamePreset", new[] { "프리셋 이름 변경", "Rename preset", "プリセット名を変更", "Переименовать пресет" } },
             { "RemovePreset", new[] { "프리셋 삭제", "Delete preset", "プリセットを削除", "Удалить пресет" } },
-            { "DuplicateButton", new[] { "＋  복제", "＋  Duplicate", "＋  複製", "＋  Создать копию" } },
             { "PresetList", new[] { "프리셋 목록", "Preset list", "プリセット一覧", "Список пресетов" } },
             { "Import", new[] { "가져오기", "Import", "インポート", "Импорт" } },
             { "Export", new[] { "내보내기", "Export", "エクスポート", "Экспорт" } },
@@ -109,8 +115,7 @@ namespace EasyVibrance
             { "Cancel", new[] { "취소", "Cancel", "キャンセル", "Отмена" } },
             { "Delete", new[] { "삭제", "Delete", "削除", "Удалить" } },
             { "TrayStart", new[] { "시작할 때 트레이로 최소화", "Start minimized in the system tray", "起動時にタスクトレイに最小化", "Запускать свёрнутым в трей" } },
-            { "TrayHelp", new[] { "창을 닫으면 트레이에서 계속 실행됩니다. 트레이 아이콘을 두 번 클릭하면 다시 열립니다.", "Closing the window keeps the app running. Double-click the tray icon to reopen it.", "ウィンドウを閉じてもアプリは動作を続けます。タスクトレイのアイコンをダブルクリックすると再表示できます。", "После закрытия окна приложение продолжит работать. Чтобы открыть его снова, дважды щёлкните значок в трее." } },
-            { "QuitApp", new[] { "앱 종료", "Quit app", "アプリを終了", "Выйти из приложения" } },
+            { "TrayHelp", new[] { "창을 닫아도 게임에 프리셋이 적용됩니다.\n트레이 아이콘을 클릭하면 창이 열리고, 우클릭하면 ‘종료’가 보입니다.", "Closing the window keeps the app running. Click the tray icon to reopen. To quit, right-click the icon and select Quit.", "閉じても動作を続けます。トレイアイコンをクリックすると再表示できます。終了するには右クリックして「終了」を選びます。", "Закрытие окна не останавливает приложение. Щёлкните значок в трее, чтобы открыть окно. Для выхода нажмите правой кнопкой и выберите «Выход»." } },
             { "OpenApp", new[] { "EasyVibrance 열기", "Open EasyVibrance", "EasyVibrance を開く", "Открыть EasyVibrance" } },
             { "Auto", new[] { "자동 적용", "Auto-apply", "自動適用", "Автоприменение" } },
             { "ByGame", new[] { "게임별 프리셋", "Presets by game", "ゲーム別プリセット", "Пресеты по играм" } },

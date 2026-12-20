@@ -82,9 +82,12 @@ namespace EasyVibrance
         void SetUpTray()
         {
             tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(WF.Application.ExecutablePath);
-            tray.DoubleClick += (s,e) => Show();
+            tray.Text = "EasyVibrance";
+            tray.MouseClick += (s,e) => {
+                if (e.Button == WF.MouseButtons.Left && !disposed) Show();
+            };
             tray.MouseUp += (s,e) => {
-                if (e.Button == WF.MouseButtons.Right && !disposed) OpenTray();
+                if (e.Button == WF.MouseButtons.Right && !disposed) OpenTray(WF.Cursor.Position);
             };
             dismiss.Tick+=(s,e)=>{ dismiss.Stop(); toast?.Close(); toast=null; };
             Root.AddHandler(ContextMenuService.ContextMenuOpeningEvent,
@@ -166,31 +169,26 @@ namespace EasyVibrance
             head.Margin=new Thickness(0,0,0,6);
             body.Children.Add(head);
             body.Children.Add(new ScrollViewer { Content=TrayItems(panel,game,monitor,library),
-                MaxHeight=Math.Min(390,SystemParameters.WorkArea.Height-100),
+                MaxHeight=Math.Min(390,Math.Max(1,panel.MaxHeight-68)),
                 VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
             panel.UpdateLayout();
         }
 
-        void OpenTray()
+        void OpenTray(System.Drawing.Point click)
         {
+            var work=WF.Screen.FromPoint(click).WorkingArea;
             trayPanel?.Close();
             var panel=trayPanel=Floating(Root.Resources,new StackPanel(),350);
+            var placement=new TrayPlacement(panel,click,work);
+            panel.Opacity=0;
+            panel.MaxHeight=Math.Max(1,work.Height/VisualTreeHelper.GetDpi(Window).DpiScaleY-12);
             FillTray(panel,null,null,false);
-            var cursor=WF.Cursor.Position;
-            var bounds=WF.Screen.FromPoint(cursor).WorkingArea;
-            panel.SourceInitialized+=(s,e)=>{
-                var transform=PresentationSource.FromVisual(panel).CompositionTarget.TransformFromDevice;
-                var pt=transform.Transform(new Point(cursor.X,cursor.Y));
-                var a=transform.Transform(new Point(bounds.Left,bounds.Top));
-                var b=transform.Transform(new Point(bounds.Right,bounds.Bottom));
-                panel.Left=Math.Max(a.X,Math.Min(pt.X-25,b.X-panel.Width-6));
-                panel.SizeChanged+=(owner,change)=>panel.Top=Math.Max(a.Y,
-                    Math.Min(pt.Y-8-panel.ActualHeight,b.Y-panel.ActualHeight-6));
-            };
             panel.PreviewKeyDown+=(s,e)=>{ if (e.Key==Key.Escape) panel.Close(); };
             panel.Deactivated+=(s,e)=>{ if (panel.IsVisible) panel.Close(); };
             panel.Closed+=(s,e)=>trayPanel=null;
             panel.Show();
+            placement.Place();
+            panel.Opacity=1;
             panel.Activate();
         }
 

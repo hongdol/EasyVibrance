@@ -232,12 +232,18 @@ namespace EasyVibrance
                     HardwareChecks.Run(args[1]);
                     return 0;
                 }
+                if (args.Contains("tray-start"))
+                {
+                    ListChecks.TrayStart(scratch);
+                    return 0;
+                }
                 if (args.Contains("preview"))
                 {
                     Preview(scratch);
                     return 0;
                 }
                 CheckAmd();
+                ListChecks.Placement();
                 UpdateChecks.Run(scratch);
                 CheckLanguages(scratch);
                 CheckMonitors(scratch);
@@ -442,7 +448,8 @@ namespace EasyVibrance
                 {
                     Click(languageButton);
                     languages.SelectedIndex = i;
-                    var save = (System.Windows.Controls.Button)actions.Children[1];
+                    Assert(actions.Children.Count==1,"settings has no quit action");
+                    var save = (System.Windows.Controls.Button)actions.Children[0];
                     Assert((string)save.Content == Locale.ForLanguage("Save",i), "save in chosen language");
                     Click(save);
                     Shot(view,"preview-" + Locale.Codes[i]);
@@ -494,6 +501,7 @@ namespace EasyVibrance
                 view.FillTray(panel,model.Current,null,false);
                 Shot((System.Windows.Controls.Border)panel.Content,"tray-presets");
                 panel.Close();
+                ListChecks.Preview(view,model,temp,list,looks);
                 Click(view.Find<System.Windows.Controls.Button>("Update"));
                 Shot(view,"updates");
                 Assert(actions.Children.Count==2 && !actions.Children[1].IsVisible,"updater does not offer unverified installs");
@@ -506,7 +514,7 @@ namespace EasyVibrance
                 timer.Start();
                 System.Windows.Threading.Dispatcher.PushFrame(frame);
                 Shot(view,"picker");
-                view.Window.Close();
+                ListChecks.Lifetime(view);
             }
         }
     }

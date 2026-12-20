@@ -138,12 +138,21 @@ namespace EasyVibrance
                 data.selectedGame=Math.Min(data.selectedGame,data.games.Count-1);
             },true);
         }
-        void NameLook(bool copy)
+        void AddLook(bool copy)
         {
             var game=data.Current;
-            Open(copy ? T("DuplicatePreset") : T("Rename"));
-            var name=Field(T("PresetName"),copy ? T("CopyName", game.Active.name) : game.Active.name);
-            Submit(copy ? T("Duplicate") : T("Save"),()=>game.NamePreset(name.Text,copy));
+            Open(T(copy ? "DuplicatePreset" : "AddPreset"));
+            string stem=copy ? T("CopyName",game.Active.name) : T("FreshPreset");
+            var name=Field(T("PresetName"),game.SuggestedName(stem));
+            Note(copy ? T("CopyPresetHelp",game.Active.name) : T("AddPresetHelp"));
+            Submit(T(copy ? "Duplicate" : "CreatePreset"),()=>game.AddPreset(name.Text,copy));
+        }
+        void RenameLook()
+        {
+            var game=data.Current;
+            Open(T("Rename"));
+            var name=Field(T("PresetName"),game.Active.name);
+            Submit(T("Save"),()=>game.NamePreset(name.Text,false));
         }
         void RemoveLook()
         {
@@ -207,7 +216,6 @@ namespace EasyVibrance
             var auto=new CheckBox { Content=T("AutoUpdate"),IsChecked=data.autoUpdates,Margin=new Thickness(0,8,0,8) };
             Fields.Children.Add(auto);
             Note(T("UpdateHint"));
-            ActionButton(T("QuitApp"),Quit);
             languageSave = ActionButton(T("Save"), () => {
                 data.minimizeOnStart = minimize.IsChecked == true;
                 data.autoUpdates = auto.IsChecked == true;

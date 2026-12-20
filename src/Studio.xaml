@@ -1,6 +1,7 @@
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Width="1144" Height="744" Background="#0C0F16" TextElement.Foreground="#F3F5FC" TextElement.FontFamily="Segoe UI, Malgun Gothic, Yu Gothic UI, Meiryo" TextElement.FontSize="14">
   <Grid.Resources>
+    <Visibility x:Key="ReorderGrip">Collapsed</Visibility>
     <Style TargetType="ToolTip">
       <Setter Property="OverridesDefaultStyle" Value="True"/>
       <Setter Property="HasDropShadow" Value="False"/>
@@ -138,10 +139,18 @@
           <Setter Property="Cursor" Value="Hand"/>
           <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
             <Border x:Name="tile" CornerRadius="9" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Margin="0,1" Padding="10,0">
-              <ContentPresenter/>
+              <Grid>
+                <ContentPresenter/>
+                <Path x:Name="grip" Margin="-8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                      Visibility="Collapsed" Fill="#B7AAFA" IsHitTestVisible="False"
+                      Data="M0,0h2v2h-2z M4,0h2v2h-2z M0,5h2v2h-2z M4,5h2v2h-2z M0,10h2v2h-2z M4,10h2v2h-2z"/>
+              </Grid>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tile" Property="Background" Value="#252E40"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="tile" Property="Background" Value="#252E40"/>
+                <Setter TargetName="grip" Property="Visibility" Value="{DynamicResource ReorderGrip}"/>
+              </Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="tile" Property="Background" Value="#302B50"/>
                 <Setter TargetName="tile" Property="BorderBrush" Value="#7662D5"/>
@@ -234,7 +243,8 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
               <Button x:Name="Rename" ToolTip="{DynamicResource Loc.RenamePreset}" Content="&#xE70F;" Style="{StaticResource glyph}"/>
               <Button x:Name="RemoveLook" ToolTip="{DynamicResource Loc.RemovePreset}" Content="&#xE74D;" Style="{StaticResource glyph}"/>
-              <Button x:Name="Duplicate" Content="{DynamicResource Loc.DuplicateButton}" MinWidth="104" Margin="10,0,0,0"/>
+              <Button x:Name="Duplicate" ToolTip="{DynamicResource Loc.DuplicatePreset}" Content="{DynamicResource Loc.Duplicate}" Padding="11,0" Margin="6,0,0,0"/>
+              <Button x:Name="NewLook" Content="{DynamicResource Loc.AddPresetButton}" ToolTip="{DynamicResource Loc.AddPresetHelp}" Style="{StaticResource primary}" Padding="12,0" Margin="8,0,0,0"/>
             </StackPanel>
           </Grid>
           <ListBox x:Name="Looks" Grid.Row="1" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource Loc.PresetList}"/>

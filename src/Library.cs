@@ -112,24 +112,33 @@ namespace EasyVibrance
             selected = Math.Min(selected, presets.Count - 1);
         }
 
+        internal string SuggestedName(string stem)
+        {
+            string label=stem;
+            for (int number=2; presets.Any(p=>String.Equals(p.name,label,StringComparison.OrdinalIgnoreCase)); number++)
+                label=stem+" ("+number+")";
+            return label;
+        }
+
+        internal void AddPreset(string title, bool copy=false)
+        {
+            var label=(title ?? "").Trim();
+            if (label.Length==0 || presets.Any(p=>String.Equals(label,p.name,StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException(T("BadName"));
+            var key=KeyChord.Default(presets.Count);
+            if (presets.Any(p=>p.Shortcut==key)) key=Keys.None;
+            presets.Add(copy ? Active.Duplicate(label,key) : new Look { name=label, effects=0, binding=(int)key });
+            selected=presets.Count-1;
+        }
+
         public void NamePreset(string title, bool duplicate)
         {
-            var label = (title ?? "").Trim();
-            if (label.Length == 0 || presets.Any(x => (duplicate || x != Active) &&
-                    String.Equals(label, x.name, StringComparison.OrdinalIgnoreCase)))
+            if (duplicate) { AddPreset(title,true); return; }
+            var label=(title ?? "").Trim();
+            if (label.Length==0 || presets.Any(p=>p!=Active && String.Equals(label,p.name,StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException(T("BadName"));
-            if (!duplicate)
-            {
-                UpdateSources(Active.name, label);
-                Active.name = label;
-            }
-            else
-            {
-                var key = KeyChord.Default(presets.Count);
-                if (presets.Any(p => p.Shortcut == key)) key = Keys.None;
-                presets.Add(Active.Duplicate(label, key));
-                selected = presets.Count - 1;
-            }
+            UpdateSources(Active.name,label);
+            Active.name=label;
         }
 
         public void Initialize(string legacyDisplay = null)

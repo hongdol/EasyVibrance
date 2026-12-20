@@ -63,7 +63,7 @@ namespace EasyVibrance
                 var picture = new Image { Source=AppIcon(g), Width=23, Height=23, HorizontalAlignment=HorizontalAlignment.Left };
                 RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
                 Put(row,picture,Text(g.title),Text(g.process,13,"#B6BFD6"));
-                row.ToolTip = g.title + "\n" + (g.executable ?? g.process);
+                row.ToolTip = g.title + "\n" + (g.executable ?? g.process) + "\n" + T("DragHint");
                 AutomationProperties.SetName(row, g.title + ", " + g.process);
                 games.Items.Add(row);
             }
@@ -96,7 +96,7 @@ namespace EasyVibrance
                     key.HorizontalAlignment=HorizontalAlignment.Right;
                     Put(row,mark,Text(p.name,14),key);
                     AutomationProperties.SetName(row,p.name+" "+key.Text);
-                    row.ToolTip=p.name+"    "+key.Text;
+                    row.ToolTip=p.name+"    "+key.Text+"\n"+T("DragHint");
                     looks.Items.Add(row);
                 }
             }
