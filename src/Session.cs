@@ -66,6 +66,21 @@ namespace EasyVibrance
     {
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out int id);
+        internal sealed class Watcher : IDisposable
+        {
+            delegate void Callback(IntPtr hook,uint evt,IntPtr window,int obj,int child,uint thread,uint time);
+            [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint first,uint last,IntPtr dll,Callback handler,uint pid,uint thread,uint flags);
+            [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+            readonly Callback callback;
+            readonly IntPtr hook;
+            public Watcher(Action refresh)
+            {
+                var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+                callback=(h,evt,win,obj,child,thread,time)=>dispatcher.BeginInvoke(refresh);
+                hook=SetWinEventHook(3,3,IntPtr.Zero,callback,0,0,0);
+            }
+            public void Dispose() { if(hook!=IntPtr.Zero) UnhookWinEvent(hook); }
+        }
         readonly int owner = Process.GetCurrentProcess().Id;
         int lastPid;
         string lastName;

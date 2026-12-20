@@ -8,8 +8,7 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("EasyVibrance")]
 [assembly: AssemblyCompany("hongdol")]
 [assembly: AssemblyCopyright("© hongdol")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+
 
 namespace EasyVibrance
 {
@@ -34,7 +33,10 @@ namespace EasyVibrance
                     string import = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
                     var model = Library.Open(!File.Exists(file) && File.Exists(import) ? import : file);
                     using (var view = new Dashboard(model, file))
-                        Application.Run(view);
+                    {
+                        var app = new System.Windows.Application();
+                        app.Run(view.Window);
+                    }
                 }
                 catch (Exception e)
                 {

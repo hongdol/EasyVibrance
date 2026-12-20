@@ -109,6 +109,9 @@ namespace EasyVibrance
                     !(p.brightness >= -1 && p.brightness <= 1 && p.contrast >= -1 && p.contrast <= 1 &&
                     p.gamma >= .4 && p.gamma <= 2.8 && p.saturation >= 0 && p.saturation <= 63))
                     throw new InvalidDataException("프리셋 값이 유효하지 않습니다.");
+                // Older files allowed negative slider values. The display curve always clamped them to zero.
+                p.brightness = Math.Max(0, p.brightness);
+                p.contrast = Math.Max(0, p.contrast);
                 Assign(p, p.binding.HasValue ? p.Shortcut : KeyChord.Default(i));
             }
         }

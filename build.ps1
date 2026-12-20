@@ -1,8 +1,14 @@
-param([switch]$Test, [switch]$Preview)
+param(
+    [switch]$Test,
+    [switch]$Preview,
+    [switch]$Staging,
+    [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')]
+    [string]$Version = '1.0.0'
+)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
-    $destination = if ($Test -or $Preview) { 'out/tests' } else { 'out/EasyVibrance' }
+    $destination = if ($Test -or $Preview) { 'out/tests' } elseif ($Staging) { 'out/staging' } else { 'out/EasyVibrance' }
     New-Item -ItemType Directory -Force -Path $destination,packages | Out-Null
     $dependencies = @{
         'microsoft.net.compilers.toolset/4.8.0' = '37333F4F1E2CE55E621355D6DA651DC23D4CB5F94A8F76B9478816E87F110AD9'
@@ -24,6 +30,18 @@ try {
     Copy-Item $nv $destination
     $params = @('/nologo', '/optimize+', '/deterministic', '/platform:x64', '/codepage:65001',
         '/win32icon:assets/EasyVibrance.ico', '/r:System.Web.Extensions.dll', "/r:$nv")
+    $wpf = "$env:WinDir/Microsoft.NET/Framework64/v4.0.30319/WPF"
+    $params += @('/r:System.Xaml.dll','/r:System.Runtime.Serialization.dll','/r:System.IO.Compression.dll',
+        "/r:$wpf/WindowsBase.dll","/r:$wpf/PresentationCore.dll","/r:$wpf/PresentationFramework.dll",
+        '/resource:src/Studio.xaml,Studio.xaml','/resource:assets/EasyVibrance.png,EasyVibrance.png')
+    $params += Get-ChildItem assets/links/*.png | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
+    $assemblyVersion = "$Version.0"
+    if ($Version.Split('.') | Where-Object { [int]$_ -gt 65534 }) { throw 'Version component exceeds 65534' }
+    @(
+        "[assembly: System.Reflection.AssemblyVersion(`"$assemblyVersion`")]",
+        "[assembly: System.Reflection.AssemblyFileVersion(`"$assemblyVersion`")]"
+    ) | Set-Content out/Version.cs -Encoding ASCII
+    $params += 'out/Version.cs'
     if ($Test -or $Preview) {
         & $csc @params /target:exe /main:EasyVibrance.Checks "/out:$destination/Checks.exe" src/*.cs tests/*.cs
         if ($LASTEXITCODE) { throw "Cannot compile tests" }
@@ -32,6 +50,7 @@ try {
     } else {
         & $csc @params /target:winexe "/out:$destination/EasyVibrance.exe" src/*.cs
         if ($LASTEXITCODE) { throw "Cannot compile application" }
+
         Copy-Item notices $destination -Recurse -Force
         Copy-Item README.md $destination
         $files = @("$destination/EasyVibrance.exe", "$destination/NvAPIWrapper.dll", "$destination/README.md", "$destination/notices")
