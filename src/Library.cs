@@ -186,7 +186,7 @@ namespace EasyVibrance
         public string language = "ko";
         public bool autoApply = true, autoUpdates = true;
         public bool minimizeOnStart, hotkeys = true;
-        [ScriptIgnore] public Game Current => games.Count == 0 ? null : games[selectedGame];
+        [ScriptIgnore] public Game Current => games[selectedGame];
 
         public Game Match(string id) => games.Find(g => string.Equals(id, g.process, StringComparison.OrdinalIgnoreCase));
 
@@ -216,24 +216,18 @@ namespace EasyVibrance
             selectedGame = games.IndexOf(game);
         }
 
-        internal void RemoveCurrent()
-        {
-            if (Current == null) return;
-            games.RemoveAt(selectedGame);
-            selectedGame = Math.Max(0, Math.Min(selectedGame, games.Count - 1));
-        }
-
         public static Library Open(string path)
         {
-            if (!File.Exists(path)) return new Library();
-            var json = new JavaScriptSerializer();
-            string raw = File.ReadAllText(path);
-            // An explicitly empty list is valid. A missing games property still signals a bad profile.
-            var fields = json.Deserialize<Dictionary<string,object>>(raw);
-            if (fields == null || !fields.ContainsKey("games")) throw new InvalidDataException(T("BadGames"));
-            var data = json.ConvertToType<Library>(fields);
-            if (data.games == null || data.games.Contains(null) || data.selectedGame < 0 ||
-                data.selectedGame >= Math.Max(1, data.games.Count))
+            if (!File.Exists(path))
+            {
+                var fresh = new Library();
+                fresh.Configure(null, null, "EscapeFromTarkov");
+                fresh.Configure(null, null, "EscapeFromTarkovArena");
+                fresh.selectedGame = 0;
+                return fresh;
+            }
+            var data = new JavaScriptSerializer().Deserialize<Library>(File.ReadAllText(path));
+            if (data?.games == null || data.selectedGame < 0 || data.selectedGame >= data.games.Count || data.games.Contains(null))
                 throw new InvalidDataException(T("BadGames"));
             data.language = Locale.Normalize(data.language);
             foreach (Game g in data.games) g.Initialize(data.display);

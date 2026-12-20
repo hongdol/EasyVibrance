@@ -116,6 +116,13 @@
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <DataTemplate x:Key="FileItem">
+      <Grid Height="30">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Glyph}" Foreground="{Binding Tint}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center"/>
+        <TextBlock Text="{Binding Title}" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      </Grid>
+    </DataTemplate>
     <Style TargetType="ListBox">
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBox">
         <ScrollViewer Style="{StaticResource {x:Type ScrollViewer}}" CanContentScroll="True"
@@ -206,36 +213,7 @@
     </StackPanel>
   </Grid>
 
-  <Border x:Name="Welcome" Grid.Row="1" Margin="24,0" Style="{StaticResource panel}" Visibility="Collapsed">
-    <Border.Background>
-      <RadialGradientBrush Center="0.5,0.39" GradientOrigin="0.5,0.39" RadiusX="0.48" RadiusY="0.69">
-        <GradientStop Color="#232342" Offset="0"/>
-        <GradientStop Color="#131824" Offset="1"/>
-      </RadialGradientBrush>
-    </Border.Background>
-    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
-      <Canvas Width="84" Height="60" Margin="0,0,0,18">
-        <Path Data="M21,9 Q12,9 9,22 L4,43 C1,58 13,60 21,51 L29,42 H55 L63,51 C71,60 83,58 80,43 L75,22 Q72,9 63,9 Z"
-              StrokeThickness="3" Fill="#202A46" StrokeLineJoin="Round">
-          <Path.Stroke>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.5">
-              <GradientStop Color="#A589FF" Offset="0"/>
-              <GradientStop Color="#56E2C9" Offset="1"/>
-            </LinearGradientBrush>
-          </Path.Stroke>
-        </Path>
-        <Path Data="M18,26 H32 M25,19 V33" Stroke="#C0B0FF" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Ellipse Canvas.Left="51" Canvas.Top="26" Width="7" Height="7" Fill="#5BE6CF"/>
-        <Ellipse Canvas.Left="61" Canvas.Top="18" Width="7" Height="7" Fill="#AE9BFF"/>
-      </Canvas>
-      <TextBlock Text="{DynamicResource Loc.WelcomeTitle}" TextAlignment="Center" TextWrapping="Wrap" FontSize="24" FontWeight="SemiBold"/>
-      <TextBlock Text="{DynamicResource Loc.WelcomeHint}" TextAlignment="Center" TextWrapping="Wrap" FontSize="15"
-                 Foreground="#BBC4DC" Margin="0,10,0,24" LineHeight="23"/>
-      <Button x:Name="FirstGame" Content="{DynamicResource Loc.AddGameButton}" Style="{StaticResource primary}"
-              Height="42" Padding="24,0" HorizontalAlignment="Center"/>
-    </StackPanel>
-  </Border>
-  <Grid x:Name="Workspace" Grid.Row="1" Margin="24,0">
+  <Grid Grid.Row="1" Margin="24,0">
     <Grid.ColumnDefinitions><ColumnDefinition Width="506"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
     <Grid>
       <Grid.RowDefinitions><RowDefinition Height="298"/><RowDefinition Height="14"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -309,7 +287,7 @@
           <DockPanel>
             <TextBlock Text="{DynamicResource Loc.Adjust}" Style="{StaticResource heading}" DockPanel.Dock="Left"/>
             <Button x:Name="Reset" Content="{DynamicResource Loc.Reset}" DockPanel.Dock="Right" Height="32"/>
-            <TextBlock x:Name="ScreenSummary" TextWrapping="Wrap" MaxHeight="40" Style="{StaticResource sub}" TextTrimming="CharacterEllipsis" Margin="16,0"/>
+            <TextBlock x:Name="ScreenSummary" Style="{StaticResource sub}" TextTrimming="CharacterEllipsis" Margin="16,0"/>
           </DockPanel>
           <UniformGrid x:Name="Sliders" Grid.IsSharedSizeScope="True" Grid.Row="1" Rows="4" Columns="1"/>
           <Border Grid.Row="2" BorderBrush="#303747" BorderThickness="0,1,0,0" Margin="0,4,0,0" Padding="0,5,0,0">
@@ -325,7 +303,7 @@
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
             <TextBlock Text="{DynamicResource Loc.Target}" Style="{StaticResource heading}" FontSize="16"/>
-            <TextBlock x:Name="DeviceDetail" TextWrapping="Wrap" MaxHeight="38" LineHeight="18" Style="{StaticResource sub}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="DeviceDetail" Style="{StaticResource sub}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
           <Button Grid.Column="1" x:Name="Screen" Background="#282843" Padding="12,0" AutomationProperties.Name="{DynamicResource Loc.Target}">
             <StackPanel Orientation="Horizontal">
@@ -341,13 +319,13 @@
   <Grid Grid.Row="2" Margin="28,0">
     <StackPanel Orientation="Horizontal">
       <Ellipse x:Name="StatusDot" Height="8" Width="8" Fill="#5DE1C4" Margin="0,0,10,0"/>
-      <StackPanel VerticalAlignment="Center" MaxWidth="764">
-        <TextBlock x:Name="DisplayStatus" FontSize="12" TextWrapping="Wrap" MaxHeight="30" LineHeight="15" TextTrimming="CharacterEllipsis">
+      <StackPanel VerticalAlignment="Center" MaxWidth="600">
+        <TextBlock x:Name="DisplayStatus" FontSize="12" TextTrimming="CharacterEllipsis">
           <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource sub}">
             <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
           </Style></TextBlock.Style>
         </TextBlock>
-        <TextBlock x:Name="Status" TextWrapping="Wrap" MaxHeight="32" LineHeight="16" Style="{StaticResource sub}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="Status" Style="{StaticResource sub}" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -356,51 +334,35 @@
     </StackPanel>
   </Grid>
   <Grid x:Name="Modal" Grid.RowSpan="3" Background="#B7080A10" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
-    <Border Style="{StaticResource panel}" Width="610" MaxHeight="700" VerticalAlignment="Center" Padding="26" BorderBrush="#444B60">
-      <Grid>
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <Border Style="{StaticResource panel}" Width="564" VerticalAlignment="Center" Padding="26" BorderBrush="#444B60">
+      <StackPanel>
         <Grid>
-          <TextBlock x:Name="ModalTitle" TextWrapping="Wrap" Margin="0,0,42,0" Style="{StaticResource heading}" FontSize="20"/>
+          <TextBlock x:Name="ModalTitle" Style="{StaticResource heading}" FontSize="20"/>
           <Button x:Name="Cancel" Style="{StaticResource glyph}" Content="&#xE8BB;" HorizontalAlignment="Right" ToolTip="{DynamicResource Loc.Close}"/>
         </Grid>
-        <ScrollViewer x:Name="DialogBody" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,14,0,0">
-          <StackPanel>
-            <StackPanel x:Name="LanguageOptions" Visibility="Collapsed" Margin="0,0,0,8">
-              <TextBlock Text="{DynamicResource Loc.Language}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-              <ListBox x:Name="Languages" AutomationProperties.Name="{DynamicResource Loc.Language}"
-                       ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                <ListBox.ItemsPanel>
-                  <ItemsPanelTemplate><UniformGrid Rows="1" Columns="4"/></ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-                <ListBox.ItemTemplate>
-                  <DataTemplate>
-                    <Grid Height="40">
-                      <TextBlock Text="{Binding}" VerticalAlignment="Center" TextAlignment="Center" FontWeight="SemiBold"/>
-                    </Grid>
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-              <TextBlock Style="{StaticResource sub}" TextWrapping="Wrap" Margin="0,6,0,4" Text="{DynamicResource Loc.LanguageHelp}"/>
-            </StackPanel>
-            <StackPanel x:Name="Fields"/>
-          </StackPanel>
+        <StackPanel x:Name="LanguageOptions" Visibility="Collapsed" Margin="0,18,0,0">
+          <TextBlock Text="{DynamicResource Loc.Language}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+          <ListBox x:Name="Languages" AutomationProperties.Name="{DynamicResource Loc.Language}"
+                   ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Rows="1" Columns="4"/></ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid Height="40">
+                  <TextBlock Text="{Binding}" VerticalAlignment="Center" TextAlignment="Center" FontWeight="SemiBold"/>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Style="{StaticResource sub}" TextWrapping="Wrap" Margin="0,6,0,4" Text="{DynamicResource Loc.LanguageHelp}"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="470" Margin="0,14,0,0">
+          <StackPanel x:Name="Fields"/>
         </ScrollViewer>
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="92">
-          <TextBlock x:Name="Error" TextWrapping="Wrap" LineHeight="21" Foreground="#FF9A9F" Margin="0,10,0,0"/>
-        </ScrollViewer>
-        <WrapPanel Grid.Row="3" x:Name="Actions" HorizontalAlignment="Right" Margin="0,6,0,0"/>
-      </Grid>
+        <TextBlock x:Name="Error" TextWrapping="Wrap" Foreground="#FF9A9F" Margin="0,10,0,0"/>
+        <StackPanel x:Name="Actions" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0"/>
+      </StackPanel>
     </Border>
   </Grid>
-  <Border x:Name="WindowEdge" Grid.RowSpan="3" BorderThickness="1" IsHitTestVisible="False" SnapsToDevicePixels="True">
-    <Border.BorderBrush>
-      <LinearGradientBrush StartPoint="0,0" EndPoint="0.4,1">
-        <GradientStop Color="#595779" Offset="0"/>
-        <GradientStop Color="#353D53" Offset="0.55"/>
-        <GradientStop Color="#354A55" Offset="1"/>
-      </LinearGradientBrush>
-    </Border.BorderBrush>
-  </Border>
 </Grid>
