@@ -14,9 +14,8 @@ namespace EasyVibrance
     {
         // Keep the message HWND and its hotkeys alive for the entire session.
         // Brief open/close cycles should reuse the same controls.
-        readonly DispatcherTimer releaseView=new DispatcherTimer(DispatcherPriority.ContextIdle) {
-            Interval=TimeSpan.FromSeconds(6)
-        };
+        const int HideDelayMs=6000, UnloadDelayMs=4000, ReturnIntervalMs=60000;
+        readonly DispatcherTimer releaseView=new DispatcherTimer(DispatcherPriority.ContextIdle);
 
         bool checkWatcher;
 
@@ -62,10 +61,18 @@ namespace EasyVibrance
             catch (EntryPointNotFoundException) { }
         }
 
+        long RemainingDelay => lastReturn.IsRunning
+            ? Math.Max(0,ReturnIntervalMs-lastReturn.ElapsedMilliseconds) : 0;
+
         void ScheduleRelease()
         {
             releaseView.Stop();
-            if (!disposed && !Window.IsVisible) releaseView.Start();
+            if (disposed || Window.IsVisible || (Root==null && !checkWatcher)) return;
+            // Reuse controls until Windows can reclaim pages again. Anchor the
+            // deadline to the last return, never extend the watcher grace period.
+            long delay=checkWatcher ? HideDelayMs : Math.Max(HideDelayMs,RemainingDelay-UnloadDelayMs);
+            releaseView.Interval=TimeSpan.FromMilliseconds(delay);
+            releaseView.Start();
         }
 
         void ReleaseHiddenResources()
@@ -112,8 +119,7 @@ namespace EasyVibrance
 
             // Give WPF time to finish unloading. Coalesce rapid reopen cycles
             // so the next interaction does not repeatedly fault the UI back in.
-            returnPages.Interval=TimeSpan.FromMilliseconds(lastReturn.IsRunning
-                ? Math.Max(4000,60000-lastReturn.ElapsedMilliseconds) : 4000);
+            returnPages.Interval=TimeSpan.FromMilliseconds(Math.Max(UnloadDelayMs,RemainingDelay));
             returnPages.Start();
         }
 

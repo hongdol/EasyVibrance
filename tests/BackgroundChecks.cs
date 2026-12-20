@@ -300,6 +300,8 @@ namespace EasyVibrance
                         "active session blocks working set release");
                     game.process="Fixture";
                     view.TrackForeground();
+                    Assert(view.releaseView.IsEnabled && view.releaseView.Interval.TotalSeconds==6,
+                        "UI reuse never delays watcher retirement");
                     Assert(view.output.WaitIdle(4000) && store.Empty && driver.saturation==11,"post-idle game restores");
                     // Collection is diagnostic only, after the timing and memory samples.
                     GC.Collect();

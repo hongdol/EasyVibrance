@@ -35,14 +35,16 @@ namespace EasyVibrance
             ReturnIdlePages();
             Console.WriteLine("EV_COMMIT cleanupMs={0:F2}",clock.Elapsed.TotalMilliseconds);
             Snapshot("idle");
+            WeakReference retained=null;
             for (int i=1;i<=5;i++)
             {
                 Show();
                 Pump(350);
-                Assert(Modal==null && new WindowInteropHelper(Window).Handle==handle,
-                    "retained hotkey window without stale dialogs");
+                Assert(!InDialog && new WindowInteropHelper(Window).Handle==handle,
+                    "retained hotkey window without an open dialog");
                 if (i==1)
                 {
+                    retained=new WeakReference(Root);
                     OpenSettings();
                     Pump(150);
                     Assert(InDialog && Modal.IsLoaded && SettingsPanel.IsVisible,
@@ -51,17 +53,16 @@ namespace EasyVibrance
                     CloseDialog();
                 }
                 HideToTray();
-                ReleaseHiddenResources();
-                Pump(350);
-                Assert(Modal==null && Root==null && returnPages.IsEnabled &&
-                    returnPages.Interval.TotalSeconds>4,"repeated teardown respects idle cooldown");
+                Pump(6500); // Longer than the normal six-second grace period.
+                Assert(retained.Target==Root && Root!=null && releaseView.IsEnabled && !returnPages.IsEnabled,
+                    "repeat open reuses controls until the existing deadline");
                 Snapshot("cycle-"+i);
             }
-            // Exercise the pending cleanup without waiting another minute.
-            // The normal real-time cooldown is covered by the window-only test.
-            lastReturn.Reset();
-            ReturnIdlePages();
-            Pump(2000);
+            Pump(Math.Max(1,64000-(int)lastReturn.ElapsedMilliseconds));
+            Assert(Root==null && Modal==null && !returnPages.IsEnabled && !releaseView.IsEnabled &&
+                lastReturn.ElapsedMilliseconds<10000,"both trees released at original idle deadline");
+            Assert(Library.Open(path).Current.selected==data.Current.selected,
+                "repeat opens preserve the selected preset on disk");
             Snapshot("cycles-idle");
             Quit();
         }
