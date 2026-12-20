@@ -1,0 +1,3 @@
+Built-in image_gen, transparent background
+
+A single original Windows app icon for EasyVibrance, a monitor color utility. Square canvas, transparent background. Large rounded deep midnight navy square tile reaching very close to all four edges. Centered bold geometric V symbol made of two overlapping luminous bands, left arm rich electric violet to hot coral and right arm turquoise to bright cyan, crisp smooth gradients. Extremely simple and legible at 16 pixels. Flat frontal vector style. No text other than the V, no tiny details, no shadow outside the tile, no mockup.

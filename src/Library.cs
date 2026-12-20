@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace EasyVibrance
+{
+    public sealed class Look
+    {
+        public string name = "기본";
+        public double brightness = .5, contrast = .5, gamma = 1;
+        public int saturation = 0;
+        public int? binding;
+
+        [ScriptIgnore] public Keys Shortcut => (Keys)(binding ?? 0);
+
+        public Look Duplicate(string title, Keys key) => new Look {
+            name = title, brightness = brightness, contrast = contrast, gamma = gamma,
+            saturation = saturation, binding = (int)key
+        };
+    }
+
+    public sealed class Game
+    {
+        public string title, process, executable;
+        public List<Look> presets = new List<Look>();
+        public int selected;
+        [ScriptIgnore] public Look Active => presets[selected];
+
+        public static string Identify(string value)
+        {
+            var id = Path.GetFileName((value ?? "").Trim().Trim('"'));
+            if (id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                id = id.Remove(id.Length - 4);
+            if (String.IsNullOrWhiteSpace(id) || id.TrimEnd(' ', '.').Length != id.Length ||
+                id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                throw new ArgumentException("실행 파일 또는 프로세스 이름을 확인하세요.");
+            return id;
+        }
+
+        public static string Product(string path)
+        {
+            if (File.Exists(path))
+            {
+                try
+                {
+                    string product = FileVersionInfo.GetVersionInfo(path).ProductName;
+                    if (!String.IsNullOrWhiteSpace(product)) return product.Trim();
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                    e is System.ComponentModel.Win32Exception) { }
+            }
+            return null;
+        }
+
+        public void FillDetails()
+        {
+            string known = null;
+            if (process.Equals("EscapeFromTarkov", StringComparison.OrdinalIgnoreCase))
+                known = "Escape from Tarkov";
+            if (process.Equals("EscapeFromTarkovArena", StringComparison.OrdinalIgnoreCase))
+                known = "Escape from Tarkov Arena";
+            if (known != null && !File.Exists(executable))
+            {
+                var path = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "Battlestate Games", known, process + ".exe");
+                if (File.Exists(path)) executable = path;
+            }
+            if (String.IsNullOrWhiteSpace(title)) title = known ?? Product(executable) ?? process;
+        }
+
+        public void Assign(Look target, Keys key)
+        {
+            if (!KeyChord.Valid(key)) throw new ArgumentException("다른 키 조합을 선택하세요.");
+            if (key != Keys.None && presets.Any(p => p != target && p.Shortcut == key))
+                throw new ArgumentException("이 게임의 다른 프리셋에서 사용 중인 단축키입니다.");
+            target.binding = (int)key;
+        }
+
+        public void NamePreset(string title, bool duplicate)
+        {
+            var label = (title ?? "").Trim();
+            if (label.Length == 0 || presets.Any(x => (duplicate || x != Active) &&
+                    String.Equals(label, x.name, StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException("비어 있거나 중복된 이름입니다.");
+            if (!duplicate) Active.name = label;
+            else
+            {
+                var key = KeyChord.Default(presets.Count);
+                if (presets.Any(p => p.Shortcut == key)) key = Keys.None;
+                presets.Add(Active.Duplicate(label, key));
+                selected = presets.Count - 1;
+            }
+        }
+
+        public void Initialize()
+        {
+            process = Identify(process);
+            FillDetails();
+            if (presets == null || selected < 0 || selected >= presets.Count)
+                throw new InvalidDataException("프리셋 목록을 읽을 수 없습니다.");
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < presets.Count; i++)
+            {
+                var p = presets[i];
+                if (p == null || String.IsNullOrWhiteSpace(p.name) || !names.Add(p.name.Trim()) ||
+                    !(p.brightness >= -1 && p.brightness <= 1 && p.contrast >= -1 && p.contrast <= 1 &&
+                    p.gamma >= .4 && p.gamma <= 2.8 && p.saturation >= 0 && p.saturation <= 63))
+                    throw new InvalidDataException("프리셋 값이 유효하지 않습니다.");
+                Assign(p, p.binding.HasValue ? p.Shortcut : KeyChord.Default(i));
+            }
+        }
+    }
+
+    public sealed class Library
+    {
+        public List<Game> games = new List<Game>();
+        public int selectedGame;
+        public string display;
+        public bool minimizeOnStart, hotkeys = true;
+        [ScriptIgnore] public Game Current => games[selectedGame];
+
+        public Game Match(string id) => games.Find(g => string.Equals(id, g.process, StringComparison.OrdinalIgnoreCase));
+
+        public void Configure(Game game, string title, string source)
+        {
+            string process = Game.Identify(source);
+            if (games.Any(g => g != game && string.Equals(g.process, process, StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException("이미 등록된 프로세스입니다.");
+            string file = source.Trim().Trim('"');
+            if (Path.IsPathRooted(file))
+            {
+                if (!file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
+                    throw new ArgumentException("실행 파일 경로를 확인하세요.");
+                file = Path.GetFullPath(file);
+            }
+            else file = null;
+            if (game == null)
+            {
+                game = new Game();
+                game.presets.Add(new Look { binding = (int)KeyChord.Default(0) });
+                games.Add(game);
+            }
+            game.title = title?.Trim();
+            game.executable = file;
+            game.process = process;
+            game.FillDetails();
+            selectedGame = games.IndexOf(game);
+        }
+
+        public static Library Open(string path)
+        {
+            if (!File.Exists(path))
+            {
+                var fresh = new Library();
+                fresh.Configure(null, null, "EscapeFromTarkov");
+                fresh.Configure(null, null, "EscapeFromTarkovArena");
+                fresh.selectedGame = 0;
+                return fresh;
+            }
+            var data = new JavaScriptSerializer().Deserialize<Library>(File.ReadAllText(path));
+            if (data?.games == null || data.selectedGame < 0 || data.selectedGame >= data.games.Count || data.games.Contains(null))
+                throw new InvalidDataException("게임 목록을 확인하세요.");
+            foreach (Game g in data.games) g.Initialize();
+            if (data.games.GroupBy(g => g.process, StringComparer.OrdinalIgnoreCase).Any(x => x.Count() > 1))
+                throw new InvalidDataException("프로세스 이름이 중복됩니다.");
+            return data;
+        }
+
+        public void Write(string path)
+        {
+            var pending = path + ".new";
+            File.WriteAllText(pending, new JavaScriptSerializer().Serialize(this));
+            if (File.Exists(path)) File.Replace(pending, path, path + ".bak");
+            else File.Move(pending, path);
+        }
+    }
+}

@@ -1,0 +1,12 @@
+/packages/
+/out/
+/.vs/
+/obj/
+/bin/
+*.user
+*.suo
+settings.json*
+profiles.json*
+*.log
+*.zip
+*.pdb
