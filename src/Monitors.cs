@@ -10,11 +10,14 @@ namespace EasyVibrance
     internal sealed class MonitorInfo
     {
         internal string Id, Device, Resolution;
-        internal int Number;
+        internal int Number, TargetCount;
+        const string MirrorPrefix = "mirror|";
         internal bool Primary;
         internal string StoredLabel => Device + " · " + Resolution;
         internal string Title => T("Monitor", Number);
-        internal string Description => Title + "   ·   " + Resolution + (Primary ? "   ·   " + T("Primary") : "");
+        internal string Description => Title + "   ·   " + Resolution +
+            (TargetCount>1 ? "   ·   " + T("MirrorCount",TargetCount) : "") +
+            (Primary ? "   ·   " + T("Primary") : "");
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct DisplayDevice
@@ -30,29 +33,46 @@ namespace EasyVibrance
         [DllImport("user32.dll", CharSet=CharSet.Unicode)]
         static extern bool EnumDisplayDevices(string adapter, int index, ref DisplayDevice device, int flags);
 
-        static string Identity(string name)
+        // A mirror group has a single adjustable ramp. Key it by the set of
+        // physical paths so that reassignment of DISPLAYn cannot reuse its backup.
+        internal static string Identity(string device, params string[] paths)
         {
-            // EDD_GET_DEVICE_INTERFACE_NAME survives changes to the GDI display number.
-            // A mirrored desktop is one logical output, not independently addressable panels.
-            string id = null;
+            if (paths.Length==0 || paths.Any(String.IsNullOrWhiteSpace)) return device;
+            if (paths.Length==1) return paths[0];
+            return MirrorPrefix + String.Join("|",paths.OrderBy(p=>p,StringComparer.OrdinalIgnoreCase));
+        }
+
+        static string[] Members(string id) => id.StartsWith(MirrorPrefix,StringComparison.OrdinalIgnoreCase)
+            ? id.Substring(MirrorPrefix.Length).Split('|') : new[] { id };
+
+        internal bool Overlaps(string saved)
+        {
+            if (String.Equals(Id,saved,StringComparison.OrdinalIgnoreCase)) return false;
+            if (String.Equals(Device,saved,StringComparison.OrdinalIgnoreCase)) return true;
+            return Members(Id).Intersect(Members(saved),StringComparer.OrdinalIgnoreCase).Any();
+        }
+
+        void Identify()
+        {
+            var paths=new List<string>();
             for (int i=0; ; i++)
             {
                 var item = new DisplayDevice { Size=Marshal.SizeOf<DisplayDevice>() };
-                if (!EnumDisplayDevices(name, i, ref item, 1)) break;
-                if ((item.Flags & 1) == 0) continue;
-                if (id != null || String.IsNullOrEmpty(item.Id)) return name;
-                id = item.Id;
+                if (!EnumDisplayDevices(Device,i,ref item,1)) break;
+                if ((item.Flags & 1)!=0) paths.Add(item.Id);
             }
-            return id ?? name;
+            TargetCount=paths.Count;
+            Id=Identity(Device,paths.ToArray());
         }
 
         internal static MonitorInfo[] Connected()
         {
             var monitors = WF.Screen.AllScreens.Select((s,i) => new MonitorInfo {
-                Id = Identity(s.DeviceName), Device = s.DeviceName, Primary = s.Primary,
+                Device = s.DeviceName, Primary = s.Primary,
                 Number = Int32.TryParse(new string(s.DeviceName.Where(Char.IsDigit).ToArray()), out int n) ? n : i+1,
                 Resolution = s.Bounds.Width + " × " + s.Bounds.Height
             }).ToArray();
+            foreach (var monitor in monitors) monitor.Identify();
             foreach (var group in monitors.GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
                 foreach (var monitor in group) monitor.Id = monitor.Device;
             return monitors.OrderBy(m => m.Number).ToArray();

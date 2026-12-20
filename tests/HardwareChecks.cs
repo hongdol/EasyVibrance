@@ -31,6 +31,7 @@ namespace EasyVibrance
                         bool neutral = gamma != null && Output.Curve(new Look()).SequenceEqual(gamma);
                         Console.WriteLine("{0} {1} {2} {3} gamma={4} neutral={5} saturation={6}",
                             monitor.Device, monitor.Resolution, driver.Vendor, driver.Mode, gamma?.Length, neutral, before);
+                        Console.WriteLine("Physical targets={0}, path identity={1}",monitor.TargetCount,monitor.Id!=monitor.Device);
                         if (action == "inspect") return;
                         if (action != "color" && action != "gamma" && action != "crash" && action != "watcher")
                             throw new ArgumentException("Expected inspect, color, gamma, watcher or crash");

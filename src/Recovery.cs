@@ -32,6 +32,10 @@ namespace EasyVibrance
         internal bool Protected => watcherAlive();
         internal bool Empty => entries.Count == 0;
 
+        // A panel that was part of another topology may still carry its
+        // changes. Do not capture those as a fresh desktop baseline.
+        internal bool HasConflict(MonitorInfo m) => entries.Any(e=>m.Overlaps(e.Monitor));
+
         internal RecoveryStore(string path, Func<bool> ensureWatcher, Func<bool> watcherAlive = null)
         {
             this.path = path;

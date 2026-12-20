@@ -237,11 +237,22 @@ namespace EasyVibrance
         Grid MonitorRow(Game game, Look look, string mode, HashSet<string> selected,
             MonitorRule rule, string label, bool online)
         {
-            var row = Columns(68, 0, 228);
+            var row = Columns(Double.NaN, 0, 218);
+            row.MinHeight=68;
+            row.Margin=new Thickness(0,4,0,4);
             var left = new StackPanel { VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,10,0) };
-            var title = Text(label,13,online ? "#DDE3F2" : "#FFBA85");
+            const string separator="   ·   ";
+            var parts=label.Split(new[] { separator },StringSplitOptions.None);
+            var title = Text(String.Join(separator,parts.Take(2)),14,online ? "#DDE3F2" : "#FFBA85");
             title.ToolTip = label;
             left.Children.Add(title);
+            if (parts.Length>2)
+            {
+                var info=Text(String.Join("  ·  ",parts.Skip(2)),12,"#A8B6D3");
+                info.TextWrapping=TextWrapping.Wrap;
+                info.Margin=new Thickness(0,4,0,0);
+                left.Children.Add(info);
+            }
             bool manual = mode == MonitorPlan.Selected;
             var source = new Button { HorizontalContentAlignment=HorizontalAlignment.Stretch, Padding=new Thickness(10,0,10,0),
                 IsEnabled = mode != MonitorPlan.Primary && (!manual || selected.Contains(rule.id)) };

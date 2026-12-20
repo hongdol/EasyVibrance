@@ -32,6 +32,8 @@ namespace EasyVibrance
         // Columns follow Codes. Keep complete sentences together so word order can vary.
         static readonly Dictionary<string, string[]> translations = new Dictionary<string, string[]>
         {
+            { "MirrorCount", new[] { "복제 {0}대", "Mirrored × {0}", "複製 {0}台", "Дублирование × {0}" } },
+            { "MirrorRecovery", new[] { "원본 복구 대기 중 · 이전 화면 연결과 복제 설정을 복원하세요.", "Restore pending. Reconnect the original displays and restore their layout.", "復元待ちです。元のディスプレイ接続と複製設定に戻してください。", "Восстановление отложено. Верните прежние подключения и режим экранов." } },
             { "Unpublished", new[] { "아직 확인할 수 있는 공개 정식 버전이 없습니다.", "No public stable release is available yet.", "公開されている正式版はまだありません。", "Пока нет доступной публичной стабильной версии." } },
             { "CheckUpdates", new[] { "업데이트 확인", "Check for updates", "更新を確認", "Проверить обновления" } },
             { "Updates", new[] { "앱 업데이트", "App updates", "アプリの更新", "Обновления приложения" } },

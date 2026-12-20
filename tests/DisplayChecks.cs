@@ -200,8 +200,44 @@ namespace EasyVibrance
             }
         }
 
+        static void MirrorRecovery(string scratch)
+        {
+            var before=new MonitorInfo { Device="D1", Id=MonitorInfo.Identity("D1","LG","CAPTURE"), Primary=true };
+            var after=new MonitorInfo { Device="D2", Id=MonitorInfo.Identity("D2","CAPTURE","LG"), Primary=true };
+            var single=new MonitorInfo { Device="D1", Id="LG", Primary=true };
+            var replacement=new MonitorInfo { Device="D1", Id=MonitorInfo.Identity("D1","X","Y"), Primary=true };
+            Assert(before.Id==after.Id && !after.Overlaps(before.Id),"mirror identity survives order and source changes");
+            Assert(single.Overlaps(before.Id) && before.Overlaps(single.Id) && !replacement.Overlaps(before.Id),
+                "split or joined outputs are distinct from an unrelated replacement");
+            Assert(before.Overlaps("D1") && MonitorInfo.Identity("D2","LG")=="LG","respect previous single-screen identifiers");
+            string path=scratch+".mirrors";
+            var store=new RecoveryStore(path,()=>true);
+            var hardware=new Driver();
+            var other=new Driver();
+            var game=new Game { presets={new Look { saturation=25 }} };
+            int warnings=0;
+            using (var worker=new DisplayWorker(store,(m,s,w)=>{ if(w) warnings++; },(m,v,c)=>{},
+                m=>m==replacement ? other : hardware))
+            {
+                worker.Connect(new[] { before });
+                worker.Set(game);
+                Assert(worker.WaitIdle(5000) && hardware.saturation==25 &&
+                    new RecoveryStore(path,()=>false).Find(after.Id)?.Saturation==11,"persist mirror baseline by member paths");
+                worker.Connect(new[] { single });
+                worker.Set(game);
+                Assert(worker.WaitIdle(5000) && hardware.boosts==1 && hardware.restores==0 && warnings==1 &&
+                    store.Find(single.Id)==null,"no recapture or unsafe restore when a mirror member disconnects");
+                worker.Connect(new[] { replacement });
+                Assert(worker.WaitIdle(5000) && other.colorReads==0 && !store.Empty,"reused display number never inherits old backup");
+                worker.Connect(new[] { after });
+                Assert(worker.WaitIdle(5000) && hardware.saturation==11 && hardware.restores==1 && store.Empty,
+                    "original mirror set recovers exactly once after renumbering");
+            }
+        }
+
         public static void Run(string scratch)
         {
+            MirrorRecovery(scratch);
             int starts=0;
             var guardStore=new RecoveryStore(scratch+".lost",()=>{ starts++; return true; },()=>false);
             var monitor=new Driver();

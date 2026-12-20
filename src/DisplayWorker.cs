@@ -109,6 +109,12 @@ namespace EasyVibrance
             foreach (var m in devices)
             {
                 if (epoch != topology) return;
+                if (store.HasConflict(m))
+                {
+                    capability(m,null,ColorMode.Unknown);
+                    report(m,Locale.T("MirrorRecovery"),true);
+                    continue;
+                }
                 var driver = open(m);
                 group.Connect(m, new Output(m.Id, driver, store,
                     text => report(m, text, true), () => generation == running,
