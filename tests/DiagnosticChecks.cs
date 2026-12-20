@@ -5,6 +5,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Input;
+using System.Windows.Threading;
 using static EasyVibrance.Checks;
 
 namespace EasyVibrance
@@ -89,6 +92,68 @@ namespace EasyVibrance
             Assert(import!=null && import.CheckFileExists && import.Filter.EndsWith("|*.evpreset") &&
                 save!=null && save.FileName=="Night.evpreset" && save.OverwritePrompt && save.CheckPathExists,
                 "native preset dialogs check files and confirm overwrites");
+        }
+
+        static void WaitFor(Func<bool> ready, string message)
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            var frame=new DispatcherFrame();
+            var timer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(25) };
+            timer.Tick+=(s,e)=>{ if (ready() || clock.ElapsedMilliseconds>6000) frame.Continue=false; };
+            timer.Start();
+            try { Dispatcher.PushFrame(frame); }
+            finally { timer.Stop(); }
+            Assert(ready(),message);
+        }
+
+        internal static void ProcessIcons(Dashboard view, string scratch, Action<string> shot)
+        {
+            using (var self=System.Diagnostics.Process.GetCurrentProcess())
+            {
+                string path=RunningApp.ExecutablePath(self.Id,self.ProcessName);
+                Assert(String.Equals(path,typeof(Checks).Assembly.Location,StringComparison.OrdinalIgnoreCase) &&
+                    RunningApp.ExecutablePath(self.Id,"DifferentProcess")==null,"resolve only matching process paths");
+                Assert(RunningApp.FindExecutable(self.ProcessName)!=null,"resolve legacy name-only profiles");
+            }
+            // The screenshot uses fixed examples only. Never publish the runner's actual process list.
+            var system=Environment.SystemDirectory;
+            string executable=Path.Combine(system,"cmd.exe");
+            var sample=new System.Collections.Generic.List<RunningApp> {
+                new RunningApp("cmd","명령 프롬프트",executable),
+                new RunningApp("notepad","메모장",Path.Combine(system,"notepad.exe")),
+                new RunningApp("Taskmgr","작업 관리자",Path.Combine(system,"Taskmgr.exe")),
+                new RunningApp("TrainingClient","훈련장")
+            };
+            view.EditGame(null,()=>sample);
+            var fields=view.Find<StackPanel>("Fields");
+            var buttons=fields.Children.OfType<UniformGrid>().Single();
+            var processes=fields.Children.OfType<StackPanel>().Single();
+            ((Button)buttons.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var list=processes.Children.OfType<ListBox>().Single();
+            Func<int,Image> image=i=>(Image)((Grid)list.Items[i]).Children[0];
+            WaitFor(()=>list.Items.Count==4 && image(0).Source is BitmapSource,"process picker loads real executable icons");
+            Assert(image(0).Source.IsFrozen && image(3).Source is DrawingImage &&
+                ApplicationIcons.Read(scratch+".missing.exe")==null,"inaccessible executables use a neutral icon");
+            var original=image(0).Source;
+            list.SelectedIndex=0;
+            shot("process-picker");
+            var search=(TextBox)((Grid)((Grid)processes.Children[0]).Children[0]).Children[1];
+            search.Text="CMD";
+            WaitFor(()=>list.Items.Count==1 && image(0).Source==original,"filtered results reuse the same icon");
+            list.SelectedIndex=0;
+            list.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(view.Window),
+                Environment.TickCount,Key.Enter) { RoutedEvent=Keyboard.KeyDownEvent });
+            var row=fields.Children.OfType<Grid>().Single();
+            var preview=(Image)((Border)row.Children[0]).Child;
+            WaitFor(()=>((TextBox)row.Children[1]).Text==executable && preview.Source==original,
+                "selecting a process previews its executable before save");
+            var actions=view.Find<WrapPanel>("Actions");
+            ((Button)actions.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var games=view.Find<ListBox>("Games");
+            WaitFor(()=>games.Items.Count==1 && ((Image)((Grid)games.Items[0]).Children[0]).Source is BitmapSource,
+                "saved game uses the executable icon");
+            Assert(Library.Open(scratch).Current.executable==executable,"game path survives reload");
+            shot("registered-game");
         }
 
         internal static void Tooltips(Dashboard view)

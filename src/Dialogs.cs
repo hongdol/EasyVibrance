@@ -1,6 +1,7 @@
 using static EasyVibrance.Locale;
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
@@ -115,34 +116,46 @@ namespace EasyVibrance
                 Changed();
             },true);
         }
-        void EditGame(Game game)
+        internal void EditGame(Game game, Func<List<RunningApp>> snapshotProvider=null)
         {
             Open(game==null ? T("AddGame") : T("EditGame"));
             Note(T("GameHint"));
             var sources = new System.Windows.Controls.Primitives.UniformGrid { Columns=2, Margin=new Thickness(0,0,0,8) };
-            var running = new Button { Content=T("Running"), Margin=new Thickness(0,0,4,0) };
-            var browse = new Button { Content=T("Browse"), Margin=new Thickness(4,0,0,0) };
+            var running=PickerButton("\uE7F4",T("Running"));
+            var browse=PickerButton("\uE8B7",T("Browse"));
+            running.Margin=new Thickness(0,0,4,0);
+            browse.Margin=new Thickness(4,0,0,0);
             sources.Children.Add(running);
             sources.Children.Add(browse);
             Fields.Children.Add(sources);
             var processes = new StackPanel { Visibility=Visibility.Collapsed };
             Fields.Children.Add(processes);
-            var file=Field(T("GameSource"),game?.executable ?? game?.process,1024);
+            var icons=new ApplicationIcons();
+            Note(T("GameSource"));
+            var sourceRow=Columns(40,40,0);
+            sourceRow.Margin=new Thickness(0,0,0,8);
+            var file=new TextBox { Text=game?.executable ?? game?.process ?? "", MaxLength=2048 };
+            System.Windows.Automation.AutomationProperties.SetName(file,T("GameSource"));
+            var previewIcon=new Border { Child=icons.Picture(game?.executable,28,game?.process) };
+            Put(sourceRow,previewIcon,file);
+            Fields.Children.Add(sourceRow);
             var name=Field(T("OptionalName"),game?.title);
             Action<string> choose=source=>{
                 file.Text=source;
+                previewIcon.Child=icons.Picture(Path.IsPathRooted(source) ? source : null,28);
                 processes.Visibility=Visibility.Collapsed;
                 Label("Error").Text="";
                 file.Focus();
                 file.SelectAll();
             };
-            running.Click+=(s,e)=>ShowProcesses(processes,choose);
+            running.Click+=(s,e)=>ShowProcesses(processes,choose,icons,snapshotProvider ?? RunningApp.Snapshot);
             browse.Click+=(s,e)=>TryAction(()=>PickFile(".exe",null,choose));
             var save=Submit(T("Save"),()=>data.Configure(game,name.Text,file.Text),true);
             save.IsEnabled=!String.IsNullOrWhiteSpace(file.Text);
             file.TextChanged+=(s,e)=>{
                 save.IsEnabled=!String.IsNullOrWhiteSpace(file.Text);
                 file.ToolTip=file.Text;
+                previewIcon.Child=icons.Picture(null,28);
             };
             file.ToolTip=file.Text;
             if (game==null) running.Focus(); else file.Focus();

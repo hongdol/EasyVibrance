@@ -1,15 +1,12 @@
 using static EasyVibrance.Locale;
 using System;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Automation;
 
 namespace EasyVibrance
@@ -35,33 +32,16 @@ namespace EasyVibrance
                 grid.Children.Add(elements[i]);
             }
         }
-        static ImageSource AppIcon(Game game)
-        {
-            System.Drawing.Icon icon = null;
-            try
-            {
-                if (File.Exists(game.executable)) icon=System.Drawing.Icon.ExtractAssociatedIcon(game.executable);
-            }
-            catch (Exception e) when (e is IOException || e is ArgumentException || e is System.ComponentModel.Win32Exception) { }
-            using (icon)
-            {
-                if (icon==null) return ImageOf("EasyVibrance.png",48);
-                var bmp = Imaging.CreateBitmapSourceFromHIcon(icon.Handle,
-                    Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-                bmp.Freeze();
-                return bmp;
-            }
-        }
 
         internal void DrawGames()
         {
             updating = true;
             games.Items.Clear();
+            var icons=new ApplicationIcons();
             foreach (Game g in data.games)
             {
                 Grid row = Columns(30,48,200,0);
-                var picture = new Image { Source=AppIcon(g), Width=23, Height=23, HorizontalAlignment=HorizontalAlignment.Left };
-                RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
+                var picture=icons.Picture(g.executable,24,g.process);
                 Put(row,picture,Text(g.title),Text(g.process,13,"#B6BFD6"));
                 row.ToolTip = g.title + "\n" + (g.executable ?? g.process) + "\n" + T("DragHint");
                 AutomationProperties.SetName(row, g.title + ", " + g.process);

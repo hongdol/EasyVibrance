@@ -570,10 +570,11 @@ namespace EasyVibrance
                 Click(view.Find<System.Windows.Controls.Button>("FirstGame"));
                 var edge=view.Find<System.Windows.Controls.Border>("WindowEdge");
                 Assert(!edge.IsHitTestVisible && edge.BorderThickness.Left==1,"one-pixel edge does not intercept input");
-                var inputs=fields.Children.OfType<System.Windows.Controls.TextBox>().ToArray();
+                var sourceRow=fields.Children.OfType<System.Windows.Controls.Grid>().Single();
+                var sourceBox=sourceRow.Children.OfType<System.Windows.Controls.TextBox>().Single();
                 var submit=(System.Windows.Controls.Button)actions.Children[0];
-                Assert(!submit.IsEnabled && inputs.Length==2,"source comes first and is required");
-                inputs[0].Text="FirstGame.exe";
+                Assert(!submit.IsEnabled && fields.Children.OfType<System.Windows.Controls.TextBox>().Single().Text=="","source comes first and is required");
+                sourceBox.Text="FirstGame.exe";
                 Assert(submit.IsEnabled,"name is optional");
                 Click(submit);
                 Assert(model.Current.title=="FirstGame" && list.Items.Count==1 && looks.Items.Count==1,
@@ -586,6 +587,7 @@ namespace EasyVibrance
                 Assert(view.Find<System.Windows.Controls.TextBlock>("Error").Text==Locale.T("AddBeforeImport"),
                     "drop without a target asks for a game");
                 Click(view.Find<System.Windows.Controls.Button>("Cancel"));
+                DiagnosticChecks.ProcessIcons(view,temp,name=>Shot(view,name));
                 ListChecks.Lifetime(view);
             }
         }
