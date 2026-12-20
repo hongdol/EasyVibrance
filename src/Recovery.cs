@@ -112,6 +112,7 @@ namespace EasyVibrance
         internal static readonly string Journal = Path.Combine(Environment.GetFolderPath(
             Environment.SpecialFolder.LocalApplicationData), "hongdol", "EasyVibrance", "recovery-v1.json");
         Process watcher;
+        internal Process WatcherProcess => watcher;
         DateTime retry;
 
         internal static Mutex Acquire(int wait)
@@ -180,6 +181,7 @@ namespace EasyVibrance
                     // Confirm termination before taking ownership of any display.
                     while (!owner.HasExited) Thread.Sleep(150);
                 }
+                if (connected==null) return; // Wait-only test child never reads the system journal.
                 // A new instance may already have taken over recovery.
                 using (var gate = Acquire(0))
                 {

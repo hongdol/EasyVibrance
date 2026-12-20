@@ -251,7 +251,8 @@ namespace EasyVibrance
         {
             if (args.Length > 0 && args[0]=="--watch")
             {
-                RecoveryGuard.Watch(args, MonitorInfo.Connected);
+                RecoveryGuard.Watch(args,Environment.GetEnvironmentVariable("EV_CHECKS_WAIT_ONLY")=="1"
+                    ? null : new Func<MonitorInfo[]>(MonitorInfo.Connected));
                 return 0;
             }
             string scratch = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Guid.NewGuid() + ".json");
@@ -273,6 +274,11 @@ namespace EasyVibrance
                 if (args.Length==2 && args[0]=="hardware")
                 {
                     HardwareChecks.Run(args[1]);
+                    return 0;
+                }
+                if (args.Length==2 && args[0]=="background")
+                {
+                    Dashboard.MeasureBackground(scratch,Int32.Parse(args[1]));
                     return 0;
                 }
                 if (args.Contains("tray-start"))

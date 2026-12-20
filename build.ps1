@@ -53,6 +53,11 @@ try {
         if ($Preview) {
             & "$destination/Checks.exe" tray-start
             if ($LASTEXITCODE) { throw "Tray lifecycle failed" }
+            if ($env:GITHUB_ACTIONS -eq 'true') {
+                Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { "EV_BENCH adapter=$($_.Name)" }
+                & "$destination/Checks.exe" background $PID
+                if ($LASTEXITCODE) { throw "Background checks failed" }
+            }
         }
     } else {
         & $csc @params /target:winexe "/out:$destination/EasyVibrance.exe" src/*.cs

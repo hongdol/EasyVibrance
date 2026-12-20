@@ -88,12 +88,20 @@ namespace EasyVibrance
             lastProcess?.Dispose();
             lastProcess = null;
         }
-        readonly int owner = Process.GetCurrentProcess().Id;
+        readonly int owner;
+        readonly Func<int> foregroundPid;
+        internal Foreground(Func<int> foregroundPid=null)
+        {
+            using (var self=Process.GetCurrentProcess()) owner=self.Id;
+            this.foregroundPid=foregroundPid ?? ReadPid;
+        }
+        static int ReadPid() => GetWindowThreadProcessId(GetForegroundWindow(),out int id)==0 ? 0 : id;
         Process lastProcess;
         string lastName;
         public string Read()
         {
-            if (GetWindowThreadProcessId(GetForegroundWindow(), out int pid) == 0 || pid == owner)
+            int pid=foregroundPid();
+            if (pid==0 || pid==owner)
             {
                 Dispose();
                 return null;
