@@ -155,7 +155,7 @@ namespace EasyVibrance
                 details.Add(T("MissingCount", plan.screens.Count - targets.Length));
             }
             Label("ScreenName").Text = caption;
-            Btn("Screen").ToolTip = T("Target") + "\n" + String.Join("\n", details);
+            Btn("Screen").ToolTip = WithKey("Screen",T("Target")) + "\n" + String.Join("\n", details);
             var summary = Label("ScreenSummary");
             summary.Text = targets.Any(m => plan.Resolve(game,m) != game.Active)
                 ? String.Join("   /   ", targets.Select(m => m.Number + " → " + plan.Resolve(game,m).name)) : "";

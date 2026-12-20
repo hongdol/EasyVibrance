@@ -485,48 +485,29 @@ namespace EasyVibrance
                 Shot(view,"import");
                 Click((System.Windows.Controls.Button)actions.Children[1]);
                 Assert(model.Current.presets.Count==4 && looks.Items.Count==4 && Library.Open(temp).Current.presets.Count==4,"UI import and save");
-                var languages = view.Find<System.Windows.Controls.ListBox>("Languages");
-                var settings = view.Find<System.Windows.Controls.Button>("Settings");
                 var language = view.Find<System.Windows.Controls.ComboBox>("Language");
                 var saveName = model.Current.Active.name;
                 DiagnosticChecks.LanguageMenu(view,element=>Shot(element,"language-menu"));
-                foreach (int i in new[] { 1, 2, 3, 0 })
-                {
-                    language.SelectedIndex = i;
-                    Assert(model.language == Locale.Codes[i] && Library.Open(temp).language == Locale.Codes[i] &&
-                        (string)view.Find<System.Windows.Controls.Button>("Reset").Content == Locale.ForLanguage("Reset",i) &&
-                        model.Current.Active.name == saveName, "quick language applies and persists " + Locale.Codes[i]);
-                    Click(settings);
-                    Assert(languages.SelectedIndex == i, "settings reflects quick language");
-                    Click(view.Find<System.Windows.Controls.Button>("CloseSettings"));
-                }
                 DiagnosticChecks.SettingsDraft(view,model,temp,name=>Shot(view,name));
-                var save = view.Find<System.Windows.Controls.Button>("SaveSettings");
+                view.CheckAppKeys(temp,name=>Shot(view,name));
                 foreach (int i in new[] { 1, 2, 3, 0 })
                 {
-                    Click(settings);
-                    languages.SelectedIndex = i;
-                    Assert(save.IsEnabled && (string)save.Content == Locale.ForLanguage("Save",i) &&
-                        view.Find<System.Windows.Controls.TextBlock>("SettingsTitle").Text == Locale.ForLanguage("Settings",i),
-                        "preview settings and save in chosen language");
-                    Click(save);
-                    Assert(language.SelectedIndex == i, "header reflects settings language");
-                    Shot(view,"preview-" + Locale.Codes[i]);
+                    language.SelectedIndex=i;
+                    string code=Locale.Codes[i];
+                    Assert(model.language==code && Library.Open(temp).language==code && model.Current.Active.name==saveName &&
+                        (string)view.Find<System.Windows.Controls.Button>("Reset").Content==Locale.ForLanguage("Reset",i) &&
+                        view.Find<System.Windows.Controls.TextBlock>("Chord").Text==Locale.T("Unbound"),"quick language applies and persists "+code);
+                    Shot(view,"preview-"+code);
                     DiagnosticChecks.Tooltips(view);
-                    Click(view.Find<System.Windows.Controls.Button>("NewGame"));
-                    Shot(view,"add-game-"+Locale.Codes[i]);
-                    Assert(view.Find<System.Windows.Controls.TextBlock>("ModalTitle").Text==Locale.T("AddGame"),
-                        "localized game dialog "+Locale.Codes[i]);
-                    Click(view.Find<System.Windows.Controls.Button>("Cancel"));
-                    Assert(Library.Open(temp).language == Locale.Codes[i] && model.Current.Active.name == saveName &&
-                        (string)view.Find<System.Windows.Controls.Button>("Reset").Content == Locale.T("Reset") &&
-                        view.Find<System.Windows.Controls.TextBlock>("Chord").Text == Locale.T("Unbound"), "live language switch");
+                    DiagnosticChecks.GameLayout(view,code,name=>Shot(view,name));
+                    view.CheckUpdateView(code,name=>Shot(view,name));
                     Click(view.Find<System.Windows.Controls.Button>("Settings"));
-                    Assert(languages.SelectedIndex == i, "selected language");
-                    Shot(view,"settings-" + Locale.Codes[i]);
-                    var settingsPanel = view.Find<System.Windows.Controls.Border>("SettingsPanel");
-                    Assert(settingsPanel.IsVisible && settingsPanel.ActualHeight < view.Root.ActualHeight && !save.IsEnabled,
-                        "settings fit without scrolling and reopen clean " + Locale.Codes[i]);
+                    Shot(view,"settings-"+code);
+                    var settingsPanel=view.Find<System.Windows.Controls.Border>("SettingsPanel");
+                    Assert(settingsPanel.IsVisible && settingsPanel.ActualHeight < view.Root.ActualHeight &&
+                        !view.Find<System.Windows.Controls.Button>("SaveSettings").IsEnabled &&
+                        view.Find<System.Windows.Controls.TextBlock>("SettingsTitle").Text==Locale.T("Settings"),
+                        "settings fit and follow dropdown "+code);
                     Click(view.Find<System.Windows.Controls.Button>("CancelSettings"));
                 }
                 var screen = view.Find<System.Windows.Controls.Button>("Screen");
@@ -570,10 +551,6 @@ namespace EasyVibrance
                 Shot((System.Windows.Controls.Border)panel.Content,"tray-presets");
                 panel.Close();
                 ListChecks.Preview(view,model,temp,list,looks);
-                Click(view.Find<System.Windows.Controls.Button>("Update"));
-                Shot(view,"updates");
-                Assert(actions.Children.Count==2 && !actions.Children[1].IsVisible,"updater does not offer unverified installs");
-                Click(view.Find<System.Windows.Controls.Button>("Cancel"));
                 DiagnosticChecks.Picker();
                 model.games.Clear();
                 model.selectedGame=0;
@@ -584,10 +561,9 @@ namespace EasyVibrance
                 Click(view.Find<System.Windows.Controls.Button>("FirstGame"));
                 var edge=view.Find<System.Windows.Controls.Border>("WindowEdge");
                 Assert(!edge.IsHitTestVisible && edge.BorderThickness.Left==1,"one-pixel edge does not intercept input");
-                var sourceRow=fields.Children.OfType<System.Windows.Controls.Grid>().Single();
-                var sourceBox=sourceRow.Children.OfType<System.Windows.Controls.TextBox>().Single();
-                var submit=(System.Windows.Controls.Button)actions.Children[0];
-                Assert(!submit.IsEnabled && fields.Children.OfType<System.Windows.Controls.TextBox>().Single().Text=="","source comes first and is required");
+                var sourceBox=view.Find<System.Windows.Controls.TextBox>("GameFile");
+                var submit=view.Find<System.Windows.Controls.Button>("EditorSubmit");
+                Assert(!submit.IsEnabled && view.Find<System.Windows.Controls.TextBox>("GameNameInput").Text=="","source comes first and is required");
                 sourceBox.Text="FirstGame.exe";
                 Assert(submit.IsEnabled,"name is optional");
                 Click(submit);

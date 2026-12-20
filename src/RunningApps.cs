@@ -118,103 +118,167 @@ namespace EasyVibrance
 
     internal sealed partial class Dashboard
     {
-        static Button PickerButton(string glyph, string caption)
+        readonly List<RunningApp> entries = new List<RunningApp>();
+        ApplicationIcons pickerIcons;
+        Func<List<RunningApp>> readProcesses;
+        int processRequest;
+        Game editingGame;
+        ListBox Results => Find<ListBox>("ProcessResults");
+        TextBox Query => Find<TextBox>("ProcessQuery");
+        TextBox GameFile => Find<TextBox>("GameFile");
+        TextBox GameTitle => Find<TextBox>("GameNameInput");
+
+        void SetUpGameEditor()
         {
-            var content=new StackPanel { Orientation=Orientation.Horizontal };
-            var icon=Text(glyph,16,"#B8ADF9");
-            icon.FontFamily=new FontFamily("Segoe MDL2 Assets");
-            icon.Margin=new Thickness(0,0,9,0);
-            content.Children.Add(icon);
-            content.Children.Add(Text(caption));
-            var button=new Button { Content=content };
-            AutomationProperties.SetName(button,caption);
-            return button;
+            Click("BrowseGame", () => TryAction(() => PickFile(".exe",null,ChooseFile)));
+            Click("RefreshProcesses", ReloadProcesses);
+            GameTitle.TextChanged += (s,e) => Label("TitleHint").Visibility =
+                GameTitle.Text.Length==0 ? Visibility.Visible : Visibility.Collapsed;
+            GameFile.TextChanged += (s,e) => {
+                if (pickerIcons==null) return;
+                RefreshSource();
+                Results.SelectedIndex=-1;
+            };
+            Query.TextChanged += (s,e) => {
+                Label("QueryHint").Visibility=Query.Text.Length==0 ? Visibility.Visible : Visibility.Collapsed;
+                if (pickerIcons!=null && Btn("RefreshProcesses").IsEnabled && entries.Count>0) RenderProcesses();
+            };
+            Results.PreviewMouseLeftButtonUp += (s,e) => {
+                var row=ItemsControl.ContainerFromElement(Results,e.OriginalSource as DependencyObject) as ListBoxItem;
+                if (row!=null && row.IsSelected) AcceptProcess();
+            };
+            Results.KeyDown += (s,e) => { if (e.Key==Key.Enter) { e.Handled=true; AcceptProcess(); } };
+            Query.KeyDown += (s,e) => {
+                if (Results.Items.Count==0 || (e.Key!=Key.Down && e.Key!=Key.Enter)) return;
+                e.Handled=true;
+                Results.SelectedIndex=0;
+                if (e.Key==Key.Enter) AcceptProcess();
+                else
+                {
+                    Results.ScrollIntoView(Results.SelectedItem);
+                    (Results.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem)?.Focus();
+                }
+            };
         }
 
-        void ShowProcesses(StackPanel panel, Action<string> choose, ApplicationIcons icons,
-            Func<List<RunningApp>> snapshotProvider)
+        internal void EditGame(Game game, Func<List<RunningApp>> snapshotProvider=null)
         {
-            if (panel.Visibility==Visibility.Visible) { panel.Visibility=Visibility.Collapsed; return; }
-            panel.Children.Clear();
-            panel.Visibility=Visibility.Visible;
-            var top=Columns(40,0,140);
-            var box=Columns(40,34,0);
-            var magnifier=Text("\uE721",15,"#B8ADF9");
-            magnifier.FontFamily=new FontFamily("Segoe MDL2 Assets");
-            magnifier.HorizontalAlignment=HorizontalAlignment.Center;
-            var search=new TextBox { MaxLength=128 };
-            AutomationProperties.SetName(search,T("ProcessSearch"));
-            var refresh=PickerButton("\uE72C",T("Refresh"));
-            refresh.Margin=new Thickness(8,0,0,0);
-            Put(box,magnifier,search);
-            Put(top,box,refresh);
-            panel.Children.Add(top);
-            var hint=Text(T("ProcessSearch"),13,"#B9C3DC");
-            hint.TextWrapping=TextWrapping.Wrap;
-            hint.Margin=new Thickness(0,6,0,4);
-            panel.Children.Add(hint);
-            var list=new ListBox { Height=160 };
-            AutomationProperties.SetName(list,T("Running"));
-            panel.Children.Add(list);
-            var entries=new List<RunningApp>();
-            Action render=()=>{
-                list.Items.Clear();
-                foreach (var item in RunningApp.Filter(entries,search.Text))
-                {
-                    var row=Columns(36,36,0,0);
-                    row.Tag=item;
-                    row.ToolTip=item.FileName+(item.Title.Length>0 ? "\n"+item.Title : "");
-                    AutomationProperties.SetName(row,(string)row.ToolTip);
-                    var file=Text(item.FileName,14,"#D3C9FF");
-                    file.Margin=new Thickness(0,0,12,0);
-                    Put(row,icons.Picture(item.Executable,24),file,Text(item.Title,13,"#B6BFD6"));
-                    list.Items.Add(row);
-                }
-                hint.Text=T(list.Items.Count==0 ? "NoProcesses" : "ProcessSearch");
-                if (list.Items.Count>0) list.ScrollIntoView(list.Items[0]);
-            };
-            Action accept=()=>{
-                if (list.SelectedItem is Grid row && row.Tag is RunningApp item)
-                    choose(item.Executable ?? item.FileName);
-            };
-            list.PreviewMouseLeftButtonUp+=(s,e)=>{
-                var container=ItemsControl.ContainerFromElement(list,e.OriginalSource as DependencyObject) as ListBoxItem;
-                if (container!=null && container.IsSelected) accept();
-            };
-            list.KeyDown+=(s,e)=>{ if (e.Key==Key.Enter) { e.Handled=true; accept(); } };
-            search.KeyDown+=(s,e)=>{
-                if (list.Items.Count==0 || (e.Key!=Key.Down && e.Key!=Key.Enter)) return;
-                e.Handled=true;
-                list.SelectedIndex=0;
-                if (e.Key==Key.Enter) accept();
-                else list.Focus();
-            };
-            search.TextChanged+=(s,e)=>{ if (refresh.IsEnabled) render(); };
-            async void Reload()
+            Open(T(game==null ? "AddGame" : "EditGame"),DialogPage.Game);
+            editingGame=game;
+            readProcesses=snapshotProvider ?? RunningApp.Snapshot;
+            if (preview && snapshotProvider==null) readProcesses=()=>new List<RunningApp>();
+            Query.Clear();
+            GameTitle.Text=game?.title ?? "";
+            Label("TitleHint").Visibility=GameTitle.Text.Length==0 ? Visibility.Visible : Visibility.Collapsed;
+            GameFile.Text=game?.executable ?? game?.process ?? "";
+            pickerIcons=new ApplicationIcons();
+            Btn("EditorSubmit").Content=T(game==null ? "AddGame" : "Save");
+            RefreshSource(game?.executable,game?.process);
+            if (game==null) Query.Focus(); else GameFile.Focus();
+            ReloadProcesses();
+        }
+
+        void ClearPicker()
+        {
+            if (pickerIcons==null) return;
+            processRequest++;
+            pickerIcons=null;
+            editingGame=null;
+            readProcesses=null;
+            entries.Clear();
+            Results.Items.Clear();
+            Find<Border>("GamePicture").Child=null;
+            GameFile.Clear();
+            GameFile.ToolTip=null;
+            GameTitle.Clear();
+            Query.Clear();
+        }
+
+        void RefreshSource(string path=null,string legacy=null)
+        {
+            Label("Error").Text="";
+            Label("SourceHint").Visibility=GameFile.Text.Length==0 ? Visibility.Visible : Visibility.Collapsed;
+            Btn("EditorSubmit").IsEnabled=!String.IsNullOrWhiteSpace(GameFile.Text);
+            GameFile.ToolTip=GameFile.Text.Length>0 ? GameFile.Text : null;
+            Find<Border>("GamePicture").Child=pickerIcons.Picture(path,28,legacy);
+        }
+
+        void ChooseFile(string source)
+        {
+            GameFile.Text=source;
+            GameFile.CaretIndex=source.Length;
+            GameFile.ScrollToEnd();
+            RefreshSource(Path.IsPathRooted(source) ? source : null);
+            GameTitle.Focus();
+            GameTitle.SelectAll();
+        }
+
+        void AcceptProcess()
+        {
+            if (!(Results.SelectedItem is Grid row) || !(row.Tag is RunningApp item)) return;
+            ChooseFile(item.Executable ?? item.FileName);
+            Results.SelectedItem=row;
+        }
+
+        void SaveGame()
+        {
+            data.Configure(editingGame,GameTitle.Text,GameFile.Text);
+            CloseDialog();
+            DrawGames();
+            Changed();
+        }
+
+        void ProcessMessage(string key,string glyph)
+        {
+            Label("ProcessCount").Text="";
+            Label("ProcessMessageIcon").Text=glyph;
+            Label("ProcessHint").Text=T(key);
+            Find<StackPanel>("ProcessMessage").Visibility=Visibility.Visible;
+        }
+
+        void RenderProcesses()
+        {
+            Results.Items.Clear();
+            foreach (var item in RunningApp.Filter(entries,Query.Text))
             {
-                refresh.IsEnabled=false;
-                list.Items.Clear();
-                hint.Text=T("LoadingApps");
-                var dispatcher=panel.Dispatcher;
-                List<RunningApp> snapshot=null;
-                try { snapshot=await Task.Run(snapshotProvider).ConfigureAwait(false); }
-                catch (Exception ex) when (ex is InvalidOperationException || ex is Win32Exception ||
-                                           ex is NotSupportedException || ex is UnauthorizedAccessException)
-                {
-                    AppLog.Error("process.list",ex);
-                }
-                if (dispatcher.HasShutdownStarted) return;
-                _=dispatcher.BeginInvoke(new Action(()=>{
-                    if (disposed || list.Parent!=panel || panel.Parent!=Fields || panel.Visibility!=Visibility.Visible) return;
-                    refresh.IsEnabled=true;
-                    if (snapshot==null) { hint.Text=T("ProcessError"); return; }
-                    entries=snapshot;
-                    render();
-                }));
+                var row=Columns(42,40,0,0);
+                row.Tag=item;
+                row.ToolTip=item.FileName+(item.Title.Length>0 ? "\n"+item.Title : "");
+                AutomationProperties.SetName(row,(string)row.ToolTip);
+                var file=Text(item.FileName,14);
+                file.Margin=new Thickness(0,0,14,0);
+                file.FontWeight=FontWeights.SemiBold;
+                Put(row,pickerIcons.Picture(item.Executable,26),file,Text(item.Title,13,"#B6BFD6"));
+                Results.Items.Add(row);
+                if (String.Equals(GameFile.Text,item.Executable ?? item.FileName,StringComparison.OrdinalIgnoreCase))
+                    Results.SelectedItem=row;
             }
-            refresh.Click+=(s,e)=>Reload();
-            search.Focus();
-            Reload();
+            if (Results.Items.Count==0) { ProcessMessage("NoProcesses","\uE721"); return; }
+            Find<StackPanel>("ProcessMessage").Visibility=Visibility.Collapsed;
+            Label("ProcessCount").Text=Results.Items.Count.ToString();
+            Results.ScrollIntoView(Results.SelectedItem ?? Results.Items[0]);
+        }
+
+        async void ReloadProcesses()
+        {
+            int request=++processRequest;
+            var refresh=Btn("RefreshProcesses");
+            refresh.IsEnabled=false;
+            entries.Clear();
+            Results.Items.Clear();
+            ProcessMessage("LoadingApps","\uE72C");
+            List<RunningApp> snapshot=null;
+            try { snapshot=await Task.Run(readProcesses); }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is Win32Exception ||
+                                       ex is NotSupportedException || ex is UnauthorizedAccessException)
+            {
+                AppLog.Error("process.list",ex);
+            }
+            if (disposed || request!=processRequest) return;
+            refresh.IsEnabled=true;
+            if (snapshot==null) { ProcessMessage("ProcessError","\uE7BA"); return; }
+            entries.AddRange(snapshot);
+            RenderProcesses();
         }
     }
 }

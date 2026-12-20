@@ -22,19 +22,38 @@ namespace EasyVibrance
         Action<WF.Keys> capture;
         IInputElement focusBeforeDialog;
 
-        void Open(string title, bool settings=false)
+        enum DialogPage { Standard, Settings, Game, Update }
+        DialogPage page;
+
+        void Open(string title, DialogPage next=DialogPage.Standard)
         {
             if (!InDialog) focusBeforeDialog = Keyboard.FocusedElement;
             capture = null;
-            SettingsPanel.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
-            Find<Border>("DialogPanel").Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
+            recording=null;
+            ClearPicker();
+            page=next;
+            bool editor=page==DialogPage.Game || page==DialogPage.Update;
+            SettingsPanel.Visibility=page==DialogPage.Settings ? Visibility.Visible : Visibility.Collapsed;
+            Find<Border>("DialogPanel").Visibility=page==DialogPage.Standard ? Visibility.Visible : Visibility.Collapsed;
+            Find<Border>("EditorPanel").Visibility=editor ? Visibility.Visible : Visibility.Collapsed;
+            if (editor)
+            {
+                bool game=page==DialogPage.Game;
+                Find<StackPanel>("GameEditor").Visibility=game ? Visibility.Visible : Visibility.Collapsed;
+                Find<StackPanel>("UpdateEditor").Visibility=game ? Visibility.Collapsed : Visibility.Visible;
+                Find<System.Windows.Shapes.Path>("EditorIcon").Data=System.Windows.Media.Geometry.Parse(game
+                    ? "M6,5 H18 Q21,5 22,12 L23,17 Q23,22 19,19 L16,16 H8 L5,19 Q1,22 1,17 L2,12 Q3,5 6,5 Z M5,11 H10 M7.5,8.5 V13.5 M15,12 H15.5 M18,9 H18.5"
+                    : "M3,10 A9.2,9.2 0 0 1 20.5,8 M21,3 V9 H15 M21,14 A9.2,9.2 0 0 1 3.5,16 M3,21 V15 H9");
+                Btn("EditorCancel").Content=T(game ? "Cancel" : "Close");
+                Find<ScrollViewer>("EditorBody").ScrollToTop();
+            }
             Label("ModalTitle").Text = title;
             Label("Error").Text = "";
             Fields.Children.Clear();
             Actions.Children.Clear();
             Find<ScrollViewer>("DialogBody").ScrollToTop();
             Modal.Visibility = Visibility.Visible;
-            Btn(settings ? "CloseSettings" : "Cancel").Focus();
+            Btn(editor ? "EditorClose" : page==DialogPage.Settings ? "CloseSettings" : "Cancel").Focus();
         }
         void CloseDialog()
         {
@@ -42,6 +61,8 @@ namespace EasyVibrance
             HideBadges();
             editingMonitors = false;
             capture=null;
+            recording=null;
+            ClearPicker();
             Modal.Visibility=Visibility.Collapsed;
             if (focusBeforeDialog != null) Keyboard.Focus(focusBeforeDialog);
             Fields.Children.Clear();
@@ -49,23 +70,30 @@ namespace EasyVibrance
         }
         void KeyDown(object sender, KeyEventArgs e)
         {
-            if (!InDialog) return;
-            if (e.Key == Key.Escape) { CloseDialog(); e.Handled=true; return; }
-            if (capture == null) return;
-            e.Handled=true;
+            if (InDialog && e.Key==Key.Escape)
+            {
+                if (recording!=null) EndRecording(); else CloseDialog();
+                e.Handled=true;
+                return;
+            }
+            if (InDialog && capture==null && recording==null) return;
+            if (InDialog) e.Handled=true;
             Key key=e.Key==Key.System ? e.SystemKey : e.Key;
             if (key == Key.LeftCtrl || key==Key.RightCtrl || key==Key.LeftShift || key==Key.RightShift ||
                 key==Key.LeftAlt || key==Key.RightAlt) return;
             if ((Keyboard.Modifiers & ModifierKeys.Windows)!=0 || key==Key.LWin || key==Key.RWin)
             {
-                Label("Error").Text=T("NoWinKey");
+                if (recording!=null) Label("ShortcutHint").Text=T("NoWinKey");
+                else if (InDialog) Label("Error").Text=T("NoWinKey");
                 return;
             }
             var chord=(WF.Keys)KeyInterop.VirtualKeyFromKey(key);
             if ((Keyboard.Modifiers & ModifierKeys.Shift)!=0) chord |= WF.Keys.Shift;
             if ((Keyboard.Modifiers & ModifierKeys.Control)!=0) chord |= WF.Keys.Control;
             if ((Keyboard.Modifiers & ModifierKeys.Alt)!=0) chord |= WF.Keys.Alt;
-            capture(chord);
+            if (!InDialog) e.Handled=InvokeAppKey(chord,e.IsRepeat);
+            else if (recording!=null) AssignAppKey(chord);
+            else capture(chord);
         }
         void Note(string text)
         {
@@ -115,50 +143,6 @@ namespace EasyVibrance
                 if(gameList) DrawGames(); else DrawLooks();
                 Changed();
             },true);
-        }
-        internal void EditGame(Game game, Func<List<RunningApp>> snapshotProvider=null)
-        {
-            Open(game==null ? T("AddGame") : T("EditGame"));
-            Note(T("GameHint"));
-            var sources = new System.Windows.Controls.Primitives.UniformGrid { Columns=2, Margin=new Thickness(0,0,0,8) };
-            var running=PickerButton("\uE7F4",T("Running"));
-            var browse=PickerButton("\uE8B7",T("Browse"));
-            running.Margin=new Thickness(0,0,4,0);
-            browse.Margin=new Thickness(4,0,0,0);
-            sources.Children.Add(running);
-            sources.Children.Add(browse);
-            Fields.Children.Add(sources);
-            var processes = new StackPanel { Visibility=Visibility.Collapsed };
-            Fields.Children.Add(processes);
-            var icons=new ApplicationIcons();
-            Note(T("GameSource"));
-            var sourceRow=Columns(40,40,0);
-            sourceRow.Margin=new Thickness(0,0,0,8);
-            var file=new TextBox { Text=game?.executable ?? game?.process ?? "", MaxLength=2048 };
-            System.Windows.Automation.AutomationProperties.SetName(file,T("GameSource"));
-            var previewIcon=new Border { Child=icons.Picture(game?.executable,28,game?.process) };
-            Put(sourceRow,previewIcon,file);
-            Fields.Children.Add(sourceRow);
-            var name=Field(T("OptionalName"),game?.title);
-            Action<string> choose=source=>{
-                file.Text=source;
-                previewIcon.Child=icons.Picture(Path.IsPathRooted(source) ? source : null,28);
-                processes.Visibility=Visibility.Collapsed;
-                Label("Error").Text="";
-                file.Focus();
-                file.SelectAll();
-            };
-            running.Click+=(s,e)=>ShowProcesses(processes,choose,icons,snapshotProvider ?? RunningApp.Snapshot);
-            browse.Click+=(s,e)=>TryAction(()=>PickFile(".exe",null,choose));
-            var save=Submit(T("Save"),()=>data.Configure(game,name.Text,file.Text),true);
-            save.IsEnabled=!String.IsNullOrWhiteSpace(file.Text);
-            file.TextChanged+=(s,e)=>{
-                save.IsEnabled=!String.IsNullOrWhiteSpace(file.Text);
-                file.ToolTip=file.Text;
-                previewIcon.Child=icons.Picture(null,28);
-            };
-            file.ToolTip=file.Text;
-            if (game==null) running.Focus(); else file.Focus();
         }
         void RemoveGame()
         {
@@ -232,34 +216,27 @@ namespace EasyVibrance
                 current.Text=KeyChord.Label(chord);
             };
         }
+        void RefreshPending()
+        {
+            if (draftKeys==null) return;
+            bool changed=Switch("StartInTray").IsChecked!=data.minimizeOnStart ||
+                Switch("AutomaticUpdates").IsChecked!=data.autoUpdates ||
+                draftKeys.Any(pair=>data.appKeys[pair.Key]!=pair.Value);
+            Btn("SaveSettings").IsEnabled=changed && recording==null;
+            Find<StackPanel>("PendingSettings").Visibility=changed ? Visibility.Visible : Visibility.Collapsed;
+            Label("SettingsVersion").Visibility=changed ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         void SetUpSettings()
         {
-            var languages = Find<ListBox>("Languages");
             var minimize = Switch("StartInTray");
             var auto = Switch("AutomaticUpdates");
-            languages.ItemsSource = Locale.Names;
             Label("SettingsVersion").Text = "EasyVibrance  v" + ReleaseFeed.Installed.ToString(3);
-
-            void RefreshPending()
-            {
-                bool changed = languages.SelectedIndex >= 0 &&
-                    (Locale.Codes[languages.SelectedIndex] != data.language ||
-                     minimize.IsChecked != data.minimizeOnStart || auto.IsChecked != data.autoUpdates);
-                Btn("SaveSettings").IsEnabled = changed;
-                Find<StackPanel>("PendingSettings").Visibility = changed ? Visibility.Visible : Visibility.Collapsed;
-                Label("SettingsVersion").Visibility = changed ? Visibility.Collapsed : Visibility.Visible;
-            }
-
-            languages.SelectionChanged += (s,e) => {
-                int index = languages.SelectedIndex;
-                if (index < 0) return;
-                // Only the settings panel previews the draft language.
-                SettingsPanel.Language = System.Windows.Markup.XmlLanguage.GetLanguage(Locale.CultureFor(index).Name);
-                foreach (var key in new[] { "Settings", "Close", "Language", "TrayStart", "TrayHelp",
-                    "AutoUpdate", "UpdateHelp", "PendingSettings", "Cancel", "Save" })
-                    SettingsPanel.Resources["Loc." + key] = Locale.ForLanguage(key, index);
-                RefreshPending();
-            };
+            Click("DefaultKeys", () => {
+                recording=null;
+                draftKeys=AppCommand.Resolve(null);
+                UpdateKeyRows();
+            });
             foreach (var option in new[] { minimize, auto })
             {
                 option.Checked += (s,e) => RefreshPending();
@@ -268,9 +245,8 @@ namespace EasyVibrance
             Click("Settings", () => {
                 minimize.IsChecked = data.minimizeOnStart;
                 auto.IsChecked = data.autoUpdates;
-                languages.SelectedIndex = Array.IndexOf(Locale.Codes, data.language);
-                RefreshPending();
-                Open(T("Settings"), settings:true);
+                ShowAppKeys();
+                Open(T("Settings"), DialogPage.Settings);
             });
             Click("CloseSettings", CloseDialog);
             Click("CancelSettings", CloseDialog);
@@ -283,21 +259,11 @@ namespace EasyVibrance
                     if (!data.autoUpdates) updateCheck?.Cancel();
                     ScheduleCheck(1);
                 }
+                data.appKeys=draftKeys;
                 CloseDialog();
-                SavePreferences(languages.SelectedIndex);
+                RefreshAppHints();
+                Save();
             });
-        }
-
-        void SavePreferences(int selected)
-        {
-            if (selected >= 0 && data.language != Locale.Codes[selected])
-            {
-                data.language = Locale.Codes[selected];
-                ApplyLanguage();
-                DrawGames();
-            }
-            RefreshUpdateLanguage();
-            Save();
         }
     }
 }

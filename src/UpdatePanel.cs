@@ -16,9 +16,10 @@ namespace EasyVibrance
         readonly DispatcherTimer updateTimer=new DispatcherTimer();
         CancellationTokenSource updateCheck;
         ReleaseFeed staged;
-        TextBlock progressLabel;
-        Button restart;
-        string updateMessage;
+        enum UpdateState { Checking, Downloading, Current, Ready, NoRelease, Blocked, Failed, InstallFailed }
+        UpdateState updateState;
+        int downloadPercent;
+        DateTime checkedAt;
         bool restartNow;
         internal bool RestartNow => restartNow;
         internal ReleaseFeed PendingUpdate => quitting && !unsaved && (restartNow || data.autoUpdates) ? staged : null;
@@ -47,29 +48,84 @@ namespace EasyVibrance
             updateTimer.Tick+=(s,e)=>CheckUpdates(false);
             if (File.Exists(Installer.Failure(Installer.Root)))
             {
-                updateMessage=T("InstallFailed");
+                UpdateStatus(UpdateState.InstallFailed);
                 Label("Version").Text="v"+ReleaseFeed.Installed.ToString(3)+"  !";
-                Btn("Update").ToolTip=updateMessage;
+                Btn("Update").ToolTip=WithKey("Update",T("InstallFailed"));
             }
             else ScheduleCheck(1);
         }
 
         internal void RefreshUpdateLanguage()
         {
-            if (staged==null) return;
+            if (staged==null)
+            {
+                if (updateState==UpdateState.InstallFailed) Btn("Update").ToolTip=WithKey("Update",T("InstallFailed"));
+                return;
+            }
             string v=staged.Version.ToString(3);
             Label("Version").Text=T("Available",v);
-            Btn("Update").ToolTip=T(data.autoUpdates ? "UpdateReady" : "Available",v);
+            Btn("Update").ToolTip=WithKey("Update",T(data.autoUpdates ? "UpdateReady" : "Available",v));
         }
 
-        void UpdateStatus(string message)
+        void UpdateStatus(UpdateState state, int percent=0)
         {
-            updateMessage=message;
-            if (progressLabel!=null && Fields.Children.Contains(progressLabel))
+            updateState=state;
+            downloadPercent=percent;
+            if (state==UpdateState.Current) checkedAt=DateTime.Now;
+            if (InDialog && page==DialogPage.Update) RenderUpdate();
+        }
+
+        void RenderUpdate()
+        {
+            var state=updateState;
+            bool busy=state==UpdateState.Checking || state==UpdateState.Downloading;
+            bool ready=state==UpdateState.Ready && staged!=null;
+            bool success=ready || state==UpdateState.Current;
+            var color=ColorOf(busy ? "#BDAEFF" : success ? "#66E6CA" : "#FFCA82");
+            Find<Border>("UpdateMark").Background=ColorOf(busy ? "#342D55" : success ? "#173A38" : "#412F24");
+            var mark=Find<System.Windows.Shapes.Path>("UpdateSymbol");
+            mark.Stroke=color;
+            mark.Data=System.Windows.Media.Geometry.Parse(success ? "M4,12 L10,18 21,6" :
+                state==UpdateState.Downloading ? "M12,3 V16 M6,10 L12,16 18,10 M4,21 H20" :
+                busy ? "M2,10 A8,8 0 1 0 18,10 A8,8 0 1 0 2,10 M16,16 L22,22" : "M12,4 V14 M12,19 V20");
+            var title=Label("UpdateHeadline");
+            title.Foreground=color;
+            var detail=Label("UpdateDetail");
+            switch (state)
             {
-                progressLabel.Text=message;
-                restart.Visibility=staged==null ? Visibility.Collapsed : Visibility.Visible;
+                case UpdateState.Checking:
+                    title.Text=T("UpdateChecking");
+                    detail.Text=T("CheckHint");
+                    break;
+                case UpdateState.Downloading:
+                    title.Text=T("Downloading",downloadPercent);
+                    detail.Text=T("VerifyHint");
+                    break;
+                case UpdateState.Current:
+                    title.Text=T("Latest");
+                    detail.Text=T("CheckedAt",checkedAt.ToString("g",Locale.Culture));
+                    break;
+                case UpdateState.Ready:
+                    title.Text=T("Available",staged.Version.ToString(3));
+                    detail.Text=T(data.autoUpdates ? "InstallOnExit" : "InstallManually");
+                    break;
+                case UpdateState.Blocked:
+                    title.Text=T("PausedUpdate");
+                    detail.Text=T("UpdateBlocked");
+                    break;
+                default:
+                    title.Text=T(state==UpdateState.InstallFailed ? "InstallIssue" : "CheckIssue");
+                    detail.Text=T(state==UpdateState.NoRelease ? "Unpublished" :
+                        state==UpdateState.InstallFailed ? "InstallFailed" : "UpdateFailed");
+                    break;
             }
+            var bar=Find<ProgressBar>("UpdateProgress");
+            bar.Visibility=state==UpdateState.Downloading ? Visibility.Visible : Visibility.Collapsed;
+            bar.Value=downloadPercent;
+            var submit=Btn("EditorSubmit");
+            submit.IsEnabled=!busy;
+            submit.Content=T(staged!=null ? "RestartUpdate" : state==UpdateState.Current || busy ? "CheckUpdates" : "TryAgain");
+            Btn("EditorCancel").Content=T(ready ? "UpdateLater" : "Close");
         }
 
         async void CheckUpdates(bool manual)
@@ -78,41 +134,43 @@ namespace EasyVibrance
             updateTimer.Stop();
             if (File.Exists(RecoveryGuard.Journal) || data.NeedsReview || GameRunning())
             {
-                if (manual) UpdateStatus(T("UpdateBlocked"));
+                if (manual) UpdateStatus(UpdateState.Blocked);
                 ScheduleCheck(10);
                 return;
             }
             int delay=360;
-            UpdateStatus(T("UpdateChecking"));
+            Label("Version").Text="v"+ReleaseFeed.Installed.ToString(3);
+            Btn("Update").ToolTip=WithKey("Update",T("CheckUpdates"));
+            UpdateStatus(UpdateState.Checking);
             using(var source=updateCheck=new CancellationTokenSource())
             {
                 var progress=new Progress<int>(n=>{
-                    if (updateCheck==source && !disposed) UpdateStatus(T("Downloading",n));
+                    if (updateCheck==source && !disposed) UpdateStatus(UpdateState.Downloading,n);
                 });
                 try
                 {
                     var result=await Task.Run(()=>ReleaseFeed.Check(Installer.Root,source.Token,progress),source.Token);
                     if (disposed || source.IsCancellationRequested) return;
-                    if (result==null) { UpdateStatus(T("Latest")); return; }
+                    if (result==null) { UpdateStatus(UpdateState.Current); return; }
                     staged=result;
                     string v=result.Version.ToString(3);
-                    UpdateStatus(T(data.autoUpdates ? "UpdateReady" : "Available",v));
+                    UpdateStatus(UpdateState.Ready);
                     RefreshUpdateLanguage();
-                    if(!GameRunning()) Toast(updateMessage);
+                    if(!GameRunning()) Toast(T(data.autoUpdates ? "UpdateReady" : "Available",v));
                 }
                 catch (ReleaseFeed.Unpublished)
                 {
-                    if (!disposed && !source.IsCancellationRequested) UpdateStatus(T("Unpublished"));
+                    if (!disposed && !source.IsCancellationRequested) UpdateStatus(UpdateState.NoRelease);
                 }
                 catch (Exception e)
                 {
                     if (!source.IsCancellationRequested) AppLog.Error("update.check",e);
-                    if (!disposed && !source.IsCancellationRequested) UpdateStatus(T("UpdateFailed"));
+                    if (!disposed && !source.IsCancellationRequested) UpdateStatus(UpdateState.Failed);
                     delay=60;
                 }
                 finally
                 {
-                    if (source.IsCancellationRequested && !disposed) UpdateStatus(T("UpdateBlocked"));
+                    if (source.IsCancellationRequested && !disposed) UpdateStatus(UpdateState.Blocked);
                     updateCheck=null;
                     ScheduleCheck(delay);
                 }
@@ -121,27 +179,32 @@ namespace EasyVibrance
 
         internal void Updates()
         {
-            Open(T("Updates"));
-            Note("EasyVibrance    v"+ReleaseFeed.Installed.ToString(3)+"    /    GitHub / hongdol");
-            Note(T("UpdateHint"));
-            if (staged!=null) updateMessage=T(data.autoUpdates ? "UpdateReady" : "Available",staged.Version.ToString(3));
-            progressLabel=Text(updateMessage ?? T("UpdateChecking"),15,"#78E6D4");
-            progressLabel.TextWrapping=TextWrapping.Wrap;
-            Fields.Children.Add(progressLabel);
-            ActionButton(T("UpdateLater"),CloseDialog);
-            restart=ActionButton(T("RestartUpdate"),()=>{
-                if (staged==null || GameRunning() || File.Exists(RecoveryGuard.Journal))
-                {
-                    UpdateStatus(T("UpdateBlocked"));
-                    return;
-                }
-                if (unsaved) Save();
-                if (unsaved) { UpdateStatus(T("InstallFailed")); return; }
-                restartNow=true;
-                Quit();
-            },true);
-            restart.Visibility=staged==null ? Visibility.Collapsed : Visibility.Visible;
-            CheckUpdates(true);
+            Open(T("Updates"),DialogPage.Update);
+            Label("InstalledVersion").Text=T("InstalledVersion",ReleaseFeed.Installed.ToString(3));
+            Label("UpdateMode").Text=T(data.autoUpdates ? "On" : "Off");
+            Label("UpdateMode").Foreground=ColorOf(data.autoUpdates ? "#65E6CC" : "#BEC7DB");
+            Label("UpdatePolicy").Text=T(data.autoUpdates ? "UpdateHelp" : "ManualUpdates");
+            if (staged!=null) UpdateStatus(UpdateState.Ready);
+            else if (updateCheck==null && updateState!=UpdateState.InstallFailed) CheckUpdates(true);
+            RenderUpdate();
+        }
+
+        void UpdateAction()
+        {
+            if (staged==null)
+            {
+                CheckUpdates(true);
+                return;
+            }
+            if (GameRunning() || File.Exists(RecoveryGuard.Journal) || data.NeedsReview)
+            {
+                UpdateStatus(UpdateState.Blocked);
+                return;
+            }
+            if (unsaved) Save();
+            if (unsaved) { UpdateStatus(UpdateState.InstallFailed); return; }
+            restartNow=true;
+            Quit();
         }
     }
 }

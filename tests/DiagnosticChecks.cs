@@ -12,6 +12,82 @@ using static EasyVibrance.Checks;
 
 namespace EasyVibrance
 {
+    internal sealed partial class Dashboard
+    {
+        internal void CheckUpdateView(string code, Action<string> shot)
+        {
+            Assert(preview,"only preview fixtures simulate update states");
+            updateState=UpdateState.Checking;
+            Btn("Update").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var submit=Btn("EditorSubmit");
+            Assert(!submit.IsEnabled && staged==null,"no install action while checking");
+            UpdateStatus(UpdateState.Downloading,64);
+            shot("download-"+code);
+            var progress=Find<ProgressBar>("UpdateProgress");
+            Assert(progress.IsVisible && progress.Value==64 && !submit.IsEnabled,"verified progress needed before install");
+            foreach (var state in new[] { UpdateState.Blocked, UpdateState.Failed, UpdateState.NoRelease, UpdateState.InstallFailed })
+            {
+                UpdateStatus(state);
+                Assert(submit.IsEnabled && (string)submit.Content==Locale.T("TryAgain") && !progress.IsVisible,
+                    "retry without offering installation "+state);
+                if (code=="ko" && state==UpdateState.Failed) shot("update-failed");
+            }
+            UpdateStatus(UpdateState.Current);
+            shot("updates-"+code);
+            Assert((string)submit.Content==Locale.T("CheckUpdates") && Find<ScrollViewer>("EditorBody").ScrollableHeight==0,
+                "current release and retry fit "+code);
+            staged=new ReleaseFeed { Version=new Version(1,1,1,0) };
+            UpdateStatus(UpdateState.Ready);
+            Assert((string)submit.Content==Locale.T("RestartUpdate"),"staged release offers explicit restart");
+            shot("ready-"+code);
+            staged=null;
+            CloseDialog();
+            UpdateStatus(UpdateState.Checking);
+        }
+
+        internal void CheckAppKeys(string file, Action<string> shot)
+        {
+            void Press(Key key) => Window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(Window),
+                Environment.TickCount,key) { RoutedEvent=Keyboard.PreviewKeyDownEvent });
+            void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var original=data.Current.Active.Shortcut;
+            Click(Btn("Settings"));
+            Assert(keyButtons.Count==AppCommand.All.Length && Find<ListBox>("Languages")==null,
+                "all commands visible in settings without language selector");
+            Click(keyButtons["NewGame"]);
+            Press(Key.F1);
+            Assert(recording=="NewGame" && Label("ShortcutHint").Text.Contains(Locale.T("Settings")),
+                "duplicate shortcut names the conflicting action");
+            Press(Key.Escape);
+            Assert(InDialog && recording==null && !Btn("SaveSettings").IsEnabled,"escape stops recording without closing settings");
+            Click(keyButtons["NewGame"]);
+            Press(Key.F6);
+            Assert(Btn("SaveSettings").IsEnabled && draftKeys["NewGame"]==(int)System.Windows.Forms.Keys.F6,
+                "custom key recorded in draft");
+            shot("custom-keys");
+            Click(Btn("CancelSettings"));
+            Assert(data.appKeys["NewGame"]==AppCommand.Resolve(null)["NewGame"],"cancel ignores app key draft");
+            Click(Btn("Settings"));
+            Click(keyButtons["NewGame"]);
+            Press(Key.F6);
+            Click(Btn("SaveSettings"));
+            Assert(Library.Open(file).appKeys["NewGame"]==(int)System.Windows.Forms.Keys.F6 &&
+                Btn("NewGame").ToolTip.ToString().Contains("F6"),"custom assignment saved and shown in tooltip");
+            Press(Key.F6);
+            Assert(InDialog && page==DialogPage.Game,"custom shortcut opens game picker");
+            Press(Key.F1);
+            Assert(page==DialogPage.Game,"modal dialog suppresses dashboard shortcuts");
+            Press(Key.Escape);
+            Click(Btn("Settings"));
+            Click((Button)((Grid)Find<StackPanel>("CommandRows").Children[0]).Children[2]);
+            Assert(draftKeys["NewGame"]==0,"clear one action");
+            Click(Btn("DefaultKeys"));
+            Click(Btn("SaveSettings"));
+            Assert(Library.Open(file).appKeys["NewGame"]==AppCommand.Resolve(null)["NewGame"] &&
+                data.Current.Active.Shortcut==original,"restore default app keys without touching preset shortcuts");
+        }
+    }
+
     static class DiagnosticChecks
     {
         internal static void Log(string file)
@@ -127,7 +203,6 @@ namespace EasyVibrance
         internal static void SettingsDraft(Dashboard view, Library model, string file, Action<string> shot)
         {
             void Click(string name) => view.Find<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var languages=view.Find<ListBox>("Languages");
             var minimize=view.Find<CheckBox>("StartInTray");
             var auto=view.Find<CheckBox>("AutomaticUpdates");
             var pending=view.Find<StackPanel>("PendingSettings");
@@ -142,16 +217,15 @@ namespace EasyVibrance
             minimize.IsChecked=tray;
             Assert(!save.IsEnabled && !pending.IsVisible, "reverting the draft clears unsaved state");
             auto.IsChecked=!updates;
-            languages.SelectedIndex=1;
             Assert(Locale.T("Settings")==Locale.ForLanguage("Settings",0) && model.language=="ko" &&
-                view.Find<TextBlock>("SettingsTitle").Text==Locale.ForLanguage("Settings",1) &&
-                model.autoUpdates==updates,"language preview and switches stay local to settings");
+                view.Find<TextBlock>("SettingsTitle").Text==Locale.ForLanguage("Settings",0) &&
+                model.autoUpdates==updates,"switches stay local to settings");
             Click("CancelSettings");
             var restored=Library.Open(file);
             Assert(restored.language=="ko" && restored.autoUpdates==updates && model.language=="ko",
                 "cancel leaves saved language and switches untouched");
             Click("Settings");
-            Assert(languages.SelectedIndex==0 && auto.IsChecked==updates && !save.IsEnabled,"discard cancelled draft");
+            Assert(auto.IsChecked==updates && !save.IsEnabled,"discard cancelled draft");
             minimize.IsChecked=!tray;
             shot("settings-pending");
             view.Window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(view.Window),
@@ -169,6 +243,21 @@ namespace EasyVibrance
             minimize.IsChecked=tray;
             auto.IsChecked=updates;
             Click("SaveSettings");
+        }
+
+        internal static void GameLayout(Dashboard view,string code,Action<string> shot)
+        {
+            var names=new[] { "Command Prompt","Notepad","Task Manager","Practice Arena" };
+            var apps=new[] { "cmd","notepad","Taskmgr","TrainingClient" };
+            view.EditGame(null,()=>apps.Select((app,i)=>new RunningApp(app,names[i],
+                i==3 ? null : Path.Combine(Environment.SystemDirectory,app+".exe"))).ToList());
+            var results=view.Find<ListBox>("ProcessResults");
+            WaitFor(()=>results.Items.Count==4 && ((Image)((Grid)results.Items[0]).Children[0]).Source is BitmapSource,
+                "fixed process examples loaded "+code);
+            shot("add-game-"+code);
+            Assert(view.Find<ScrollViewer>("EditorBody").ScrollableHeight==0 &&
+                view.Find<TextBlock>("ModalTitle").Text==Locale.T("AddGame"), "game dialog fits "+code);
+            view.Find<Button>("EditorClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
 
         internal static void ProcessIcons(Dashboard view, string scratch, Action<string> shot)
@@ -190,11 +279,7 @@ namespace EasyVibrance
                 new RunningApp("TrainingClient","훈련장")
             };
             view.EditGame(null,()=>sample);
-            var fields=view.Find<StackPanel>("Fields");
-            var buttons=fields.Children.OfType<UniformGrid>().Single();
-            var processes=fields.Children.OfType<StackPanel>().Single();
-            ((Button)buttons.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var list=processes.Children.OfType<ListBox>().Single();
+            var list=view.Find<ListBox>("ProcessResults");
             Func<int,Image> image=i=>(Image)((Grid)list.Items[i]).Children[0];
             WaitFor(()=>list.Items.Count==4 && image(0).Source is BitmapSource,"process picker loads real executable icons");
             Assert(image(0).Source.IsFrozen && image(3).Source is DrawingImage &&
@@ -202,23 +287,31 @@ namespace EasyVibrance
             var original=image(0).Source;
             list.SelectedIndex=0;
             shot("process-picker");
-            var search=(TextBox)((Grid)((Grid)processes.Children[0]).Children[0]).Children[1];
+            var search=view.Find<TextBox>("ProcessQuery");
+            search.Text="not-a-running-app";
+            Assert(list.Items.Count==0 && view.Find<StackPanel>("ProcessMessage").IsVisible,"empty search gives recovery guidance");
             search.Text="CMD";
             WaitFor(()=>list.Items.Count==1 && image(0).Source==original,"filtered results reuse the same icon");
             list.SelectedIndex=0;
             list.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(view.Window),
                 Environment.TickCount,Key.Enter) { RoutedEvent=Keyboard.KeyDownEvent });
-            var row=fields.Children.OfType<Grid>().Single();
-            var preview=(Image)((Border)row.Children[0]).Child;
-            WaitFor(()=>((TextBox)row.Children[1]).Text==executable && preview.Source==original,
+            var preview=(Image)view.Find<Border>("GamePicture").Child;
+            WaitFor(()=>view.Find<TextBox>("GameFile").Text==executable && preview.Source==original,
                 "selecting a process previews its executable before save");
-            var actions=view.Find<WrapPanel>("Actions");
-            ((Button)actions.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            shot("selected-game");
+            view.Find<Button>("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var games=view.Find<ListBox>("Games");
             WaitFor(()=>games.Items.Count==1 && ((Image)((Grid)games.Items[0]).Children[0]).Source is BitmapSource,
                 "saved game uses the executable icon");
             Assert(Library.Open(scratch).Current.executable==executable,"game path survives reload");
             shot("registered-game");
+            view.EditGame(null,()=>throw new InvalidOperationException());
+            WaitFor(()=>view.Find<TextBlock>("ProcessHint").Text==Locale.T("ProcessError"),"snapshot error offers file browsing");
+            view.Find<TextBox>("GameFile").Text="cmd.exe";
+            view.Find<Button>("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(view.Find<TextBlock>("Error").Text==Locale.T("ProcessUsed"),"duplicate process keeps editor open");
+            view.Find<Button>("EditorCancel").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(list.Items.Count==0 && search.Text=="" && view.Find<TextBox>("GameFile").Text=="","picker clears on close");
         }
 
         internal static void Tooltips(Dashboard view)

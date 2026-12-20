@@ -26,6 +26,8 @@ EasyVibrance starts in Korean. Click **한국어** next to the globe, then choos
 3. Adjust the default preset or click **＋ Add preset**. New presets start with all effects off. Moving a slider enables that effect and saves the change automatically.
 4. Switch to the game to see your colors. Switch to the desktop or an unregistered app to restore the original colors.
 
+Press **F1** to open Settings and customize app shortcuts. Hover over a control to see its shortcut. In-game preset shortcuts are set separately.
+
 > [!TIP]
 > Click **Duplicate** to make a night version of your daytime preset. With at least two presets for the same game, you can switch during play. The default shortcuts run from `Ctrl + Alt + 1` to `Ctrl + Alt + 9`. You can change them in the top right.
 

@@ -78,6 +78,13 @@ jobs:
         with:
           name: game-picker-preview
           path: |
+            out/tests/updates-*.png
+            out/tests/ready-*.png
+            out/tests/download-*.png
+            out/tests/update-failed.png
+            out/tests/add-game-*.png
+            out/tests/selected-game.png
+            out/tests/custom-keys.png
             out/tests/settings-*.png
             out/tests/language-menu.png
             out/tests/preview-ko.png

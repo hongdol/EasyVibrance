@@ -57,6 +57,7 @@ namespace EasyVibrance
         internal Dashboard(Library model, string file, bool preview = false, RecoveryStore recovery = null)
         {
             data = model;
+            data.appKeys = AppCommand.Resolve(data.appKeys);
             output = new DisplayWorker(recovery, DisplayReport, DisplayCapability);
             Locale.Select(data.language);
             path = file;
@@ -107,6 +108,13 @@ namespace EasyVibrance
             Click("Hide", HideToTray);
             Click("Minimize", () => Window.WindowState = WindowState.Minimized);
             SetUpSettings();
+            SetUpGameEditor();
+            Click("EditorClose", CloseDialog);
+            Click("EditorCancel", CloseDialog);
+            Click("EditorSubmit", () => {
+                if (page==DialogPage.Game) TryAction(SaveGame);
+                else if (page==DialogPage.Update) UpdateAction();
+            });
             Click("Update", Updates);
             var quickLanguage = Find<ComboBox>("Language");
             quickLanguage.ItemsSource = Locale.Names;
@@ -114,7 +122,12 @@ namespace EasyVibrance
             quickLanguage.SelectionChanged += (s,e) => {
                 int selected = quickLanguage.SelectedIndex;
                 if (selected >= 0 && Locale.Codes[selected] != data.language)
-                    SavePreferences(selected);
+                {
+                    data.language=Locale.Codes[selected];
+                    ApplyLanguage();
+                    DrawGames();
+                    Save();
+                }
             };
             Click("Screen", Screens);
             Click("NewGame", () => EditGame(null));
@@ -158,6 +171,7 @@ namespace EasyVibrance
             foreach (var key in Locale.ResourceKeys) Root.Resources["Loc." + key] = T(key);
             Find<ComboBox>("Language").SelectedIndex = Array.IndexOf(Locale.Codes, data.language);
             foreach (var key in ColorKeys) Root.Resources["Input." + key] = T("ValueInput", T(key));
+            RefreshAppHints();
             looks.Tag = null; // Refresh cached shortcut labels without changing the selected preset.
         }
 

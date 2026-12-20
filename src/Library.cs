@@ -186,6 +186,7 @@ namespace EasyVibrance
         public string language = "ko";
         public bool autoApply = true, autoUpdates = true;
         public bool minimizeOnStart, hotkeys = true;
+        public Dictionary<string,int> appKeys;
         [ScriptIgnore] public Game Current => games.Count == 0 ? null : games[selectedGame];
 
         public Game Match(string id) => games.Find(g => string.Equals(id, g.process, StringComparison.OrdinalIgnoreCase));
