@@ -114,12 +114,12 @@ namespace EasyVibrance
         {
             if (Same(ramp, requestedRamp)) return;
             var before = verifiedRamp ?? original.Gamma;
-            requestedRamp = ramp;
-            verifiedRamp = null;
             try
             {
                 for (int i=0; i<2 && Valid; i++)
                 {
+                    requestedRamp = ramp;
+                    verifiedRamp = null;
                     if (!driver.WriteGamma(ramp)) { Report("GammaFailed"); return; }
                     var actual = Gamma();
                     if (actual == null) { Report("VerifyRead"); return; }
@@ -135,14 +135,20 @@ namespace EasyVibrance
         {
             if (requestedBoost == boost) return;
             var before = verifiedColor ?? original.Saturation;
-            requestedBoost = boost;
-            verifiedColor = null;
             try
             {
                 int? target = driver.TargetSaturation(boost);
+                if (!Valid) return;
                 if (!target.HasValue) { Report("ColorRead"); return; }
+                if (target == verifiedColor)
+                {
+                    requestedBoost = boost;
+                    return;
+                }
                 for (int i=0; i<2 && Valid; i++)
                 {
+                    requestedBoost = boost;
+                    verifiedColor = null;
                     if (!driver.WriteSaturation(target.Value))
                     {
                         Report(driver.Vendor == "AMD" ? "AmdRejected" : "SaturationFailed");
@@ -178,6 +184,7 @@ namespace EasyVibrance
                     gamma = false;
                 }
             }
+            if (!Valid) return;
             if (color && !Vibrance) { Report("NoSaturation"); color = false; }
             if (!Release(!gamma, !color))
             {
@@ -191,6 +198,7 @@ namespace EasyVibrance
                 if (!failed) status?.Invoke("Original");
                 return;
             }
+            if (!Valid) return;
             if (!store.Ready)
             {
                 Reset();
@@ -232,15 +240,23 @@ namespace EasyVibrance
             // One settling check. Idle ticks do not poll drivers or reapply.
             if (!Valid || now() < checkAt) return;
             checkAt = long.MaxValue;
-            if (verifiedRamp != null && !Same(verifiedRamp, Gamma()))
+            if (verifiedRamp != null)
             {
-                verifiedRamp = null;
-                Report("GammaMismatch");
+                var actual = Gamma();
+                if (!Same(verifiedRamp,actual))
+                {
+                    verifiedRamp = null;
+                    Report(actual==null ? "VerifyRead" : "GammaMismatch");
+                }
             }
-            if (Valid && verifiedColor.HasValue && verifiedColor != Color())
+            if (Valid && verifiedColor.HasValue)
             {
-                verifiedColor = null;
-                Report("ColorMismatch");
+                var actual = Color();
+                if (verifiedColor!=actual)
+                {
+                    verifiedColor = null;
+                    Report(actual.HasValue ? "ColorMismatch" : "VerifyRead");
+                }
             }
         }
 

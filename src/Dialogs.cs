@@ -204,9 +204,15 @@ namespace EasyVibrance
             var minimize=new CheckBox { Content=T("TrayStart"),IsChecked=data.minimizeOnStart,Margin=new Thickness(0,8,0,15) };
             Fields.Children.Add(minimize);
             Note(T("TrayHelp"));
+            var auto=new CheckBox { Content=T("AutoUpdate"),IsChecked=data.autoUpdates,Margin=new Thickness(0,8,0,8) };
+            Fields.Children.Add(auto);
+            Note(T("UpdateHint"));
             ActionButton(T("QuitApp"),Quit);
             languageSave = ActionButton(T("Save"), () => {
                 data.minimizeOnStart = minimize.IsChecked == true;
+                data.autoUpdates = auto.IsChecked == true;
+                if(!data.autoUpdates) updateCheck?.Cancel();
+                ScheduleCheck(1);
                 int selected = languages.SelectedIndex;
                 CloseDialog();
                 if (selected >= 0 && data.language != Locale.Codes[selected])

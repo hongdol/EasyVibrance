@@ -1,0 +1,91 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using static EasyVibrance.Checks;
+
+namespace EasyVibrance
+{
+    internal sealed class UpdateChecks : HttpMessageHandler
+    {
+        string json;
+        byte[] bytes;
+        int calls;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancel)
+        {
+            calls++;
+            if (request.Method!=HttpMethod.Get || request.Headers.Authorization!=null)
+                throw new Exception("Unexpected update request");
+            if (request.RequestUri.AbsoluteUri==ReleaseFeed.Api+"latest")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){ Content=new StringContent(json) });
+            if(request.RequestUri.AbsoluteUri==ReleaseFeed.Api+"assets/12")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){ Content=new ByteArrayContent(bytes) });
+            throw new Exception("Unexpected feed URL");
+        }
+
+        static string Metadata(string digest,int size) => new JavaScriptSerializer().Serialize(new {
+            tag_name="v65000.0.0", draft=false, prerelease=false,
+            assets=new[] { new { id=12, name=ReleaseFeed.Archive, digest="sha256:"+digest, state="uploaded", size } }
+        });
+
+        static bool Reject(Action action)
+        {
+            try { action(); return false; }
+            catch (InvalidDataException) { return true; }
+        }
+
+        internal static void Run(string scratch)
+        {
+            var source=new byte[] { 1, 2, 3 };
+            var sha=ReleaseFeed.Hash(new MemoryStream(source));
+            var good=Metadata(sha,3);
+            var installed=new Version(1,0,0,0);
+            Assert(ReleaseFeed.Parse(good,installed).Size==3, "stable release has verified metadata");
+            Assert(ReleaseFeed.Parse(good.Replace("65000","1"),installed)==null &&
+                ReleaseFeed.Parse(good.Replace("65000","0"),installed)==null, "ignore same and older versions");
+            Assert(Reject(()=>ReleaseFeed.Parse(good.Replace("false","true"),installed)) &&
+                Reject(()=>ReleaseFeed.Parse(good.Replace("65000.0.0","2.0.0-rc1"),installed)) &&
+                Reject(()=>ReleaseFeed.Parse(good.Replace("65000.0.0","2.0.0/"),installed)), "ignore drafts and malformed tags");
+            Assert(Reject(()=>ReleaseFeed.Parse(Metadata("bad",3),installed)) &&
+                Reject(()=>ReleaseFeed.Parse(Metadata(sha,ReleaseFeed.Limit+1),installed)), "reject invalid digest and size");
+            Assert(!ReleaseFeed.AllowedRedirect(new Uri("http://release-assets.githubusercontent.com/x")) &&
+                !ReleaseFeed.AllowedRedirect(new Uri("https://release-assets.githubusercontent.com.example.org/x")) &&
+                ReleaseFeed.AllowedRedirect(new Uri("https://release-assets.githubusercontent.com/x")), "HTTPS redirect allowlist");
+
+            string root=scratch+".update";
+            var dir=Installer.Folder(root);
+            string file=Path.Combine(dir,ReleaseFeed.Archive);
+            try
+            {
+                var corrupt=new UpdateChecks { json=good, bytes=new byte[] { 0,1,2 } };
+                Assert(Reject(()=>ReleaseFeed.Check(root,CancellationToken.None,null,corrupt).GetAwaiter().GetResult()) &&
+                    Directory.GetFiles(dir).Length==0, "digest mismatch removes partial download");
+                var truncated=new UpdateChecks { json=good, bytes=new byte[] { 1,2 } };
+                Assert(Reject(()=>ReleaseFeed.Check(root,CancellationToken.None,null,truncated).GetAwaiter().GetResult()),
+                    "reject incomplete transfer");
+                var server=new UpdateChecks { json=good, bytes=source };
+                var release=ReleaseFeed.Check(root,CancellationToken.None,null,server).GetAwaiter().GetResult();
+                Assert(server.calls==2 && release.Digest==sha && File.Exists(file),"fetch verified asset without browser");
+                var cached=new UpdateChecks { json=good };
+                ReleaseFeed.Check(root,CancellationToken.None,null,cached).GetAwaiter().GetResult();
+                Assert(cached.calls==1,"reuse verified download");
+                var invalid=new MemoryStream();
+                using (var zip=new ZipArchive(invalid,ZipArchiveMode.Create,true))
+                    foreach(string f in Installer.Files)
+                        using (var stream=zip.CreateEntry(f=="README.md" ? "../profiles.json" : f).Open())
+                            stream.WriteByte(55);
+                invalid.Position=0;
+                string digest=ReleaseFeed.Hash(invalid);
+                invalid.Position=0;
+                Assert(Reject(()=>Installer.Extract(invalid,dir,installed,digest)) &&
+                    !File.Exists(Path.Combine(root,"profiles.json")), "reject non-package files before extraction");
+            }
+            finally { File.Delete(file); Directory.Delete(dir); Directory.Delete(root); }
+        }
+    }
+}

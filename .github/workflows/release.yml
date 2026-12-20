@@ -27,10 +27,10 @@ jobs:
       - name: Build and test Windows x64
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0' }
+          $version = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME.Substring(1) } else { '1.0.0' }
           ./build.ps1 -Version $version -Test
           ./build.ps1 -Version $version -Preview
-          ./build.ps1 -Version $version
+          ./build.ps1 -Version $version -VerifyUpdate
           if ((Get-Item out/EasyVibrance/EasyVibrance.exe).VersionInfo.FileVersion -ne "$version.0") {
             throw 'File version does not match the requested version'
           }
@@ -49,5 +49,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$env:GITHUB_REF_NAME" "out/EasyVibrance-win-x64.zip" --verify-tag --title "EasyVibrance $env:GITHUB_REF_NAME" --generate-notes
-          if ($LASTEXITCODE) { throw 'Could not create GitHub release' }
+          $zip = 'out/EasyVibrance-win-x64.zip'
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          gh release create "$env:GITHUB_REF_NAME" $zip --draft --verify-tag --title "EasyVibrance $env:GITHUB_REF_NAME" --generate-notes --notes "SHA-256 $hash"
+          if ($LASTEXITCODE) { throw 'Could not stage GitHub release' }
+          $release = gh release view "$env:GITHUB_REF_NAME" --json databaseId | ConvertFrom-Json
+          if (!$release.databaseId) { throw 'Missing draft release ID' }
+          $assets = gh api "repos/$env:GITHUB_REPOSITORY/releases/$($release.databaseId)/assets" | ConvertFrom-Json
+          $asset = @($assets | Where-Object name -eq 'EasyVibrance-win-x64.zip')
+          if ($asset.Count -ne 1 -or $asset[0].digest -ne "sha256:$hash") { throw 'GitHub digest mismatch' }
+          gh release edit "$env:GITHUB_REF_NAME" --draft=false
+          if ($LASTEXITCODE) { throw 'Could not publish verified release' }

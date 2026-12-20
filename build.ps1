@@ -2,6 +2,7 @@ param(
     [switch]$Test,
     [switch]$Preview,
     [switch]$Staging,
+    [switch]$VerifyUpdate,
     [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')]
     [string]$Version = '1.0.0'
 )
@@ -31,7 +32,7 @@ try {
     $params = @('/nologo', '/optimize+', '/deterministic', '/platform:x64', '/codepage:65001',
         '/win32icon:assets/EasyVibrance.ico', '/r:System.Web.Extensions.dll', "/r:$nv")
     $wpf = "$env:WinDir/Microsoft.NET/Framework64/v4.0.30319/WPF"
-    $params += @('/r:System.Xaml.dll','/r:System.Runtime.Serialization.dll','/r:System.IO.Compression.dll',
+    $params += @('/r:System.Net.Http.dll','/r:System.Xaml.dll','/r:System.Runtime.Serialization.dll','/r:System.IO.Compression.dll',
         "/r:$wpf/WindowsBase.dll","/r:$wpf/PresentationCore.dll","/r:$wpf/PresentationFramework.dll",
         '/resource:src/Studio.xaml,Studio.xaml','/resource:assets/EasyVibrance.png,EasyVibrance.png')
     $params += Get-ChildItem assets/links/*.png | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
@@ -55,6 +56,13 @@ try {
         Copy-Item README.md $destination
         $files = @("$destination/EasyVibrance.exe", "$destination/NvAPIWrapper.dll", "$destination/README.md", "$destination/notices")
         Compress-Archive -Path $files -DestinationPath 'out/EasyVibrance-win-x64.zip' -Force
+        if ($VerifyUpdate) {
+            if ($Version -eq '0.0.0') { throw 'Upgrade test requires a nonzero candidate version' }
+            $fixtureParams = $params | Where-Object { $_ -ne 'out/Version.cs' }
+            & $csc @fixtureParams /target:winexe /main:EasyVibrance.UpgradeHost /out:out/UpgradeFixture.exe src/*.cs tests/UpgradeHost.cs
+            if ($LASTEXITCODE) { throw 'Cannot compile updater fixture' }
+            & ./tests/Verify-Upgrade.ps1 -Candidate "$destination/EasyVibrance.exe" -Version $assemblyVersion
+        }
     }
 } finally {
     Pop-Location

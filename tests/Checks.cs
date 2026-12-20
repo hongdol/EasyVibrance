@@ -227,6 +227,7 @@ namespace EasyVibrance
                     return 0;
                 }
                 CheckAmd();
+                UpdateChecks.Run(scratch);
                 CheckLanguages(scratch);
                 CheckMonitors(scratch);
                 RecoveryChecks.Run(scratch);

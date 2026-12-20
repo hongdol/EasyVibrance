@@ -162,7 +162,8 @@ namespace EasyVibrance
                     lock (gate)
                     {
                         busy = false;
-                        hasWork = screens.Any(m => store.Find(m.Id) != null);
+                        if (!maintain || restore || request != null || store.Empty)
+                            hasWork = !store.Empty && screens.Any(m => store.Find(m.Id) != null);
                         Monitor.PulseAll(gate);
                     }
                 }

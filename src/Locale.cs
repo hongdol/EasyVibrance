@@ -32,6 +32,21 @@ namespace EasyVibrance
         // Columns follow Codes. Keep complete sentences together so word order can vary.
         static readonly Dictionary<string, string[]> translations = new Dictionary<string, string[]>
         {
+            { "CheckUpdates", new[] { "업데이트 확인", "Check for updates", "更新を確認", "Проверить обновления" } },
+            { "Updates", new[] { "앱 업데이트", "App updates", "アプリの更新", "Обновления приложения" } },
+            { "AutoUpdate", new[] { "자동 업데이트", "Automatic updates", "自動更新", "Автообновление" } },
+            { "UpdateHint", new[] { "게임을 실행 중이 아닐 때 GitHub에서 정식 버전을 받아 검증합니다. 앱을 종료하면 설치하고, 설정과 프리셋은 유지합니다.", "Checks GitHub outside games. Verified stable updates install on exit. Settings and presets stay in place.", "ゲーム外で GitHub の正式版を確認します。検証後、終了時に設定を保持して更新します。", "Вне игры приложение проверяет GitHub. Проверенная версия установится при выходе с сохранением настроек." } },
+            { "UpdateChecking", new[] { "정식 버전 확인 중…", "Checking releases…", "更新を確認中…", "Проверка обновлений…" } },
+            { "Downloading", new[] { "다운로드 및 검증 중  {0}%", "Downloading and verifying  {0}%", "ダウンロード・検証中  {0}%", "Загрузка и проверка  {0}%" } },
+            { "Latest", new[] { "최신 버전입니다.", "Up to date.", "最新バージョンです。", "Установлена последняя версия." } },
+            { "UpdateReady", new[] { "v{0} 준비 완료 · 앱 종료 시 설치", "v{0} ready · installs on exit", "v{0} 準備完了 · 終了時に更新", "v{0} готова · установка при выходе" } },
+            { "RestartUpdate", new[] { "설치 후 다시 시작", "Install and restart", "インストールして再起動", "Установить и перезапустить" } },
+            { "UpdateBlocked", new[] { "게임을 종료하고 원본 화면 복구를 마친 뒤 다시 시도하세요.", "Close your game and restore the display before updating.", "ゲームを終了し画面を復元してから再試行してください。", "Закройте игру и восстановите экран перед обновлением." } },
+            { "UpdateFailed", new[] { "업데이트를 확인하거나 검증할 수 없습니다. 기존 버전을 유지합니다.", "Update unavailable or could not be verified. Current version kept.", "更新を確認できません。現在のバージョンを維持します。", "Обновление недоступно или не прошло проверку. Версия сохранена." } },
+            { "InstallFailed", new[] { "설치하지 못했습니다. 이전 버전을 유지합니다. 폴더 쓰기 권한과 실행 중인 게임을 확인하세요.", "Installation failed. Previous version retained. Check folder permissions and running games.", "更新に失敗したため元のバージョンを維持します。書き込み権限とゲームを確認してください。", "Установка не удалась. Сохранена старая версия. Проверьте доступ к папке и запущенные игры." } },
+            { "RestartFailed", new[] { "앱을 다시 시작할 수 없습니다. 설치 폴더를 확인하세요.", "Cannot restart. Check the application folder.", "再起動できません。アプリのフォルダーを確認してください。", "Не удалось перезапустить приложение. Проверьте папку установки." } },
+            { "UpdateLater", new[] { "나중에", "Later", "後で", "Позже" } },
+            { "Available", new[] { "v{0} 준비됨", "v{0} ready", "v{0} 準備完了", "v{0} готова" } },
             { "Desktop", new[] { "바탕 화면", "Desktop", "デスクトップ", "Рабочий стол" } },
             { "Documents", new[] { "문서", "Documents", "ドキュメント", "Документы" } },
             { "Downloads", new[] { "다운로드", "Downloads", "ダウンロード", "Загрузки" } },

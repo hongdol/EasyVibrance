@@ -22,10 +22,32 @@ namespace EasyVibrance
                 RecoveryGuard.Watch(args, MonitorInfo.Connected);
                 return;
             }
+            if (args.Length>0 && args[0]=="--install")
+            {
+                Installer.Run(args);
+                return;
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "profiles.json");
+            if (args.Length==1 && args[0]=="--update-probe")
+            {
+                // No tray, update checks, profile writes, display changes or journal ownership.
+                try
+                {
+                    var model=Library.Open(file);
+                    using (var check=new Dashboard(model,file,true))
+                    {
+                        check.Root.Measure(new System.Windows.Size(1144,744));
+                        check.Root.Arrange(new System.Windows.Rect(0,0,1144,744));
+                        check.Root.UpdateLayout();
+                    }
+                    Assembly.Load("NvAPIWrapper");
+                }
+                catch (Exception) { Environment.ExitCode=1; }
+                return;
+            }
             using (var gate = RecoveryGuard.Acquire(2000))
             using (var guard = new RecoveryGuard())
             {
@@ -39,6 +61,11 @@ namespace EasyVibrance
                 string source = RecoveryGuard.Journal;
                 try
                 {
+                    if (File.Exists(Installer.Marker(Installer.Root)))
+                    {
+                        if (!Installer.Launch(null,true)) Dashboard.Notice(T("RestartFailed"));
+                        return;
+                    }
                     var recovery = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure);
                     string import = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
                     source = !File.Exists(file) && File.Exists(import) ? import : file;
@@ -53,6 +80,15 @@ namespace EasyVibrance
                     {
                         var app = new System.Windows.Application();
                         app.Run(view.Window);
+                        if (view.PendingUpdate!=null && !File.Exists(RecoveryGuard.Journal))
+                        {
+                            try
+                            {
+                                if (!Installer.Launch(view.PendingUpdate,view.RestartNow))
+                                    Dashboard.Notice(T("InstallFailed"));
+                            }
+                            catch (Exception) { Dashboard.Notice(T("InstallFailed")); }
+                        }
                     }
                 }
                 catch (Exception e)

@@ -18,6 +18,7 @@ namespace EasyVibrance
         readonly IScreen screen;
         Game focused;
         public bool Enabled;
+        internal bool Active => focused!=null;
 
         public Session(Library library, IShortcuts keys, IScreen screen)
         {

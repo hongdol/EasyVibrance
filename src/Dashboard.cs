@@ -104,6 +104,7 @@ namespace EasyVibrance
             Click("Hide", () => Window.Hide());
             Click("Minimize", () => Window.WindowState = WindowState.Minimized);
             Click("Settings", Settings);
+            Click("Update", Updates);
             Click("Language", Settings);
             var languages = Find<ListBox>("Languages");
             languages.ItemsSource = Locale.Names;
@@ -128,13 +129,20 @@ namespace EasyVibrance
             Switch("Enabled").IsChecked = data.autoApply;
             Switch("Enabled").Click += (s,e) => Enable(Switch("Enabled").IsChecked == true);
             pending.Tick += (s,e) => Save();
-            pulse.Tick += (s,e) => session.Track(front.Read());
+            pulse.Tick += (s,e) => TrackForeground();
             SetUpTray();
             Artwork();
             BuildSliders();
             ApplyLanguage();
             DrawGames();
             Report(data.autoApply ? T("AutoSave") : T("Paused"));
+        }
+
+        void TrackForeground()
+        {
+            string name=session.Enabled || updateCheck!=null ? front.Read() : null;
+            session.Track(name);
+            if (updateCheck!=null && (session.Active || data.Match(name)!=null)) updateCheck.Cancel();
         }
 
         void ApplyLanguage()
@@ -173,6 +181,7 @@ namespace EasyVibrance
             source.AddHook(Message);
             tray.Visible = true;
             ConnectMonitors();
+            StartUpdates();
             displayChange.Tick += RefreshMonitors;
             var keys = new Shortcuts(hwnd, reason => {
                 if (!conflictShown) Warn(T("ShortcutFailed", reason));
@@ -180,7 +189,7 @@ namespace EasyVibrance
             });
             session = new Session(data, keys, output);
             watcher = new Foreground.Watcher(() => {
-                if (!disposed) session.Track(front.Read());
+                if (!disposed) TrackForeground();
             });
             pulse.Start();
             session.Enabled = data.autoApply && !data.NeedsReview;
@@ -226,7 +235,7 @@ namespace EasyVibrance
                     QueueDisplayRefresh();
                 }
             }
-            if ((msg == 0x007E || msg == 0x0320) && !disposed) QueueDisplayRefresh(); // display / colorization change
+            if (msg == 0x007E && !disposed) QueueDisplayRefresh(); // WM_DISPLAYCHANGE
             if (msg == 0x0312 && session != null && !disposed)
             {
                 var game = session.Switch(front.Read(), wp.ToInt32(), lp);
@@ -312,13 +321,19 @@ namespace EasyVibrance
                 quitting = false;
                 args.Cancel = true;
             }
-            else Dispose();
+            else
+            {
+                if (staged!=null && GameRunning()) staged=null;
+                Dispose();
+            }
         }
 
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
+            updateTimer.Stop();
+            updateCheck?.Cancel();
             HideBadges();
             displayChange.Stop();
             pulse.Stop();

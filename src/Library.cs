@@ -175,7 +175,7 @@ namespace EasyVibrance
         public int selectedGame;
         public string display;
         public string language = "ko";
-        public bool autoApply = true;
+        public bool autoApply = true, autoUpdates = true;
         public bool minimizeOnStart, hotkeys = true;
         [ScriptIgnore] public Game Current => games[selectedGame];
 
