@@ -18,22 +18,23 @@ namespace EasyVibrance
         StackPanel Fields => Find<StackPanel>("Fields");
         WrapPanel Actions => Find<WrapPanel>("Actions");
         bool InDialog => Modal.Visibility == Visibility.Visible;
-        Button languageSave;
+        Border SettingsPanel => Find<Border>("SettingsPanel");
         Action<WF.Keys> capture;
         IInputElement focusBeforeDialog;
 
-        void Open(string title)
+        void Open(string title, bool settings=false)
         {
             if (!InDialog) focusBeforeDialog = Keyboard.FocusedElement;
             capture = null;
-            Find<StackPanel>("LanguageOptions").Visibility = Visibility.Collapsed;
+            SettingsPanel.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
+            Find<Border>("DialogPanel").Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
             Label("ModalTitle").Text = title;
             Label("Error").Text = "";
             Fields.Children.Clear();
             Actions.Children.Clear();
             Find<ScrollViewer>("DialogBody").ScrollToTop();
             Modal.Visibility = Visibility.Visible;
-            Btn("Cancel").Focus();
+            Btn(settings ? "CloseSettings" : "Cancel").Focus();
         }
         void CloseDialog()
         {
@@ -41,7 +42,6 @@ namespace EasyVibrance
             HideBadges();
             editingMonitors = false;
             capture=null;
-            languageSave=null;
             Modal.Visibility=Visibility.Collapsed;
             if (focusBeforeDialog != null) Keyboard.Focus(focusBeforeDialog);
             Fields.Children.Clear();
@@ -232,27 +232,60 @@ namespace EasyVibrance
                 current.Text=KeyChord.Label(chord);
             };
         }
-        void Settings()
+        void SetUpSettings()
         {
-            Open(T("Settings"));
             var languages = Find<ListBox>("Languages");
-            languages.SelectedIndex = Array.IndexOf(Locale.Codes, data.language);
-            Find<StackPanel>("LanguageOptions").Visibility = Visibility.Visible;
-            var minimize=new CheckBox { Content=T("TrayStart"),IsChecked=data.minimizeOnStart,Margin=new Thickness(0,8,0,15) };
-            Fields.Children.Add(minimize);
-            Note(T("TrayHelp"));
-            var auto=new CheckBox { Content=T("AutoUpdate"),IsChecked=data.autoUpdates,Margin=new Thickness(0,8,0,8) };
-            Fields.Children.Add(auto);
-            Note(T("UpdateHint"));
-            languageSave = ActionButton(T("Save"), () => {
+            var minimize = Switch("StartInTray");
+            var auto = Switch("AutomaticUpdates");
+            languages.ItemsSource = Locale.Names;
+            Label("SettingsVersion").Text = "EasyVibrance  v" + ReleaseFeed.Installed.ToString(3);
+
+            void RefreshPending()
+            {
+                bool changed = languages.SelectedIndex >= 0 &&
+                    (Locale.Codes[languages.SelectedIndex] != data.language ||
+                     minimize.IsChecked != data.minimizeOnStart || auto.IsChecked != data.autoUpdates);
+                Btn("SaveSettings").IsEnabled = changed;
+                Find<StackPanel>("PendingSettings").Visibility = changed ? Visibility.Visible : Visibility.Collapsed;
+                Label("SettingsVersion").Visibility = changed ? Visibility.Collapsed : Visibility.Visible;
+            }
+
+            languages.SelectionChanged += (s,e) => {
+                int index = languages.SelectedIndex;
+                if (index < 0) return;
+                // Only the settings panel previews the draft language.
+                SettingsPanel.Language = System.Windows.Markup.XmlLanguage.GetLanguage(Locale.CultureFor(index).Name);
+                foreach (var key in new[] { "Settings", "Close", "Language", "TrayStart", "TrayHelp",
+                    "AutoUpdate", "UpdateHelp", "PendingSettings", "Cancel", "Save" })
+                    SettingsPanel.Resources["Loc." + key] = Locale.ForLanguage(key, index);
+                RefreshPending();
+            };
+            foreach (var option in new[] { minimize, auto })
+            {
+                option.Checked += (s,e) => RefreshPending();
+                option.Unchecked += (s,e) => RefreshPending();
+            }
+            Click("Settings", () => {
+                minimize.IsChecked = data.minimizeOnStart;
+                auto.IsChecked = data.autoUpdates;
+                languages.SelectedIndex = Array.IndexOf(Locale.Codes, data.language);
+                RefreshPending();
+                Open(T("Settings"), settings:true);
+            });
+            Click("CloseSettings", CloseDialog);
+            Click("CancelSettings", CloseDialog);
+            Click("SaveSettings", () => {
+                if (!Btn("SaveSettings").IsEnabled) return;
                 data.minimizeOnStart = minimize.IsChecked == true;
-                data.autoUpdates = auto.IsChecked == true;
-                if(!data.autoUpdates) updateCheck?.Cancel();
-                ScheduleCheck(1);
-                int selected = languages.SelectedIndex;
+                if (data.autoUpdates != auto.IsChecked)
+                {
+                    data.autoUpdates = auto.IsChecked == true;
+                    if (!data.autoUpdates) updateCheck?.Cancel();
+                    ScheduleCheck(1);
+                }
                 CloseDialog();
-                SavePreferences(selected);
-            }, true);
+                SavePreferences(languages.SelectedIndex);
+            });
         }
 
         void SavePreferences(int selected)

@@ -78,6 +78,7 @@ jobs:
         with:
           name: game-picker-preview
           path: |
+            out/tests/settings-*.png
             out/tests/language-menu.png
             out/tests/preview-ko.png
             out/tests/process-picker.png

@@ -10,7 +10,8 @@ namespace EasyVibrance
         internal static readonly string[] Names = { "한국어", "English", "日本語", "Русский" };
         static readonly string[] Cultures = { "ko-KR", "en-US", "ja-JP", "ru-RU" };
         static int index;
-        internal static CultureInfo Culture => CultureInfo.GetCultureInfo(Cultures[index]);
+        internal static CultureInfo CultureFor(int language) => CultureInfo.GetCultureInfo(Cultures[language]);
+        internal static CultureInfo Culture => CultureFor(index);
         internal static string NativeName => Names[index];
         internal static IEnumerable<string> ResourceKeys => translations.Keys;
 
@@ -45,6 +46,7 @@ namespace EasyVibrance
             { "CheckUpdates", new[] { "업데이트 확인", "Check for updates", "更新を確認", "Проверить обновления" } },
             { "Updates", new[] { "앱 업데이트", "App updates", "アプリの更新", "Обновления приложения" } },
             { "AutoUpdate", new[] { "자동 업데이트", "Automatic updates", "自動更新", "Автообновление" } },
+            { "UpdateHelp", new[] { "게임을 하지 않을 때 새 버전을 내려받아 검증합니다.\n앱을 종료하면 설정과 프리셋을 유지한 채 설치합니다.", "Download and verify updates while no game is running.\nInstall on exit and keep your settings and presets.", "ゲームをしていないときに更新をダウンロードして検証します。\nアプリ終了時に設定とプリセットを保持したまま更新します。", "Вне игры приложение скачивает и проверяет обновления.\nПри выходе они установятся с сохранением настроек и пресетов." } },
             { "UpdateHint", new[] { "게임을 하지 않을 때 GitHub에서 새 버전을 받아 검증합니다.\n앱 종료 시 설치하며 설정과 프리셋은 유지됩니다.", "Outside games, EasyVibrance checks GitHub and verifies updates.\nUpdates install on exit and keep your settings and presets.", "ゲームをしていないときに GitHub から更新を取得して検証します。\n終了時に設定とプリセットを残して更新します。", "Вне игры приложение загружает и проверяет обновления с GitHub.\nОни установятся при выходе. Настройки и пресеты сохранятся." } },
             { "UpdateChecking", new[] { "정식 버전 확인 중…", "Checking releases…", "更新を確認中…", "Проверка обновлений…" } },
             { "Downloading", new[] { "다운로드 및 검증 중  {0}%", "Downloading and verifying  {0}%", "ダウンロードと検証中  {0}%", "Загрузка и проверка  {0}%" } },
@@ -79,7 +81,7 @@ namespace EasyVibrance
             { "ForceDefaults", new[] { "이전 방식 사용", "Use old behavior", "従来の設定", "Как раньше" } },
             { "KeepDesktop", new[] { "원래 보정 유지", "Preserve desktop", "元の補正を維持", "Сохранить калибровку" } },
             { "Language", new[] { "표시 언어", "Display language", "表示言語", "Язык интерфейса" } },
-            { "LanguageHelp", new[] { "저장하면 바로 적용됩니다.", "The language changes when you save.", "保存するとすぐに反映されます。", "Язык изменится после сохранения." } },
+            { "PendingSettings", new[] { "저장하지 않은 변경 사항", "Unsaved changes", "未保存の変更があります", "Есть несохранённые изменения" } },
             { "AutoApply", new[] { "게임별 자동 적용", "Auto-apply per game", "ゲームごとに自動適用", "Автоприменение для игр" } },
             { "Settings", new[] { "환경 설정", "Settings", "設定", "Настройки" } },
             { "Minimize", new[] { "최소화", "Minimize", "最小化", "Свернуть" } },
@@ -118,8 +120,8 @@ namespace EasyVibrance
             { "Save", new[] { "저장", "Save", "保存", "Сохранить" } },
             { "Cancel", new[] { "취소", "Cancel", "キャンセル", "Отмена" } },
             { "Delete", new[] { "삭제", "Delete", "削除", "Удалить" } },
-            { "TrayStart", new[] { "시작할 때 트레이로 최소화", "Start minimized in the system tray", "起動時にタスクトレイに最小化", "Запускать свёрнутым в трей" } },
-            { "TrayHelp", new[] { "창을 닫아도 앱은 계속 실행됩니다.\n트레이 아이콘을 클릭하면 열리고, 우클릭하면 종료할 수 있습니다.", "Closing the window keeps the app running.\nClick the tray icon to reopen. Right-click it to quit.", "ウィンドウを閉じても動作は続きます。\nトレイアイコンをクリックすると再表示、右クリックで終了できます。", "После закрытия окна приложение продолжит работать.\nЩёлкните значок в трее, чтобы открыть окно. Для выхода нажмите его правой кнопкой." } },
+            { "TrayStart", new[] { "트레이로 시작", "Start in the system tray", "タスクトレイで起動", "Запускать в трее" } },
+            { "TrayHelp", new[] { "앱을 실행할 때 창을 숨깁니다.\n트레이 아이콘을 누르면 창이 열립니다.", "Keep the window hidden at startup.\nClick the tray icon to open it.", "起動時にウィンドウを非表示にします。\nトレイのアイコンをクリックすると開きます。", "При запуске окно будет скрыто.\nЧтобы открыть его, нажмите значок в трее." } },
             { "OpenApp", new[] { "EasyVibrance 열기", "Open EasyVibrance", "EasyVibrance を開く", "Открыть EasyVibrance" } },
             { "Auto", new[] { "자동 적용", "Auto-apply", "自動適用", "Автоприменение" } },
             { "ByGame", new[] { "게임별 프리셋", "Presets by game", "ゲーム別プリセット", "Пресеты по играм" } },

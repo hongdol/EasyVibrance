@@ -106,7 +106,7 @@ namespace EasyVibrance
             };
             Click("Hide", HideToTray);
             Click("Minimize", () => Window.WindowState = WindowState.Minimized);
-            Click("Settings", Settings);
+            SetUpSettings();
             Click("Update", Updates);
             var quickLanguage = Find<ComboBox>("Language");
             quickLanguage.ItemsSource = Locale.Names;
@@ -115,12 +115,6 @@ namespace EasyVibrance
                 int selected = quickLanguage.SelectedIndex;
                 if (selected >= 0 && Locale.Codes[selected] != data.language)
                     SavePreferences(selected);
-            };
-            var languages = Find<ListBox>("Languages");
-            languages.ItemsSource = Locale.Names;
-            languages.SelectionChanged += (s,e) => {
-                if (languages.SelectedIndex >= 0 && languageSave != null)
-                    languageSave.Content = Locale.ForLanguage("Save", languages.SelectedIndex);
             };
             Click("Screen", Screens);
             Click("NewGame", () => EditGame(null));

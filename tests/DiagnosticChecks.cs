@@ -124,6 +124,53 @@ namespace EasyVibrance
             Assert(!menu.IsDropDownOpen && menu.SelectedIndex==0,"escape dismisses without changing language");
         }
 
+        internal static void SettingsDraft(Dashboard view, Library model, string file, Action<string> shot)
+        {
+            void Click(string name) => view.Find<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var languages=view.Find<ListBox>("Languages");
+            var minimize=view.Find<CheckBox>("StartInTray");
+            var auto=view.Find<CheckBox>("AutomaticUpdates");
+            var pending=view.Find<StackPanel>("PendingSettings");
+            var save=view.Find<Button>("SaveSettings");
+            bool tray=model.minimizeOnStart, updates=model.autoUpdates;
+            var game=model.Current;
+            var preset=game.Active;
+            Click("Settings");
+            Assert(!save.IsEnabled && !pending.IsVisible, "clean settings disable save");
+            minimize.IsChecked=!tray;
+            Assert(save.IsEnabled && pending.IsVisible, "settings show unsaved changes");
+            minimize.IsChecked=tray;
+            Assert(!save.IsEnabled && !pending.IsVisible, "reverting the draft clears unsaved state");
+            auto.IsChecked=!updates;
+            languages.SelectedIndex=1;
+            Assert(Locale.T("Settings")==Locale.ForLanguage("Settings",0) && model.language=="ko" &&
+                view.Find<TextBlock>("SettingsTitle").Text==Locale.ForLanguage("Settings",1) &&
+                model.autoUpdates==updates,"language preview and switches stay local to settings");
+            Click("CancelSettings");
+            var restored=Library.Open(file);
+            Assert(restored.language=="ko" && restored.autoUpdates==updates && model.language=="ko",
+                "cancel leaves saved language and switches untouched");
+            Click("Settings");
+            Assert(languages.SelectedIndex==0 && auto.IsChecked==updates && !save.IsEnabled,"discard cancelled draft");
+            minimize.IsChecked=!tray;
+            shot("settings-pending");
+            view.Window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(view.Window),
+                Environment.TickCount,Key.Escape) { RoutedEvent=Keyboard.PreviewKeyDownEvent });
+            Assert(!view.Find<Grid>("Modal").IsVisible && model.minimizeOnStart==tray,"escape discards tray change");
+            Click("Settings");
+            minimize.IsChecked=!tray;
+            auto.IsChecked=!updates;
+            Click("SaveSettings");
+            restored=Library.Open(file);
+            Assert(restored.minimizeOnStart!=tray && restored.autoUpdates!=updates &&
+                game==model.Current && preset==game.Active,"save both switches without changing the game or preset");
+            Click("Settings");
+            Assert(minimize.IsChecked!=tray && auto.IsChecked!=updates && !save.IsEnabled,"reopen saved settings");
+            minimize.IsChecked=tray;
+            auto.IsChecked=updates;
+            Click("SaveSettings");
+        }
+
         internal static void ProcessIcons(Dashboard view, string scratch, Action<string> shot)
         {
             using (var self=System.Diagnostics.Process.GetCurrentProcess())

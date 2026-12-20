@@ -498,19 +498,17 @@ namespace EasyVibrance
                         model.Current.Active.name == saveName, "quick language applies and persists " + Locale.Codes[i]);
                     Click(settings);
                     Assert(languages.SelectedIndex == i, "settings reflects quick language");
-                    Click(view.Find<System.Windows.Controls.Button>("Cancel"));
+                    Click(view.Find<System.Windows.Controls.Button>("CloseSettings"));
                 }
-                Click(settings);
-                languages.SelectedIndex = 1;
-                Click(view.Find<System.Windows.Controls.Button>("Cancel"));
-                Assert(model.language == "ko" && Library.Open(temp).language == "ko", "cancel language change");
+                DiagnosticChecks.SettingsDraft(view,model,temp,name=>Shot(view,name));
+                var save = view.Find<System.Windows.Controls.Button>("SaveSettings");
                 foreach (int i in new[] { 1, 2, 3, 0 })
                 {
                     Click(settings);
                     languages.SelectedIndex = i;
-                    Assert(actions.Children.Count==1,"settings has no quit action");
-                    var save = (System.Windows.Controls.Button)actions.Children[0];
-                    Assert((string)save.Content == Locale.ForLanguage("Save",i), "save in chosen language");
+                    Assert(save.IsEnabled && (string)save.Content == Locale.ForLanguage("Save",i) &&
+                        view.Find<System.Windows.Controls.TextBlock>("SettingsTitle").Text == Locale.ForLanguage("Settings",i),
+                        "preview settings and save in chosen language");
                     Click(save);
                     Assert(language.SelectedIndex == i, "header reflects settings language");
                     Shot(view,"preview-" + Locale.Codes[i]);
@@ -526,7 +524,10 @@ namespace EasyVibrance
                     Click(view.Find<System.Windows.Controls.Button>("Settings"));
                     Assert(languages.SelectedIndex == i, "selected language");
                     Shot(view,"settings-" + Locale.Codes[i]);
-                    Click(view.Find<System.Windows.Controls.Button>("Cancel"));
+                    var settingsPanel = view.Find<System.Windows.Controls.Border>("SettingsPanel");
+                    Assert(settingsPanel.IsVisible && settingsPanel.ActualHeight < view.Root.ActualHeight && !save.IsEnabled,
+                        "settings fit without scrolling and reopen clean " + Locale.Codes[i]);
+                    Click(view.Find<System.Windows.Controls.Button>("CancelSettings"));
                 }
                 var screen = view.Find<System.Windows.Controls.Button>("Screen");
                 var fields = view.Find<System.Windows.Controls.StackPanel>("Fields");
