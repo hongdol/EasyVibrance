@@ -131,6 +131,7 @@ namespace EasyVibrance
                 Label("Error").Text=!valid ? T("Reserved") : conflict!=null ? T("KeyTaken",conflict.name) : "";
                 Btn("EditorSubmit").IsEnabled=valid && conflict==null && chord!=target.Shortcut;
                 if (!valid) return;
+                if (candidate!=chord) Fade(Find<WrapPanel>("KeyCaps"),.6,115);
                 candidate=chord;
                 ShowKeyCaps(chord);
                 Label("CaptureHint").Text=T(chord==Keys.None && target.Shortcut!=Keys.None ? "ClearHint" : "CaptureHint");

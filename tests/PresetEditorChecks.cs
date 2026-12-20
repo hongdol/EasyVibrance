@@ -44,6 +44,7 @@ namespace EasyVibrance
             try
             {
                 DrawGames();
+                if (code=="ko") CheckMotion(shot,Toggle);
                 var save=Btn("EditorSubmit");
                 int count=game.presets.Count;
                 Click("NewLook");

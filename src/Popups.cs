@@ -213,6 +213,7 @@ namespace EasyVibrance
                         MaxHeight=310, Content=items }
                 }
             };
+            menu.Opened+=(s,e)=>Fade(menu.Child,.5,115);
             items.PreviewKeyDown+=(s,e)=>{ if (e.Key==Key.Escape) menu.IsOpen=false; };
             return menu;
         }

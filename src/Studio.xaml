@@ -66,13 +66,15 @@
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Template"><Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="bg" CornerRadius="8" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
-          </Border>
+          <Grid x:Name="face">
+            <Border x:Name="bg" CornerRadius="8" Background="{TemplateBinding Background}"/>
+            <Border x:Name="hover" CornerRadius="8" Background="#22DADDFF" Opacity="0" IsHitTestVisible="False"/>
+            <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+          </Grid>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="#424A65"/></Trigger>
-            <Trigger Property="IsPressed" Value="True"><Setter TargetName="bg" Property="Opacity" Value="0.65"/></Trigger>
-            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="bg" Property="Opacity" Value=".38"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Opacity" Value="1"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="face" Property="Opacity" Value="0.65"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="face" Property="Opacity" Value=".38"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value></Setter>
@@ -115,13 +117,16 @@
         <StackPanel Orientation="Horizontal">
           <ContentPresenter VerticalAlignment="Center" Margin="0,0,10,0"/>
           <Border x:Name="rail" Width="38" Height="22" CornerRadius="12" Background="#424B61">
-            <Ellipse x:Name="dot" Width="16" Height="16" Fill="#DBE1ED" Margin="3" HorizontalAlignment="Left"/>
+            <Grid>
+              <Border x:Name="accent" Background="#58E2C5" CornerRadius="12" Opacity="0"/>
+              <Ellipse x:Name="knob" Width="16" Height="16" Fill="#DBE1ED" Margin="3" HorizontalAlignment="Left"/>
+            </Grid>
           </Border>
         </StackPanel>
         <ControlTemplate.Triggers>
           <Trigger Property="IsChecked" Value="True">
-            <Setter TargetName="rail" Property="Background" Value="#58E2C5"/>
-            <Setter TargetName="dot" Property="Fill" Value="#112925"/><Setter TargetName="dot" Property="HorizontalAlignment" Value="Right"/>
+            <Setter TargetName="accent" Property="Opacity" Value="1"/>
+            <Setter TargetName="knob" Property="Fill" Value="#112925"/><Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
           </Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
@@ -176,7 +181,16 @@
                 <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border CornerRadius="3" Height="6" Background="{TemplateBinding Background}"/></ControlTemplate></RepeatButton.Template>
               </RepeatButton></Track.DecreaseRepeatButton>
               <Track.Thumb><Thumb Width="17" Height="17">
-                <Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="#FAFBFF" Stroke="#1C2030" StrokeThickness="2"/></ControlTemplate></Thumb.Template>
+                <Thumb.Template><ControlTemplate TargetType="Thumb">
+                  <Grid>
+                    <Ellipse x:Name="halo" IsHitTestVisible="False" Margin="-5" Opacity="0"
+                             Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Slider}}}"/>
+                    <Ellipse Fill="#FAFBFF" Stroke="#1C2030" StrokeThickness="2"/>
+                  </Grid>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsDragging" Value="True"><Setter TargetName="halo" Property="Opacity" Value=".26"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate></Thumb.Template>
               </Thumb></Track.Thumb>
               <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge">
                 <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
@@ -235,11 +249,6 @@
                 </Border>
               </Popup>
             </Grid>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsDropDownOpen" Value="True">
-                <Setter TargetName="arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter>
-              </Trigger>
-            </ControlTemplate.Triggers>
           </ControlTemplate>
         </ComboBox.Template>
         <ComboBox.ItemContainerStyle>
@@ -279,7 +288,7 @@
       </RadialGradientBrush>
     </Border.Background>
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
-      <Canvas Width="84" Height="60" Margin="0,0,0,18">
+      <Canvas x:Name="Gamepad" Width="84" Height="60" Margin="0,0,0,18">
         <Path Data="M21,9 Q12,9 9,22 L4,43 C1,58 13,60 21,51 L29,42 H55 L63,51 C71,60 83,58 80,43 L75,22 Q72,9 63,9 Z"
               StrokeThickness="3" Fill="#202A46" StrokeLineJoin="Round">
           <Path.Stroke>
@@ -420,7 +429,8 @@
       <StackPanel x:Name="Links" Orientation="Horizontal"/>
     </StackPanel>
   </Grid>
-  <Grid x:Name="Modal" Grid.RowSpan="3" Background="#B7080A10" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+  <Border x:Name="Shade" Grid.RowSpan="3" Background="#B7080A10" Opacity="0" IsHitTestVisible="False"/>
+  <Grid x:Name="Modal" Grid.RowSpan="3" Background="Transparent" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
     <Grid.Resources>
         <Style x:Key="settingIcon" TargetType="Path">
           <Setter Property="Stroke" Value="#B6ABFF"/><Setter Property="StrokeThickness" Value="1.7"/>
@@ -441,8 +451,7 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="choice" Property="Background" Value="#242B3C"/></Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="choice" Property="Background" Value="#393261"/>
-                <Setter TargetName="choice" Property="BorderBrush" Value="#8876EB"/>
+                <Setter TargetName="choice" Property="Background" Value="Transparent"/>
                 <Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="choice" Property="BorderBrush" Value="#DED8FF"/></Trigger>
@@ -465,7 +474,7 @@
                 </ControlTemplate></ToggleButton.Template>
               </ToggleButton>
               <DockPanel IsHitTestVisible="False" Margin="12,0">
-                <Path DockPanel.Dock="Right" Data="M0,0 L4,4 8,0" Stroke="#B6ABFF" StrokeThickness="1.5" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                <Path x:Name="arrow" RenderTransformOrigin="0.5,0.5" DockPanel.Dock="Right" Data="M0,0 L4,4 8,0" Stroke="#B6ABFF" StrokeThickness="1.5" VerticalAlignment="Center" Margin="8,0,0,0"/>
                 <TextBlock Text="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
               </DockPanel>
               <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True"
@@ -682,14 +691,18 @@
                 <TextBlock x:Name="MonitorPreset" Style="{StaticResource editorLabel}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
               </DockPanel>
               <Border Padding="4" CornerRadius="12" BorderThickness="1" BorderBrush="#30374A" Background="#0E121D">
-                <UniformGrid x:Name="MonitorModes" Columns="3" Rows="1">
-                  <RadioButton x:Name="PrimaryOnly" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.Primary}"
-                               Tag="M2,4 H22 V17 H2 Z M12,17 V21 M7,21 H17 M9,10 L11,12 15,8"/>
-                  <RadioButton x:Name="AllDisplays" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.AllScreens}"
-                               Tag="M1,4 H14 V14 H1 Z M6,14 V17 M3,17 H9 M17,8 H23 V18 H11 V17 M17,18 V21 M14,21 H20"/>
-                  <RadioButton x:Name="PickDisplays" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.PickScreens}"
-                               Tag="M2,5 L4,7 8,3 M12,5 H22 M2,12 L4,14 8,10 M12,12 H22 M2,19 L4,21 8,17 M12,19 H22"/>
-                </UniformGrid>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <Border x:Name="ModeMarker" CornerRadius="8" Background="#393261" BorderBrush="#8876EB" BorderThickness="1" IsHitTestVisible="False"/>
+                  <UniformGrid Grid.ColumnSpan="3" x:Name="MonitorModes" Columns="3" Rows="1">
+                    <RadioButton x:Name="PrimaryOnly" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.Primary}"
+                                 Tag="M2,4 H22 V17 H2 Z M12,17 V21 M7,21 H17 M9,10 L11,12 15,8"/>
+                    <RadioButton x:Name="AllDisplays" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.AllScreens}"
+                                 Tag="M1,4 H14 V14 H1 Z M6,14 V17 M3,17 H9 M17,8 H23 V18 H11 V17 M17,18 V21 M14,21 H20"/>
+                    <RadioButton x:Name="PickDisplays" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.PickScreens}"
+                                 Tag="M2,5 L4,7 8,3 M12,5 H22 M2,12 L4,14 8,10 M12,12 H22 M2,19 L4,21 8,17 M12,19 H22"/>
+                  </UniformGrid>
+                </Grid>
               </Border>
               <TextBlock x:Name="ModeHint" TextWrapping="Wrap" Foreground="#B7C0D8" LineHeight="21" Margin="1,12,0,10"/>
               <StackPanel x:Name="MonitorRows"/>
@@ -740,14 +753,17 @@
               <DockPanel>
                 <Border x:Name="rail" DockPanel.Dock="Right" Margin="20,0,0,0" VerticalAlignment="Center"
                         Background="#505871" CornerRadius="12" Width="44" Height="24">
-                  <Ellipse x:Name="knob" Width="16" Height="16" HorizontalAlignment="Left" Fill="#EDF0FA" Margin="4,0"/>
+                  <Grid>
+                    <Border x:Name="accent" Background="#65E6CC" CornerRadius="12" Opacity="0"/>
+                    <Ellipse x:Name="knob" Width="16" Height="16" HorizontalAlignment="Left" Fill="#EDF0FA" Margin="4,0"/>
+                  </Grid>
                 </Border>
                 <ContentPresenter/>
               </DockPanel>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="rail" Property="Background" Value="#65E6CC"/>
+                <Setter TargetName="accent" Property="Opacity" Value="1"/>
                 <Setter TargetName="knob" Property="Fill" Value="#123132"/>
                 <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
               </Trigger>

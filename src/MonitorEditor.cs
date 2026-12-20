@@ -203,6 +203,7 @@ namespace EasyVibrance
             }
             var list=Find<StackPanel>("MonitorRows");
             changeMode=mode=>{
+                SelectMode(mode==MonitorPlan.Primary ? 0 : mode==MonitorPlan.All ? 1 : 2,draft.mode!=mode);
                 draft.mode=mode;
                 list.Children.Clear();
                 Label("ModeHint").Text=T(mode==MonitorPlan.Primary ? "PrimaryHint" :
@@ -272,6 +273,7 @@ namespace EasyVibrance
                 ItemsSource=game.presets.Select(p=>p.name).ToArray() };
             source.SelectedIndex=rule.preset==null ? game.presets.IndexOf(look) :
                 game.presets.FindIndex(p=>String.Equals(rule.preset,p.name,StringComparison.OrdinalIgnoreCase));
+            WatchMenu(source);
             source.ToolTip=source.SelectedItem;
             AutomationProperties.SetName(source,title+" / "+T("PresetName"));
             source.PreviewMouseWheel+=(s,e)=>{ if(!source.IsDropDownOpen) e.Handled=true; };
@@ -300,6 +302,7 @@ namespace EasyVibrance
             toggle.Click+=(s,e)=>{
                 if (toggle.IsChecked==true) selected.Add(rule.id); else selected.Remove(rule.id);
                 Refresh();
+                Fade(slot,.5,135);
                 summary();
             };
             Refresh();

@@ -35,6 +35,8 @@ namespace EasyVibrance
             }
         }
 
+        readonly System.Collections.Generic.List<BezierSegment> crests = new System.Collections.Generic.List<BezierSegment>();
+
         void Artwork()
         {
             Window.Icon = Find<Image>("Logo").Source = ImageOf("EasyVibrance.png",96);
@@ -64,14 +66,12 @@ namespace EasyVibrance
             ink.Freeze();
             for (int n=0;n<29;n++)
             {
-                var shape = new StreamGeometry();
-                using (var c = shape.Open())
-                {
-                    c.BeginFigure(new Point(150,78 + n*4),false,false);
-                    c.BezierTo(new Point(290,195 - n*4),new Point(300,-48 + n*6),new Point(412,54+n*2.4),true,true);
-                    c.BezierTo(new Point(515,165-n*2),new Point(526,12-n*2),new Point(596,10+n*3),true,true);
-                }
-                shape.Freeze();
+                var crest=new BezierSegment(new Point(290,195-n*4),new Point(300,-48+n*6),new Point(412,54+n*2.4),true);
+                crests.Add(crest);
+                var tail=new BezierSegment(new Point(515,165-n*2),new Point(526,12-n*2),new Point(596,10+n*3),true);
+                tail.Freeze();
+                var line=new PathFigure(new Point(150,78+n*4),new[] { crest,tail },false) { IsFilled=false };
+                var shape=new PathGeometry(new[] { line });
                 Find<Canvas>("Waves").Children.Add(new Path { Data=shape, Stroke=ink, RenderTransform=new ScaleTransform(1,.56),
                     StrokeThickness=1.25, Opacity=.85 - n*.018, IsHitTestVisible=false });
             }

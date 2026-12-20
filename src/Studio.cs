@@ -53,6 +53,7 @@ namespace EasyVibrance
             Find<Border>("Welcome").Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
             if (empty)
             {
+                displayed=null;
                 looks.Items.Clear();
                 looks.Tag = null;
                 updating = false;
@@ -99,6 +100,7 @@ namespace EasyVibrance
             Btn("RemoveLook").IsEnabled=game.presets.Count>1;
             ScreenLabel();
             Look item=game.Active;
+            SelectLook(item);
             double[] values={ item.brightness*100,item.contrast*100,item.gamma*100,item.saturation };
             for (int i=0;i<4;i++)
             {
@@ -115,7 +117,11 @@ namespace EasyVibrance
         {
             Label("ChannelCount").Text = T("ActiveCount", switches.Count(x => x?.IsChecked == true));
             double opacity=switches[i].IsChecked==true ? 1 : .55;
+            if (bars[i].GetAnimationBaseValue(UIElement.OpacityProperty).Equals(opacity)) return;
+            double old=bars[i].Opacity;
             bars[i].Opacity=inputs[i].Opacity=opacity;
+            Fade(bars[i],old,145);
+            Fade(inputs[i],old,145);
         }
         void ToggleEffect(int i)
         {

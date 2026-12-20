@@ -69,6 +69,8 @@ namespace EasyVibrance
 
         void UpdateStatus(UpdateState state, int percent=0)
         {
+            if (state!=updateState && InDialog && page==DialogPage.Update)
+                Fade(Find<Border>("UpdateMark"),.45,160);
             updateState=state;
             downloadPercent=percent;
             if (state==UpdateState.Current) checkedAt=DateTime.Now;

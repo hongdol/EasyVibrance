@@ -158,6 +158,7 @@ namespace EasyVibrance
             pulse.Tick += (s,e) => TrackForeground();
             SetUpTray();
             Artwork();
+            SetUpMotion();
             BuildSliders();
             ApplyLanguage();
             DrawGames();
@@ -168,6 +169,7 @@ namespace EasyVibrance
         {
             string name=session.Enabled || updateCheck!=null ? front.Read() : null;
             session.Track(name);
+            if (session.Active && (idle.IsEnabled || transitions.Count>0)) StopMotion();
             if (updateCheck!=null && (session.Active || data.Match(name)!=null)) updateCheck.Cancel();
         }
 
@@ -301,6 +303,7 @@ namespace EasyVibrance
         }
         void Report(string text, bool warning=false)
         {
+            if (Label("Status").Text!=text && !InDialog) Fade(Label("Status"),.65,130);
             Label("Status").Text = text;
             Label("Status").ToolTip = text;
             Find<System.Windows.Shapes.Ellipse>("StatusDot").Fill = ColorOf(warning ? "#FF858F" : "#5DE1C4");
@@ -371,6 +374,8 @@ namespace EasyVibrance
         {
             if (disposed) return;
             disposed = true;
+            SystemParameters.StaticPropertyChanged-=MotionSettingsChanged;
+            StopMotion();
             updateTimer.Stop();
             updateCheck?.Cancel();
             HideBadges();

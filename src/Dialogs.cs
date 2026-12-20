@@ -64,6 +64,7 @@ namespace EasyVibrance
             Actions.Children.Clear();
             Find<ScrollViewer>("DialogBody").ScrollToTop();
             Modal.Visibility = Visibility.Visible;
+            DialogMotion(editor ? Find<Border>("EditorPanel") : page==DialogPage.Settings ? SettingsPanel : Find<Border>("DialogPanel"));
             Btn(editor ? "EditorClose" : page==DialogPage.Settings ? "CloseSettings" : "Cancel").Focus();
         }
         void SetEditorIcon(string path) =>
@@ -81,6 +82,7 @@ namespace EasyVibrance
             commitPreset=null;
             ClearPicker();
             Modal.Visibility=Visibility.Collapsed;
+            DialogMotion(null);
             if (focusBeforeDialog != null) Keyboard.Focus(focusBeforeDialog);
             Fields.Children.Clear();
             Actions.Children.Clear();
