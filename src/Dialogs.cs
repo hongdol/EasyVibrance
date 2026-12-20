@@ -36,6 +36,8 @@ namespace EasyVibrance
         }
         void CloseDialog()
         {
+            HideBadges();
+            editingMonitors = false;
             capture=null;
             languageSave=null;
             Modal.Visibility=Visibility.Collapsed;
@@ -144,11 +146,11 @@ namespace EasyVibrance
         {
             var game=data.Current;
             Open(T("RemovePreset"));
+            if (game.presets.Any(p => p.monitors.screens.Any(x =>
+                String.Equals(x.preset, game.Active.name, StringComparison.OrdinalIgnoreCase))))
+                Note(T("RemoveSource"));
             Note(T("ConfirmPreset", game.Active.name));
-            Submit(T("Delete"),()=>{
-                game.presets.RemoveAt(game.selected);
-                game.selected=Math.Min(game.selected,game.presets.Count-1);
-            });
+            Submit(T("Delete"),game.DeletePreset);
         }
         void Reset()
         {
@@ -188,22 +190,6 @@ namespace EasyVibrance
                 candidate=chord;
                 current.Text=KeyChord.Label(chord);
             };
-        }
-        void Screens()
-        {
-            Open(T("Target"));
-            foreach(var display in WF.Screen.AllScreens)
-            {
-                var option=new Button { Content=display.DeviceName+"     "+display.Bounds.Width+" × "+display.Bounds.Height+
-                    (display.Equals(Monitor()) ? "     ✓" : ""), Margin=new Thickness(0,4,0,4) };
-                option.Click+=(s,e)=>{
-                    data.display=display.DeviceName;
-                    if(output!=null) ConfigureScreen();
-                    CloseDialog();
-                    Changed();
-                };
-                Fields.Children.Add(option);
-            }
         }
         void Settings()
         {

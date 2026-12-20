@@ -1,56 +1,31 @@
-using static EasyVibrance.Locale;
 using System;
-using System.Runtime.InteropServices;
-using NvAPIWrapper.Native;
-using NvAPIWrapper.Native.Display.Structures;
+using System.Linq;
+using static EasyVibrance.Locale;
 
 namespace EasyVibrance
 {
-    internal sealed class Output : IScreen, IDisposable
+    internal sealed class Output : IMonitorOutput
     {
-        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
-        static extern IntPtr CreateDC(string driver, string device, string output, IntPtr init);
-        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
-        [DllImport("gdi32.dll")] static extern bool GetDeviceGammaRamp(IntPtr dc, [Out] ushort[] dest);
-        [DllImport("gdi32.dll")] static extern bool SetDeviceGammaRamp(IntPtr dc, [In] ushort[] source);
-
         readonly Action<string> warn;
-        bool nvidia, changed, warned;
-        AmdSaturation amd;
-        string device;
-        DisplayHandle handle;
-        int savedVibrance;
-        ushort[] saved, active;
+        readonly IDisplayDriver driver;
+        readonly RecoveryStore store;
+        readonly string id;
+        OriginalColors original;
+        ushort[] active;
+        bool engaged, disconnected;
+        string lastWarning;
         DateTime next;
-        public bool Vibrance { get; private set; }
+        int retries;
+        public bool Vibrance => driver.Vendor != null;
 
-        public Output(Action<string> warn)
+        internal Output(string id, IDisplayDriver driver, RecoveryStore store, Action<string> warn)
         {
+            this.id = id;
+            this.driver = driver;
+            this.store = store;
             this.warn = warn;
-            try { NvAPIWrapper.NVIDIA.Initialize(); nvidia = true; }
-            catch (Exception) { nvidia = false; }
-        }
-
-        public void Choose(string monitor)
-        {
-            Reset();
-            amd?.Dispose();
-            amd = null;
-            device = monitor;
-            warned = Vibrance = false;
-            if (nvidia)
-            {
-                try
-                {
-                    handle = DisplayApi.GetAssociatedNvidiaDisplayHandle(device);
-                    DisplayApi.GetDVCInfo(handle);
-                    Vibrance = true;
-                    return;
-                }
-                catch (Exception) { } // A different GPU may drive this screen.
-            }
-            amd = AmdSaturation.TryOpen(device);
-            Vibrance = amd != null;
+            original = store.Find(id);
+            retries = 3;
         }
 
         public static ushort[] Curve(Look p)
@@ -68,91 +43,149 @@ namespace EasyVibrance
             return ramp;
         }
 
-        bool Transfer(ushort[] words, bool read)
+        void Report(string key)
         {
-            IntPtr dc = CreateDC("DISPLAY", device, null, IntPtr.Zero);
-            if (dc == IntPtr.Zero) return false;
-            try { return read ? GetDeviceGammaRamp(dc, words) : SetDeviceGammaRamp(dc, words); }
-            finally { DeleteDC(dc); }
+            if (key != lastWarning) warn(T(key));
+            lastWarning = key;
         }
 
-        void Report(string text)
+        bool Capture()
         {
-            if (!warned) warn(text);
-            warned = true;
+            var state = new OriginalColors { Monitor=id, Driver=driver.Vendor };
+            try { state.Gamma = driver.ReadGamma(); }
+            catch (Exception) { }
+            if (state.Gamma == null) Report("ReadGamma");
+            if (Vibrance)
+            {
+                try { state.Saturation = driver.ReadSaturation(); }
+                catch (Exception) { }
+                if (!state.Saturation.HasValue) Report("SaturationFailed");
+            }
+            if (state.Empty) return false;
+            if (!store.Save(state))
+            {
+                Report("RecoverySave");
+                return false;
+            }
+            original = state;
+            retries = 3;
+            return true;
         }
 
         public void Set(Look preset)
         {
-            if (saved == null)
+            if (disconnected) return;
+            if (!store.Ready)
             {
-                var backup = new ushort[768];
-                if (Transfer(backup, true)) saved = backup;
-                else Report(T("ReadGamma"));
+                Reset();
+                Report("RecoveryGuard");
+                return;
             }
-            if (saved != null)
+            if (!engaged)
             {
-                active = Curve(preset);
-                next = DateTime.MinValue;
-                Maintain();
+                // Never turn a previous failed restoration into the next baseline.
+                if (original != null) Reset();
+                if (original != null || !Capture()) return;
+                engaged = true;
             }
-            if (!Vibrance) return;
+            active = original.Gamma == null ? null : Curve(preset);
+            next = DateTime.MinValue;
+            Maintain();
+            if (!engaged || !original.Saturation.HasValue) return;
             try
             {
-                int previous;
-                if (amd != null)
-                {
-                    if (!amd.Apply(preset.saturation, out previous))
-                    {
-                        Report(T("AmdRejected"));
-                        return;
-                    }
-                }
-                else
-                {
-                    var info = DisplayApi.GetDVCInfo(handle);
-                    previous = info.CurrentLevel;
-                    DisplayApi.SetDVCLevel(handle, Math.Min(info.MaximumLevel, Math.Max(info.MinimumLevel, preset.saturation)));
-                }
-                if (!changed) savedVibrance = previous;
-                changed = true;
+                if (!driver.SetBoost(preset.saturation))
+                    Report(driver.Vendor == "AMD" ? "AmdRejected" : "SaturationFailed");
             }
-            catch (Exception) { Report(T("SaturationFailed")); }
+            catch (Exception) { Report("SaturationFailed"); }
         }
 
         public void Maintain()
         {
-            if (active == null || DateTime.UtcNow < next) return;
-            if (!Transfer(active, false)) Report(T("GammaFailed"));
+            if (disconnected || original == null) return;
+            if (!engaged)
+            {
+                // Limit background writes if a driver persistently rejects or quantizes the original.
+                if (retries > 0 && DateTime.UtcNow >= next)
+                {
+                    retries--;
+                    Reset();
+                }
+                return;
+            }
+            if (!store.Ready)
+            {
+                Reset();
+                Report("RecoveryGuard");
+                return;
+            }
+            if (DateTime.UtcNow < next) return;
             next = DateTime.UtcNow.AddMilliseconds(250);
+            if (active == null) return;
+            try { if (!driver.WriteGamma(active)) Report("GammaFailed"); }
+            catch (Exception) { Report("GammaFailed"); }
+        }
+
+        bool RestoreGamma(ushort[] values)
+        {
+            try
+            {
+                if (driver.ReadGamma()?.SequenceEqual(values) == true) return true;
+                return driver.WriteGamma(values) && driver.ReadGamma()?.SequenceEqual(values) == true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        bool RestoreColor(int value)
+        {
+            if (driver.Vendor != original.Driver) return false;
+            try
+            {
+                if (driver.ReadSaturation() == value) return true;
+                return driver.RestoreSaturation(value) && driver.ReadSaturation() == value;
+            }
+            catch (Exception) { return false; }
         }
 
         public void Reset()
         {
+            engaged = false;
             active = null;
-            if (saved != null && !Transfer(saved, false)) warn(T("RestoreGamma"));
-            saved = null;
-            if (!changed) return;
-            try
+            if (disconnected || original == null) return;
+            next = DateTime.UtcNow.AddSeconds(2);
+            // A driver may report success without applying the ramp. Keep each failed
+            // channel until its actual reading matches the original hardware value.
+            bool changed = false;
+            if (original.Saturation.HasValue && RestoreColor(original.Saturation.Value))
             {
-                if (amd == null) DisplayApi.SetDVCLevel(handle, savedVibrance);
-                else if (!amd.Write(savedVibrance)) warn(T("RestoreAmd"));
+                original.Saturation = null;
+                changed = true;
             }
-            catch (Exception) { warn(T("RestoreSaturation")); }
-            changed = false;
+            if (original.Gamma != null && RestoreGamma(original.Gamma))
+            {
+                original.Gamma = null;
+                changed = true;
+            }
+            if ((changed || original.Empty) && !store.Save(original))
+            {
+                Report("RecoverySave");
+                return;
+            }
+            if (original.Empty)
+            {
+                original = null;
+                lastWarning = null;
+            }
+            else if (original.Gamma != null) Report("RestoreGamma");
+            else Report(original.Driver == "AMD" ? "RestoreAmd" : "RestoreSaturation");
         }
+
+        public void Disconnect() => disconnected = true;
 
         public void Dispose()
         {
-            Reset();
-            amd?.Dispose();
-            amd = null;
-            if (nvidia)
-            {
-                try { NvAPIWrapper.NVIDIA.Unload(); }
-                catch (Exception) { }
-                nvidia = false;
-            }
+            try { Reset(); }
+            finally { driver.Dispose(); }
         }
     }
 }

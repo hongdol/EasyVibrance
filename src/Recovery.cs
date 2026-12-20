@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+namespace EasyVibrance
+{
+    // Hardware readings only. No references to games, profiles or editable presets.
+    internal sealed class OriginalColors
+    {
+        public string Monitor, Driver;
+        public ushort[] Gamma;
+        public int? Saturation;
+
+        internal OriginalColors Copy() => (OriginalColors)MemberwiseClone();
+        internal bool Empty => Gamma == null && !Saturation.HasValue;
+    }
+
+    // Only the process holding the application mutex may access the journal.
+    internal sealed class RecoveryStore
+    {
+        readonly string path;
+        readonly Func<bool> ensureWatcher;
+        List<OriginalColors> entries = new List<OriginalColors>();
+        internal bool Ready => ensureWatcher();
+        internal bool Empty => entries.Count == 0;
+
+        internal RecoveryStore(string path, Func<bool> ensureWatcher)
+        {
+            this.path = path;
+            this.ensureWatcher = ensureWatcher;
+            if (!File.Exists(path)) return;
+            try { entries = new JavaScriptSerializer().Deserialize<List<OriginalColors>>(File.ReadAllText(path)); }
+            catch (Exception e) when (e is ArgumentException || e is InvalidOperationException ||
+                e is FormatException || e is OverflowException)
+            {
+                throw new InvalidDataException(Locale.T("RecoveryInvalid"), e);
+            }
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (entries == null || entries.Any(x => x == null || String.IsNullOrWhiteSpace(x.Monitor) ||
+                !seen.Add(x.Monitor) || x.Empty || (x.Gamma != null && x.Gamma.Length != 768) ||
+                (x.Saturation.HasValue && x.Driver != "AMD" && x.Driver != "NVIDIA")))
+                throw new InvalidDataException(Locale.T("RecoveryInvalid"));
+        }
+
+        internal OriginalColors Find(string id) => entries.Find(x =>
+            String.Equals(x.Monitor, id, StringComparison.OrdinalIgnoreCase))?.Copy();
+
+        // Publish the new state only after the flushed file has replaced the previous journal.
+        internal bool Save(OriginalColors state)
+        {
+            var updated = entries.Where(x => !String.Equals(x.Monitor, state.Monitor,
+                StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!state.Empty) updated.Add(state.Copy());
+            try
+            {
+                if (updated.Count == 0) File.Delete(path);
+                else
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    byte[] bytes = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(updated));
+                    string pending = path + ".new";
+                    using (var file = new FileStream(pending, FileMode.Create, FileAccess.Write, FileShare.None))
+                    {
+                        file.Write(bytes, 0, bytes.Length);
+                        file.Flush(true);
+                    }
+                    if (File.Exists(path)) File.Replace(pending, path, null);
+                    else File.Move(pending, path);
+                }
+                entries = updated;
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                e is InvalidOperationException || e is System.Security.SecurityException) { return false; }
+        }
+
+        internal void RestoreConnected(IEnumerable<MonitorInfo> monitors)
+        {
+            if (Empty) return;
+            foreach (var monitor in monitors)
+            {
+                if (Find(monitor.Id) == null) continue;
+                try
+                {
+                    using (var output = new Output(monitor.Id, new DisplayDriver(monitor.Device), this, _ => { }))
+                        output.Reset();
+                }
+                catch (Exception) { } // Preserve this entry and try the remaining panels.
+            }
+        }
+    }
+
+    // The watcher runs the same executable without constructing the dashboard. Holding a process
+    // handle before acknowledging startup avoids confusing a recycled PID with the original owner.
+    internal sealed class RecoveryGuard : IDisposable
+    {
+        const string Gate = @"Local\hongdol.EasyVibrance";
+        const string ReadyPrefix = "hongdol.EasyVibrance.ready.";
+        internal static readonly string Journal = Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData), "hongdol", "EasyVibrance", "recovery-v1.json");
+        Process watcher;
+        DateTime retry;
+
+        internal static Mutex Acquire(int wait)
+        {
+            var gate = new Mutex(false, Gate);
+            try { if (gate.WaitOne(wait)) return gate; }
+            catch (AbandonedMutexException) { return gate; }
+            gate.Dispose();
+            return null;
+        }
+
+        internal bool Ensure()
+        {
+            if (watcher != null && !watcher.HasExited) return true;
+            if (DateTime.UtcNow < retry) return false;
+            retry = DateTime.UtcNow.AddSeconds(10);
+            watcher?.Dispose();
+            watcher = null;
+            try
+            {
+                string token = Guid.NewGuid().ToString("N");
+                using (var ready = new NamedPipeServerStream(ReadyPrefix + token, PipeDirection.In, 1,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
+                using (var self = Process.GetCurrentProcess())
+                {
+                    var connected = ready.WaitForConnectionAsync();
+                    var child = Process.Start(new ProcessStartInfo {
+                        FileName = System.Reflection.Assembly.GetExecutingAssembly().Location,
+                        Arguments = "--watch " + self.Id + " " + token,
+                        UseShellExecute = false, CreateNoWindow = true
+                    });
+                    if (child == null) return false;
+                    if (!connected.Wait(5000) || child.HasExited)
+                    {
+                        child.Dispose();
+                        return false;
+                    }
+                    watcher = child;
+                    retry = DateTime.MinValue;
+                    return true;
+                }
+            }
+            catch (Exception) { return false; }
+        }
+
+        internal static void Watch(string[] args, Func<MonitorInfo[]> connected)
+        {
+            if (args.Length != 3 || !Int32.TryParse(args[1], out int pid) ||
+                !Guid.TryParseExact(args[2], "N", out _)) return;
+            try
+            {
+                using (var owner = Process.GetProcessById(pid))
+                {
+                    if (owner.Handle == IntPtr.Zero || owner.HasExited) return;
+                    using (var ready = new NamedPipeClientStream(".", ReadyPrefix + args[2], PipeDirection.Out))
+                        ready.Connect(4000);
+                    owner.WaitForExit();
+                    // Confirm termination before taking ownership of any display.
+                    while (!owner.HasExited) Thread.Sleep(150);
+                }
+                // A new instance may already have taken over recovery.
+                using (var gate = Acquire(0))
+                {
+                    if (gate == null) return;
+                    try
+                    {
+                        for (int attempt=0; attempt<3; attempt++)
+                        {
+                            var store = new RecoveryStore(Journal, () => false);
+                            if (store.Empty) break;
+                            store.RestoreConnected(connected());
+                            if (store.Empty || attempt == 2) break;
+                            Thread.Sleep(500 * (attempt+1));
+                        }
+                    }
+                    finally { gate.ReleaseMutex(); }
+                }
+            }
+            catch (Exception) { } // Leave unfinished work for the next launch.
+        }
+
+        public void Dispose() => watcher?.Dispose();
+    }
+}

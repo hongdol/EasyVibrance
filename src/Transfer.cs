@@ -20,6 +20,7 @@ namespace EasyVibrance
                 Margin=new Thickness(0,10,0,14), IsEnabled=game.presets.Count>1 };
             Fields.Children.Add(all);
             Note(T("ShareHint"));
+            Note(T("LocalMonitors"));
             ActionButton(T("SaveFile"),()=>{
                 var bundle=Bundle.From(game,all.IsChecked==true);
                 var raw=bundle.Serialize();
