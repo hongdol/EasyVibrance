@@ -45,6 +45,57 @@ namespace EasyVibrance
             Assert(!display.Matches(3), "AMD unmapped display");
         }
 
+        internal static void CheckLanguages(string file)
+        {
+            try
+            {
+                File.WriteAllText(file, @"{""games"":[{""process"":""MyGame"",""presets"":[{""name"":""내 설정""}]}]}");
+                var data = Library.Open(file);
+                Assert(data.language == "ko" && data.autoApply, "legacy profile defaults");
+                data.autoApply = false;
+                data.minimizeOnStart = true;
+                data.hotkeys = false;
+                data.Current.NamePreset("夜 · Ночь", true);
+                var shares = Bundle.From(data.Current, true).Code();
+                string[] captions = { "저장", "Save", "保存", "Сохранить" };
+                for (int i = 0; i < Locale.Codes.Length; i++)
+                {
+                    data.language = Locale.Codes[i];
+                    data.Write(file);
+                    var restored = Library.Open(file);
+                    Locale.Select(restored.language);
+                    Assert(restored.language == data.language && Locale.T("Save") == captions[i], "restore " + data.language);
+                    bool complete = true;
+                    foreach (string key in Locale.ResourceKeys)
+                    {
+                        string text = Locale.T(key);
+                        complete &= !String.IsNullOrWhiteSpace(text) &&
+                            text.Contains("{0}") == Locale.ForLanguage(key, 0).Contains("{0}") &&
+                            !String.IsNullOrEmpty(Locale.T(key, "sample"));
+                    }
+                    Assert(complete, "complete translations " + data.language);
+                    Assert(restored.Current.Active.name == "夜 · Ночь" && restored.Current.presets[0].name == "내 설정"
+                        && Bundle.From(restored.Current,true).Code() == shares, "preserve names and sharing " + data.language);
+                    Assert(!restored.autoApply && restored.minimizeOnStart && !restored.hotkeys, "remember switches");
+                    var sim = new Sim();
+                    using (var session = new Session(restored,sim,sim))
+                    {
+                        session.Track(restored.Current.process);
+                        Assert(sim.shown == null && sim.target == null, "restore paused session");
+                    }
+                }
+                data.language = "unknown";
+                data.Write(file);
+                Assert(Library.Open(file).language == "ko" && Locale.Normalize(null) == "ko", "unsupported language fallback");
+            }
+            finally
+            {
+                Locale.Select("ko");
+                File.Delete(file);
+                File.Delete(file + ".bak");
+            }
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -59,6 +110,7 @@ namespace EasyVibrance
                     return 0;
                 }
                 CheckAmd();
+                CheckLanguages(scratch);
                 var db = Library.Open(scratch);
                 Assert(db.games.Count == 2 && db.Current.title == "Escape from Tarkov", "built-in games");
                 db.Configure(null, "New title", "Foo.Game.exe");
@@ -231,6 +283,29 @@ namespace EasyVibrance
                 Shot(view,"import");
                 Click((System.Windows.Controls.Button)actions.Children[1]);
                 Assert(model.Current.presets.Count==4 && looks.Items.Count==4 && Library.Open(temp).Current.presets.Count==4,"UI import and save");
+                var languages = view.Find<System.Windows.Controls.ListBox>("Languages");
+                var languageButton = view.Find<System.Windows.Controls.Button>("Language");
+                var saveName = model.Current.Active.name;
+                Click(languageButton);
+                languages.SelectedIndex = 1;
+                Click(view.Find<System.Windows.Controls.Button>("Cancel"));
+                Assert(model.language == "ko" && Library.Open(temp).language == "ko", "cancel language change");
+                foreach (int i in new[] { 1, 2, 3, 0 })
+                {
+                    Click(languageButton);
+                    languages.SelectedIndex = i;
+                    var save = (System.Windows.Controls.Button)actions.Children[1];
+                    Assert((string)save.Content == Locale.ForLanguage("Save",i), "save in chosen language");
+                    Click(save);
+                    Shot(view,"preview-" + Locale.Codes[i]);
+                    Assert(Library.Open(temp).language == Locale.Codes[i] && model.Current.Active.name == saveName &&
+                        (string)view.Find<System.Windows.Controls.Button>("Reset").Content == Locale.T("Reset") &&
+                        view.Find<System.Windows.Controls.TextBlock>("Chord").Text == Locale.T("Unbound"), "live language switch");
+                    Click(view.Find<System.Windows.Controls.Button>("Settings"));
+                    Assert(languages.SelectedIndex == i, "selected language");
+                    Shot(view,"settings-" + Locale.Codes[i]);
+                    Click(view.Find<System.Windows.Controls.Button>("Cancel"));
+                }
                 view.Window.Close();
             }
         }

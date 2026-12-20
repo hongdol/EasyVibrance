@@ -1,3 +1,4 @@
+using static EasyVibrance.Locale;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -46,12 +47,12 @@ namespace EasyVibrance
         void Validate()
         {
             if (version != 1 || !Safe(game) || presets == null || presets.Count < 1 || presets.Count > 64)
-                throw new InvalidDataException("지원하지 않는 형식입니다. 한 번에 1~64개를 공유할 수 있습니다.");
+                throw new InvalidDataException(T("Format"));
             foreach (var p in presets)
                 if (p == null || !Safe(p.name) || !(p.brightness >= 0 && p.brightness <= 1 &&
                     p.contrast >= 0 && p.contrast <= 1 && p.gamma >= .4 && p.gamma <= 2.8 &&
                     p.saturation >= 0 && p.saturation <= 63))
-                    throw new InvalidDataException("프리셋 이름 또는 색상값이 잘못되었습니다.");
+                    throw new InvalidDataException(T("InvalidColor"));
         }
 
         public byte[] Serialize()
@@ -60,7 +61,7 @@ namespace EasyVibrance
             using (var buffer = new MemoryStream())
             {
                 new DataContractJsonSerializer(typeof(Bundle)).WriteObject(buffer, this);
-                if (buffer.Length > Limit) throw new InvalidDataException("64KB를 초과했습니다.");
+                if (buffer.Length > Limit) throw new InvalidDataException(T("TooLarge"));
                 return buffer.ToArray();
             }
         }
@@ -73,7 +74,7 @@ namespace EasyVibrance
                 int size;
                 while ((size = input.Read(bytes, 0, bytes.Length)) != 0)
                 {
-                    if (output.Length + size > Limit) throw new InvalidDataException("64KB를 초과했습니다.");
+                    if (output.Length + size > Limit) throw new InvalidDataException(T("TooLarge"));
                     output.Write(bytes, 0, size);
                 }
                 return output.ToArray();
@@ -85,7 +86,7 @@ namespace EasyVibrance
             using (var stream = new MemoryStream(Bounded(input)))
             {
                 var bundle = new DataContractJsonSerializer(typeof(Bundle)).ReadObject(stream) as Bundle;
-                if (bundle == null) throw new InvalidDataException("프리셋이 비어 있습니다.");
+                if (bundle == null) throw new InvalidDataException(T("Empty"));
                 bundle.Validate();
                 return bundle;
             }
@@ -110,7 +111,7 @@ namespace EasyVibrance
         public static Bundle Decode(string code)
         {
             if (code == null || code.Length > Limit * 2 || !code.Trim().StartsWith(Prefix, StringComparison.Ordinal))
-                throw new InvalidDataException("EV1. 으로 시작하는 공유 코드를 확인하세요.");
+                throw new InvalidDataException(T("CodePrefix"));
             using (var data = new MemoryStream(Convert.FromBase64String(code.Trim().Substring(Prefix.Length))))
             using (var zip = new DeflateStream(data, CompressionMode.Decompress)) return Parse(zip);
         }

@@ -1,3 +1,4 @@
+using static EasyVibrance.Locale;
 using System;
 using System.Runtime.InteropServices;
 using NvAPIWrapper.Native;
@@ -87,7 +88,7 @@ namespace EasyVibrance
             {
                 var backup = new ushort[768];
                 if (Transfer(backup, true)) saved = backup;
-                else Report("원래 감마를 읽지 못해 감마 조정을 건너뛰었습니다.");
+                else Report(T("ReadGamma"));
             }
             if (saved != null)
             {
@@ -103,7 +104,7 @@ namespace EasyVibrance
                 {
                     if (!amd.Apply(preset.saturation, out previous))
                     {
-                        Report("AMD 드라이버가 채도 적용을 거부했습니다.");
+                        Report(T("AmdRejected"));
                         return;
                     }
                 }
@@ -116,28 +117,28 @@ namespace EasyVibrance
                 if (!changed) savedVibrance = previous;
                 changed = true;
             }
-            catch (Exception) { Report("이 모니터에서 채도를 적용할 수 없습니다."); }
+            catch (Exception) { Report(T("SaturationFailed")); }
         }
 
         public void Maintain()
         {
             if (active == null || DateTime.UtcNow < next) return;
-            if (!Transfer(active, false)) Report("Windows가 감마 적용을 거부했습니다. 모니터와 HDR 설정을 확인하세요.");
+            if (!Transfer(active, false)) Report(T("GammaFailed"));
             next = DateTime.UtcNow.AddMilliseconds(250);
         }
 
         public void Reset()
         {
             active = null;
-            if (saved != null && !Transfer(saved, false)) warn("감마 복원에 실패했습니다.");
+            if (saved != null && !Transfer(saved, false)) warn(T("RestoreGamma"));
             saved = null;
             if (!changed) return;
             try
             {
                 if (amd == null) DisplayApi.SetDVCLevel(handle, savedVibrance);
-                else if (!amd.Write(savedVibrance)) warn("AMD 채도 복원에 실패했습니다.");
+                else if (!amd.Write(savedVibrance)) warn(T("RestoreAmd"));
             }
-            catch (Exception) { warn("채도 복원에 실패했습니다."); }
+            catch (Exception) { warn(T("RestoreSaturation")); }
             changed = false;
         }
 

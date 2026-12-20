@@ -1,3 +1,4 @@
+using static EasyVibrance.Locale;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -27,7 +28,8 @@ namespace EasyVibrance
         readonly DispatcherTimer pulse = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         readonly WF.NotifyIcon tray = new WF.NotifyIcon();
         readonly WF.ContextMenuStrip menu = new WF.ContextMenuStrip();
-        readonly WF.ToolStripMenuItem toggle = new WF.ToolStripMenuItem("자동 적용");
+        readonly WF.ToolStripMenuItem toggle = new WF.ToolStripMenuItem();
+        readonly WF.ToolStripMenuItem groups = new WF.ToolStripMenuItem();
         internal readonly Window Window;
         internal readonly Grid Root;
         readonly ListBox games, looks;
@@ -52,6 +54,7 @@ namespace EasyVibrance
         internal Dashboard(Library model, string file, bool preview = false)
         {
             data = model;
+            Locale.Select(data.language);
             path = file;
             this.preview = preview;
             using (var markup = Resource("Studio.xaml")) Root = (Grid)XamlReader.Load(markup);
@@ -98,6 +101,13 @@ namespace EasyVibrance
             Click("Hide", () => Window.Hide());
             Click("Minimize", () => Window.WindowState = WindowState.Minimized);
             Click("Settings", Settings);
+            Click("Language", Settings);
+            var languages = Find<ListBox>("Languages");
+            languages.ItemsSource = Locale.Names;
+            languages.SelectionChanged += (s,e) => {
+                if (languages.SelectedIndex >= 0 && languageSave != null)
+                    languageSave.Content = Locale.ForLanguage("Save", languages.SelectedIndex);
+            };
             Click("Screen", Screens);
             Click("NewGame", () => EditGame(null));
             Click("EditGame", () => EditGame(data.Current));
@@ -112,14 +122,16 @@ namespace EasyVibrance
             Click("Import", Import);
             Switch("KeysOn").IsChecked = data.hotkeys;
             Switch("KeysOn").Click += (s,e) => { data.hotkeys = Switch("KeysOn").IsChecked == true; Changed(); };
+            Switch("Enabled").IsChecked = data.autoApply;
             Switch("Enabled").Click += (s,e) => Enable(Switch("Enabled").IsChecked == true);
             pending.Tick += (s,e) => Save();
             pulse.Tick += (s,e) => session.Track(front.Read());
             SetUpTray();
             Artwork();
             BuildSliders();
+            ApplyLanguage();
             DrawGames();
-            ScreenLabel();
+            Report(data.autoApply ? T("AutoSave") : T("Paused"));
         }
 
         void SetUpTray()
@@ -128,11 +140,10 @@ namespace EasyVibrance
             tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(WF.Application.ExecutablePath);
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += (s,e) => Show();
-            menu.Items.Add("EasyVibrance 열기", null, (s,e) => Show());
-            toggle.Checked = true;
+            menu.Items.Add("Open", null, (s,e) => Show()).Name = "Open";
+            toggle.Checked = data.autoApply;
             toggle.Click += (s,e) => Enable(!toggle.Checked);
             menu.Items.Add(toggle);
-            var groups = new WF.ToolStripMenuItem("게임별 프리셋");
             menu.Items.Add(groups);
             menu.Opening += (s,e) => {
                 while (groups.DropDownItems.Count > 0) groups.DropDownItems[0].Dispose();
@@ -151,7 +162,23 @@ namespace EasyVibrance
                     }
                 }
             };
-            menu.Items.Add("종료", null, (s,e) => Quit());
+            menu.Items.Add("Quit", null, (s,e) => Quit()).Name = "Quit";
+        }
+
+        void ApplyLanguage()
+        {
+            Locale.Select(data.language);
+            Root.Language = XmlLanguage.GetLanguage(Locale.Culture.Name);
+            foreach (var key in Locale.ResourceKeys) Root.Resources["Loc." + key] = T(key);
+            Label("LanguageName").Text = Locale.NativeName;
+            menu.Items["Open"].Text = T("OpenApp");
+            toggle.Text = T("Auto");
+            groups.Text = T("ByGame");
+            menu.Items["Quit"].Text = T("Quit");
+            foreach (var key in ColorKeys) Root.Resources["Input." + key] = T("ValueInput", T(key));
+            if (output != null) UpdateSaturation();
+            ScreenLabel();
+            looks.Tag = null; // Refresh cached shortcut labels without changing the selected preset.
         }
 
         void Show()
@@ -164,10 +191,14 @@ namespace EasyVibrance
         {
             toggle.Checked = enabled;
             Switch("Enabled").IsChecked = enabled;
-            if (session == null) return;
-            session.Enabled = enabled;
-            session.Track(front.Read(), true);
-            Report(enabled ? "자동 적용 켜짐" : "자동 적용 일시 중지");
+            data.autoApply = enabled;
+            Save();
+            if (!unsaved) Report(enabled ? T("Enabled") : T("Paused"));
+            if (session != null)
+            {
+                session.Enabled = enabled;
+                session.Track(front.Read(), true);
+            }
         }
         void Start(object sender, EventArgs args)
         {
@@ -179,7 +210,7 @@ namespace EasyVibrance
             output = new Output(Warn);
             ConfigureScreen();
             var keys = new Shortcuts(hwnd, reason => {
-                if (!conflictShown) Warn("단축키 등록 실패 · " + reason);
+                if (!conflictShown) Warn(T("ShortcutFailed", reason));
                 conflictShown = true;
             });
             session = new Session(data, keys, output);
@@ -213,17 +244,23 @@ namespace EasyVibrance
         {
             var monitor = Monitor();
             output.Choose(monitor.DeviceName);
+            UpdateSaturation();
+            ScreenLabel();
+        }
+
+        void UpdateSaturation()
+        {
             rows[3].IsEnabled = output.Vibrance;
             rows[3].Opacity = output.Vibrance ? 1 : .5;
-            rows[3].ToolTip = output.Vibrance ? null : "선택한 모니터에서 채도를 조절할 수 없습니다. NVIDIA 또는 AMD 드라이버 지원을 확인하세요.";
-            ScreenLabel();
+            rows[3].ToolTip = output.Vibrance ? null : T("Unsupported");
+            ToolTipService.SetShowOnDisabled(rows[3], true);
         }
 
         WF.Screen Monitor() => WF.Screen.AllScreens.FirstOrDefault(m => m.DeviceName == data.display) ?? WF.Screen.PrimaryScreen;
         void ScreenLabel()
         {
             var display = Monitor();
-            Label("ScreenName").Text = "모니터 " + (Array.IndexOf(WF.Screen.AllScreens,display)+1) +
+            Label("ScreenName").Text = T("Monitor", Array.IndexOf(WF.Screen.AllScreens,display)+1) +
                 "   ·   " + display.Bounds.Width + " × " + display.Bounds.Height;
         }
         void Choose(Game game, int index)
@@ -251,7 +288,7 @@ namespace EasyVibrance
         }
         void QueueSave()
         {
-            if (!unsaved) Report("저장 중…");
+            if (!unsaved) Report(T("Saving"));
             unsaved = true;
             pending.Stop();
             pending.Start();
@@ -263,12 +300,12 @@ namespace EasyVibrance
             {
                 data.Write(path);
                 unsaved = false;
-                Report("변경사항 저장됨");
+                Report(T("Saved"));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
             {
                 unsaved = true;
-                Warn("저장 실패 · " + e.Message);
+                Warn(T("SaveFailed", e.Message));
             }
         }
         void Quit()
@@ -285,7 +322,7 @@ namespace EasyVibrance
                 args.Cancel = true;
                 Window.Hide();
             }
-            else if (unsaved && MessageBox.Show("저장하지 못한 변경 사항이 있습니다. 종료할까요?",
+            else if (unsaved && MessageBox.Show(T("Unsaved"),
                 "EasyVibrance",MessageBoxButton.YesNo,MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 quitting = false;

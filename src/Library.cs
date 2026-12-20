@@ -1,3 +1,4 @@
+using static EasyVibrance.Locale;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -10,7 +11,7 @@ namespace EasyVibrance
 {
     public sealed class Look
     {
-        public string name = "기본";
+        public string name = T("Default");
         public double brightness = .5, contrast = .5, gamma = 1;
         public int saturation = 0;
         public int? binding;
@@ -37,7 +38,7 @@ namespace EasyVibrance
                 id = id.Remove(id.Length - 4);
             if (String.IsNullOrWhiteSpace(id) || id.TrimEnd(' ', '.').Length != id.Length ||
                 id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                throw new ArgumentException("실행 파일 또는 프로세스 이름을 확인하세요.");
+                throw new ArgumentException(T("BadProcess"));
             return id;
         }
 
@@ -73,9 +74,9 @@ namespace EasyVibrance
 
         public void Assign(Look target, Keys key)
         {
-            if (!KeyChord.Valid(key)) throw new ArgumentException("다른 키 조합을 선택하세요.");
+            if (!KeyChord.Valid(key)) throw new ArgumentException(T("BadKey"));
             if (key != Keys.None && presets.Any(p => p != target && p.Shortcut == key))
-                throw new ArgumentException("이 게임의 다른 프리셋에서 사용 중인 단축키입니다.");
+                throw new ArgumentException(T("DuplicateKey"));
             target.binding = (int)key;
         }
 
@@ -84,7 +85,7 @@ namespace EasyVibrance
             var label = (title ?? "").Trim();
             if (label.Length == 0 || presets.Any(x => (duplicate || x != Active) &&
                     String.Equals(label, x.name, StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException("비어 있거나 중복된 이름입니다.");
+                throw new ArgumentException(T("BadName"));
             if (!duplicate) Active.name = label;
             else
             {
@@ -100,7 +101,7 @@ namespace EasyVibrance
             process = Identify(process);
             FillDetails();
             if (presets == null || selected < 0 || selected >= presets.Count)
-                throw new InvalidDataException("프리셋 목록을 읽을 수 없습니다.");
+                throw new InvalidDataException(T("BadPresets"));
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < presets.Count; i++)
             {
@@ -108,7 +109,7 @@ namespace EasyVibrance
                 if (p == null || String.IsNullOrWhiteSpace(p.name) || !names.Add(p.name.Trim()) ||
                     !(p.brightness >= -1 && p.brightness <= 1 && p.contrast >= -1 && p.contrast <= 1 &&
                     p.gamma >= .4 && p.gamma <= 2.8 && p.saturation >= 0 && p.saturation <= 63))
-                    throw new InvalidDataException("프리셋 값이 유효하지 않습니다.");
+                    throw new InvalidDataException(T("BadValues"));
                 // Older files allowed negative slider values. The display curve always clamped them to zero.
                 p.brightness = Math.Max(0, p.brightness);
                 p.contrast = Math.Max(0, p.contrast);
@@ -122,6 +123,8 @@ namespace EasyVibrance
         public List<Game> games = new List<Game>();
         public int selectedGame;
         public string display;
+        public string language = "ko";
+        public bool autoApply = true;
         public bool minimizeOnStart, hotkeys = true;
         [ScriptIgnore] public Game Current => games[selectedGame];
 
@@ -131,12 +134,12 @@ namespace EasyVibrance
         {
             string process = Game.Identify(source);
             if (games.Any(g => g != game && string.Equals(g.process, process, StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException("이미 등록된 프로세스입니다.");
+                throw new ArgumentException(T("ProcessUsed"));
             string file = source.Trim().Trim('"');
             if (Path.IsPathRooted(file))
             {
                 if (!file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
-                    throw new ArgumentException("실행 파일 경로를 확인하세요.");
+                    throw new ArgumentException(T("BadPath"));
                 file = Path.GetFullPath(file);
             }
             else file = null;
@@ -165,10 +168,11 @@ namespace EasyVibrance
             }
             var data = new JavaScriptSerializer().Deserialize<Library>(File.ReadAllText(path));
             if (data?.games == null || data.selectedGame < 0 || data.selectedGame >= data.games.Count || data.games.Contains(null))
-                throw new InvalidDataException("게임 목록을 확인하세요.");
+                throw new InvalidDataException(T("BadGames"));
+            data.language = Locale.Normalize(data.language);
             foreach (Game g in data.games) g.Initialize();
             if (data.games.GroupBy(g => g.process, StringComparer.OrdinalIgnoreCase).Any(x => x.Count() > 1))
-                throw new InvalidDataException("프로세스 이름이 중복됩니다.");
+                throw new InvalidDataException(T("DuplicateProcess"));
             return data;
         }
 
