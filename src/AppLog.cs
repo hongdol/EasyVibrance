@@ -13,6 +13,22 @@ namespace EasyVibrance
     internal static class AppLog
     {
         static DiagnosticLog log;
+        // Windows may report 6.2 to .NET Framework apps through the compatibility layer.
+        static string WindowsBuild()
+        {
+            try
+            {
+                using (var key=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                    @"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+                {
+                    if (key!=null && int.TryParse(key.GetValue("CurrentBuildNumber") as string,out int build))
+                        return build+"."+key.GetValue("UBR",0);
+                }
+            }
+            catch (Exception) { }
+            return "unknown";
+        }
+
         internal static void Start(string role,string directory=null)
         {
             try
@@ -22,7 +38,7 @@ namespace EasyVibrance
                 log=new DiagnosticLog(Path.Combine(dir,role+".log"),512*1024);
                 AppDomain.CurrentDomain.UnhandledException+=(s,e)=>Fatal("runtime.unhandled",e.ExceptionObject as Exception);
                 TaskScheduler.UnobservedTaskException+=(s,e)=>Error("task.unobserved",e.Exception);
-                log.Write("start os="+Environment.OSVersion.Version+" clr="+Environment.Version);
+                log.Write("start windowsBuild="+WindowsBuild()+" clr="+Environment.Version);
             }
             catch (Exception) { } // Diagnostics must never prevent launch or recovery.
         }
