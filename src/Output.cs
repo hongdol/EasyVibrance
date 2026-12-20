@@ -14,7 +14,8 @@ namespace EasyVibrance
         [DllImport("gdi32.dll")] static extern bool SetDeviceGammaRamp(IntPtr dc, [In] ushort[] source);
 
         readonly Action<string> warn;
-        bool driver, changed, warned;
+        bool nvidia, changed, warned;
+        AmdSaturation amd;
         string device;
         DisplayHandle handle;
         int savedVibrance;
@@ -25,23 +26,30 @@ namespace EasyVibrance
         public Output(Action<string> warn)
         {
             this.warn = warn;
-            try { NvAPIWrapper.NVIDIA.Initialize(); driver = true; }
-            catch (Exception) { driver = false; }
+            try { NvAPIWrapper.NVIDIA.Initialize(); nvidia = true; }
+            catch (Exception) { nvidia = false; }
         }
 
         public void Choose(string monitor)
         {
             Reset();
+            amd?.Dispose();
+            amd = null;
             device = monitor;
             warned = Vibrance = false;
-            if (!driver) return;
-            try
+            if (nvidia)
             {
-                handle = DisplayApi.GetAssociatedNvidiaDisplayHandle(device);
-                DisplayApi.GetDVCInfo(handle);
-                Vibrance = true;
+                try
+                {
+                    handle = DisplayApi.GetAssociatedNvidiaDisplayHandle(device);
+                    DisplayApi.GetDVCInfo(handle);
+                    Vibrance = true;
+                    return;
+                }
+                catch (Exception) { } // A different GPU may drive this screen.
             }
-            catch (Exception) { Vibrance = false; }
+            amd = AmdSaturation.TryOpen(device);
+            Vibrance = amd != null;
         }
 
         public static ushort[] Curve(Look p)
@@ -90,9 +98,22 @@ namespace EasyVibrance
             if (!Vibrance) return;
             try
             {
-                var info = DisplayApi.GetDVCInfo(handle);
-                if (!changed) savedVibrance = info.CurrentLevel;
-                DisplayApi.SetDVCLevel(handle, Math.Min(info.MaximumLevel, Math.Max(info.MinimumLevel, preset.saturation)));
+                int previous;
+                if (amd != null)
+                {
+                    if (!amd.Apply(preset.saturation, out previous))
+                    {
+                        Report("AMD 드라이버가 채도 적용을 거부했습니다.");
+                        return;
+                    }
+                }
+                else
+                {
+                    var info = DisplayApi.GetDVCInfo(handle);
+                    previous = info.CurrentLevel;
+                    DisplayApi.SetDVCLevel(handle, Math.Min(info.MaximumLevel, Math.Max(info.MinimumLevel, preset.saturation)));
+                }
+                if (!changed) savedVibrance = previous;
                 changed = true;
             }
             catch (Exception) { Report("이 모니터에서 채도를 적용할 수 없습니다."); }
@@ -111,7 +132,11 @@ namespace EasyVibrance
             if (saved != null && !Transfer(saved, false)) warn("감마 복원에 실패했습니다.");
             saved = null;
             if (!changed) return;
-            try { DisplayApi.SetDVCLevel(handle, savedVibrance); }
+            try
+            {
+                if (amd == null) DisplayApi.SetDVCLevel(handle, savedVibrance);
+                else if (!amd.Write(savedVibrance)) warn("AMD 채도 복원에 실패했습니다.");
+            }
             catch (Exception) { warn("채도 복원에 실패했습니다."); }
             changed = false;
         }
@@ -119,11 +144,13 @@ namespace EasyVibrance
         public void Dispose()
         {
             Reset();
-            if (driver)
+            amd?.Dispose();
+            amd = null;
+            if (nvidia)
             {
                 try { NvAPIWrapper.NVIDIA.Unload(); }
                 catch (Exception) { }
-                driver = false;
+                nvidia = false;
             }
         }
     }
