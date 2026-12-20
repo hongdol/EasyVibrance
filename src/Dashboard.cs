@@ -21,6 +21,7 @@ namespace EasyVibrance
     internal sealed partial class Dashboard : IDisposable
     {
         readonly Library data;
+        readonly RecoveryStore recovery;
         readonly string path;
         readonly bool preview;
         readonly Foreground front = new Foreground();
@@ -53,9 +54,10 @@ namespace EasyVibrance
             return brush;
         }
 
-        internal Dashboard(Library model, string file, bool preview = false)
+        internal Dashboard(Library model, string file, bool preview = false, RecoveryStore recovery = null)
         {
             data = model;
+            this.recovery = recovery;
             Locale.Select(data.language);
             path = file;
             this.preview = preview;
@@ -258,12 +260,23 @@ namespace EasyVibrance
 
         IntPtr Message(IntPtr hwnd, int msg, IntPtr wp, IntPtr lp, ref bool handled)
         {
-            if (msg == 0x007E && !disposed) // WM_DISPLAYCHANGE: let WinForms invalidate Screen.AllScreens.
+            // Restore before logoff or suspend. Resume from fresh readings if shutdown is cancelled.
+            if (session != null && !disposed)
             {
-                output.Suspended = true;
-                displayChange.Stop();
-                displayChange.Start();
+                if (msg == 0x0011 || (msg == 0x0218 && wp.ToInt32() == 4))
+                {
+                    session.Enabled = false;
+                    session.Track(null, true);
+                }
+                if ((msg == 0x0016 && wp == IntPtr.Zero) ||
+                    (msg == 0x0218 && (wp.ToInt32() == 18 || wp.ToInt32() == 7)))
+                {
+                    session.Enabled = data.autoApply;
+                    // A dock or monitor may have changed while the system was asleep.
+                    QueueDisplayRefresh();
+                }
             }
+            if (msg == 0x007E && !disposed) QueueDisplayRefresh(); // WM_DISPLAYCHANGE
             if (msg == 0x0312 && session != null && !disposed)
             {
                 var game = session.Switch(front.Read(), wp.ToInt32(), lp);
@@ -275,6 +288,13 @@ namespace EasyVibrance
                 handled = true;
             }
             return IntPtr.Zero;
+        }
+
+        void QueueDisplayRefresh()
+        {
+            output.Suspended = true;
+            displayChange.Stop();
+            displayChange.Start();
         }
 
         void Choose(Game game, int index)
@@ -355,9 +375,10 @@ namespace EasyVibrance
             pulse.Stop();
             pending.Stop();
             watcher?.Dispose();
+            front.Dispose();
             source?.RemoveHook(Message);
-            session?.Dispose();
-            output?.Dispose();
+            try { session?.Dispose(); }
+            finally { output.Dispose(); }
             tray.Visible = false;
             tray.Icon?.Dispose();
             tray.Dispose();

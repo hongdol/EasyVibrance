@@ -21,7 +21,7 @@ namespace EasyVibrance
         }
 
         static int total;
-        static void Assert(bool ok, string what)
+        internal static void Assert(bool ok, string what)
         {
             if (!ok) throw new Exception(what);
             total++;
@@ -215,6 +215,7 @@ namespace EasyVibrance
                 CheckAmd();
                 CheckLanguages(scratch);
                 CheckMonitors(scratch);
+                RecoveryChecks.Run(scratch);
                 var db = Library.Open(scratch);
                 Assert(db.games.Count == 2 && db.Current.title == "Escape from Tarkov", "built-in games");
                 db.Configure(null, "New title", "Foo.Game.exe");

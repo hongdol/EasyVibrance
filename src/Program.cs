@@ -2,7 +2,6 @@ using static EasyVibrance.Locale;
 using System;
 using System.IO;
 using System.Reflection;
-using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("EasyVibrance")]
@@ -16,26 +15,36 @@ namespace EasyVibrance
     internal static class Program
     {
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--watch")
+            {
+                RecoveryGuard.Watch(args, MonitorInfo.Connected);
+                return;
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "profiles.json");
-            using (var gate = new Mutex(true, @"Local\hongdol.EasyVibrance", out bool primary))
+            using (var gate = RecoveryGuard.Acquire(2000))
+            using (var guard = new RecoveryGuard())
             {
-                if (!primary)
+                if (gate == null)
                 {
                     try { Locale.Select(Library.Open(file).language); }
                     catch (Exception) { } // A missing or unreadable profile uses Korean.
                     MessageBox.Show(T("AlreadyRunning"), "EasyVibrance");
                     return;
                 }
+                string source = RecoveryGuard.Journal;
                 try
                 {
+                    var recovery = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure);
+                    if (!recovery.Empty) recovery.RestoreConnected(MonitorInfo.Connected());
                     string import = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
-                    var model = Library.Open(!File.Exists(file) && File.Exists(import) ? import : file);
-                    using (var view = new Dashboard(model, file))
+                    source = !File.Exists(file) && File.Exists(import) ? import : file;
+                    var model = Library.Open(source);
+                    using (var view = new Dashboard(model, file, recovery: recovery))
                     {
                         var app = new System.Windows.Application();
                         app.Run(view.Window);
@@ -43,8 +52,9 @@ namespace EasyVibrance
                 }
                 catch (Exception e)
                 {
-                    MessageBox.Show(e.Message + Environment.NewLine + file, "EasyVibrance", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(e.Message + Environment.NewLine + source, "EasyVibrance", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
+                finally { gate.ReleaseMutex(); }
             }
         }
     }

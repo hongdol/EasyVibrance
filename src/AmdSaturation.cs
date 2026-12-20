@@ -134,13 +134,21 @@ namespace EasyVibrance
             return (int)(normal + (steps * Math.Max(0, Math.Min(63, preset)) + 31) / 63 * step);
         }
 
-        public bool Apply(int preset, out int previous)
+        public int? Current() => Read(out int value, out _, out _, out _) ? value : (int?)null;
+
+        public bool Apply(int preset)
         {
-            return Read(out previous, out int normal, out int max, out int step) &&
+            return Read(out _, out int normal, out int max, out int step) &&
                 Write(Level(preset, normal, max, step));
         }
 
-        public bool Write(int value) => ADL2_Display_Color_Set(context, adapter, display, Saturation, value) == 0;
+        public bool Restore(int value)
+        {
+            return ADL2_Display_Color_Get(context, adapter, display, Saturation, out _, out _,
+                out int min, out int max, out _) == 0 && value >= min && value <= max && Write(value);
+        }
+
+        bool Write(int value) => ADL2_Display_Color_Set(context, adapter, display, Saturation, value) == 0;
 
         public void Dispose()
         {

@@ -84,8 +84,9 @@ namespace EasyVibrance
         {
             foreach (var monitor in monitors)
             {
-                var device = new Output(message => Warn(monitor.Title + " · " + message));
-                device.Choose(monitor.Device);
+                var device = new Output(monitor.Id, new DisplayDriver(monitor.Device), recovery,
+                    message => Warn(monitor.Title + " · " + message));
+                device.Reset();
                 output.Connect(monitor, device);
             }
             outputsReady = true;

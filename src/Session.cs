@@ -32,12 +32,12 @@ namespace EasyVibrance
             var target = Enabled ? data.Match(process) : null;
             if (target == focused && !force)
             {
-                if (target != null) screen.Maintain();
+                screen.Maintain(); // Also retry incomplete restores while the desktop is active.
                 return;
             }
-            keys.Bind(null);
             if (target == null) screen.Reset();
-            else
+            keys.Bind(null);
+            if (target != null)
             {
                 screen.Set(target);
                 if (data.hotkeys) keys.Bind(target);
@@ -63,7 +63,7 @@ namespace EasyVibrance
         }
     }
 
-    internal sealed class Foreground
+    internal sealed class Foreground : IDisposable
     {
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out int id);
@@ -82,27 +82,37 @@ namespace EasyVibrance
             }
             public void Dispose() { if(hook!=IntPtr.Zero) UnhookWinEvent(hook); }
         }
+        public void Dispose()
+        {
+            lastProcess?.Dispose();
+            lastProcess = null;
+        }
         readonly int owner = Process.GetCurrentProcess().Id;
-        int lastPid;
+        Process lastProcess;
         string lastName;
         public string Read()
         {
             if (GetWindowThreadProcessId(GetForegroundWindow(), out int pid) == 0 || pid == owner)
             {
-                lastPid = 0;
+                Dispose();
                 return null;
             }
-            if (pid == lastPid) return lastName;
             try
             {
-                using (var app = Process.GetProcessById(pid)) lastName = app.ProcessName;
-                lastPid = pid;
+                if (lastProcess != null && lastProcess.Id == pid)
+                {
+                    try { if (!lastProcess.HasExited) return lastName; }
+                    catch (System.ComponentModel.Win32Exception) { } // Protected games may deny a wait handle.
+                }
+                Dispose();
+                lastProcess = Process.GetProcessById(pid);
+                lastName = lastProcess.ProcessName;
                 return lastName;
             }
             catch (Exception e) when (e is ArgumentException || e is InvalidOperationException ||
                    e is System.ComponentModel.Win32Exception || e is NotSupportedException)
             {
-                lastPid = 0;
+                Dispose();
                 return null;
             }
         }
