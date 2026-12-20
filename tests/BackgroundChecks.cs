@@ -220,9 +220,17 @@ namespace EasyVibrance
                         TimeOpen("after-idle");
                         view.HideToTray();
                         view.ReleaseHiddenResources();
-                        Assert(view.returnPages.Interval.TotalSeconds>4,"rate limit repeated page returns");
+                        Assert(view.returnPages.IsEnabled && view.returnPages.Interval.TotalSeconds==4,
+                            "after a full minute only the unload grace period remains");
                         TimeOpen("without-page-return");
                         Assert(!view.returnPages.IsEnabled,"show cancels deferred page return");
+                        // Simulate a second hide immediately after a successful return.
+                        // Do not actually evict pages a second time in the measurement.
+                        view.lastReturn.Restart();
+                        view.HideToTray();
+                        view.ReleaseHiddenResources();
+                        Assert(view.returnPages.IsEnabled && view.returnPages.Interval.TotalSeconds>50,
+                            "rate limit repeated page returns");
                         view.Quit();
                         app.Shutdown();
                         return;
