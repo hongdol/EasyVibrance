@@ -1,3 +1,4 @@
+using static EasyVibrance.Locale;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -36,7 +37,7 @@ namespace EasyVibrance
 
         public static string Label(Keys key)
         {
-            if (key == Keys.None) return "미지정";
+            if (key == Keys.None) return T("Unbound");
             var code = key & Keys.KeyCode;
             var text = code >= Keys.D0 && code <= Keys.D9 ? ((int)code - (int)Keys.D0).ToString()
                 : new KeysConverter().ConvertToInvariantString(code);

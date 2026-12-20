@@ -17,11 +17,12 @@ namespace EasyVibrance
         readonly IShortcuts keys;
         readonly IScreen screen;
         Game focused;
-        public bool Enabled = true;
+        public bool Enabled;
 
         public Session(Library library, IShortcuts keys, IScreen screen)
         {
             data = library;
+            Enabled = library.autoApply;
             this.keys = keys;
             this.screen = screen;
         }

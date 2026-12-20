@@ -1,5 +1,5 @@
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      Width="1144" Height="744" Background="#0C0F16" TextElement.Foreground="#F3F5FC" TextElement.FontFamily="Segoe UI, Malgun Gothic" TextElement.FontSize="14">
+      Width="1144" Height="744" Background="#0C0F16" TextElement.Foreground="#F3F5FC" TextElement.FontFamily="Segoe UI, Malgun Gothic, Yu Gothic UI, Meiryo" TextElement.FontSize="14">
   <Grid.Resources>
     <Style TargetType="Button">
       <Setter Property="Foreground" Value="#E4E7F2"/><Setter Property="Background" Value="#242A38"/>
@@ -123,11 +123,17 @@
       <TextBlock x:Name="Version" Style="{StaticResource sub}"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <CheckBox x:Name="Enabled" Content="게임별 자동 적용" IsChecked="True"/>
+      <CheckBox x:Name="Enabled" Content="{DynamicResource Loc.AutoApply}" IsChecked="True"/>
       <Border Width="1" Height="22" Background="#353948" Margin="22,0,12,0"/>
-      <Button x:Name="Settings" ToolTip="환경 설정" Content="&#xE713;" Style="{StaticResource glyph}" Margin="0,0,12,0"/>
-      <Button x:Name="Minimize" ToolTip="최소화" Content="&#xE921;" Style="{StaticResource glyph}"/>
-      <Button x:Name="Hide" ToolTip="트레이로 숨기기" Content="&#xE8BB;" Style="{StaticResource glyph}"/>
+      <Button x:Name="Language" Height="34" Padding="12,0" Margin="0,0,8,0" ToolTip="{DynamicResource Loc.Language}">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE774;" VerticalAlignment="Center" Foreground="#B6A6FE" Margin="0,0,8,0"/>
+          <TextBlock x:Name="LanguageName" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <Button x:Name="Settings" ToolTip="{DynamicResource Loc.Settings}" Content="&#xE713;" Style="{StaticResource glyph}" Margin="0,0,12,0"/>
+      <Button x:Name="Minimize" ToolTip="{DynamicResource Loc.Minimize}" Content="&#xE921;" Style="{StaticResource glyph}"/>
+      <Button x:Name="Hide" ToolTip="{DynamicResource Loc.Hide}" Content="&#xE8BB;" Style="{StaticResource glyph}"/>
     </StackPanel>
   </Grid>
 
@@ -139,36 +145,36 @@
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="46"/><RowDefinition Height="34"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <Grid Margin="4,0">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="게임" Style="{StaticResource heading}"/><TextBlock x:Name="GameCount" Margin="9,0" Style="{StaticResource sub}"/></StackPanel>
+            <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource Loc.Games}" Style="{StaticResource heading}"/><TextBlock x:Name="GameCount" Margin="9,0" Style="{StaticResource sub}"/></StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <Button x:Name="EditGame" Content="&#xE70F;" ToolTip="게임 편집" Style="{StaticResource glyph}"/>
-              <Button x:Name="RemoveGame" Content="&#xE74D;" ToolTip="게임 삭제" Style="{StaticResource glyph}"/>
-              <Button x:Name="NewGame" Margin="10,0,0,0" Content="＋  게임 추가" Style="{StaticResource primary}"/>
+              <Button x:Name="EditGame" Content="&#xE70F;" ToolTip="{DynamicResource Loc.EditGame}" Style="{StaticResource glyph}"/>
+              <Button x:Name="RemoveGame" Content="&#xE74D;" ToolTip="{DynamicResource Loc.RemoveGame}" Style="{StaticResource glyph}"/>
+              <Button x:Name="NewGame" Margin="10,0,0,0" Content="{DynamicResource Loc.AddGameButton}" Style="{StaticResource primary}"/>
             </StackPanel>
           </Grid>
           <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="12,0,0,0">
-            <TextBlock Text="아이콘" Width="51" Style="{StaticResource sub}"/>
-            <TextBlock Text="게임 이름" Width="204" Style="{StaticResource sub}"/>
-            <TextBlock Text="프로세스 이름" Style="{StaticResource sub}"/>
+            <TextBlock Text="{DynamicResource Loc.Icon}" Width="56" Style="{StaticResource sub}"/>
+            <TextBlock Text="{DynamicResource Loc.GameName}" Width="204" Style="{StaticResource sub}"/>
+            <TextBlock Text="{DynamicResource Loc.Process}" Style="{StaticResource sub}"/>
           </StackPanel>
-          <ListBox x:Name="Games" Grid.Row="2" AutomationProperties.Name="게임 목록"/>
+          <ListBox x:Name="Games" Grid.Row="2" AutomationProperties.Name="{DynamicResource Loc.GameList}"/>
         </Grid>
       </Border>
       <Border Style="{StaticResource panel}" Grid.Row="2" Padding="16,12,16,16">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/><RowDefinition Height="52"/></Grid.RowDefinitions>
           <Grid Margin="4,0">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="프리셋" Style="{StaticResource heading}"/><TextBlock x:Name="LookCount" Margin="9,0" Style="{StaticResource sub}"/></StackPanel>
+            <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource Loc.Presets}" Style="{StaticResource heading}"/><TextBlock x:Name="LookCount" Margin="9,0" Style="{StaticResource sub}"/></StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <Button x:Name="Rename" ToolTip="프리셋 이름 변경" Content="&#xE70F;" Style="{StaticResource glyph}"/>
-              <Button x:Name="RemoveLook" ToolTip="프리셋 삭제" Content="&#xE74D;" Style="{StaticResource glyph}"/>
-              <Button x:Name="Duplicate" Content="＋  복제" Width="104" Margin="10,0,0,0"/>
+              <Button x:Name="Rename" ToolTip="{DynamicResource Loc.RenamePreset}" Content="&#xE70F;" Style="{StaticResource glyph}"/>
+              <Button x:Name="RemoveLook" ToolTip="{DynamicResource Loc.RemovePreset}" Content="&#xE74D;" Style="{StaticResource glyph}"/>
+              <Button x:Name="Duplicate" Content="{DynamicResource Loc.DuplicateButton}" MinWidth="104" Margin="10,0,0,0"/>
             </StackPanel>
           </Grid>
-          <ListBox x:Name="Looks" Grid.Row="1" Margin="0,8,0,0" AutomationProperties.Name="프리셋 목록"/>
+          <ListBox x:Name="Looks" Grid.Row="1" Margin="0,8,0,0" AutomationProperties.Name="{DynamicResource Loc.PresetList}"/>
           <UniformGrid Rows="1" Grid.Row="2" VerticalAlignment="Bottom">
-            <Button x:Name="Import" Margin="0,0,5,0" Height="40"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE896;" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="가져오기"/></StackPanel></Button>
-            <Button x:Name="Export" Margin="5,0,0,0" Height="40"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE898;" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="내보내기"/></StackPanel></Button>
+            <Button x:Name="Import" Margin="0,0,5,0" Height="40"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE896;" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource Loc.Import}"/></StackPanel></Button>
+            <Button x:Name="Export" Margin="5,0,0,0" Height="40"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE898;" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource Loc.Export}"/></StackPanel></Button>
           </UniformGrid>
         </Grid>
       </Border>
@@ -186,7 +192,7 @@
           <StackPanel Margin="26,21,26,0">
             <TextBlock x:Name="GameTitle" Foreground="#D1D0F7" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="LookTitle" FontWeight="Bold" FontSize="28" Margin="0,2,0,8" TextTrimming="CharacterEllipsis"/>
-            <Button x:Name="Bind" ToolTip="단축키 지정" Background="#960D1020" Height="32" HorizontalAlignment="Left">
+            <Button x:Name="Bind" ToolTip="{DynamicResource Loc.Bind}" Background="#960D1020" Height="32" HorizontalAlignment="Left">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,9,0"/>
                 <TextBlock x:Name="Chord"/><TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0"/>
@@ -198,12 +204,12 @@
       <Border Grid.Row="2" Style="{StaticResource panel}" Padding="24,14,24,12">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="46"/><RowDefinition Height="*"/><RowDefinition Height="54"/></Grid.RowDefinitions>
-          <TextBlock Text="색상 조정" Style="{StaticResource heading}"/>
-          <Button x:Name="Reset" Content="초기화" HorizontalAlignment="Right" Height="32"/>
-          <UniformGrid x:Name="Sliders" Grid.Row="1" Rows="4" Columns="1"/>
+          <TextBlock Text="{DynamicResource Loc.Adjust}" Style="{StaticResource heading}"/>
+          <Button x:Name="Reset" Content="{DynamicResource Loc.Reset}" HorizontalAlignment="Right" Height="32"/>
+          <UniformGrid x:Name="Sliders" Grid.IsSharedSizeScope="True" Grid.Row="1" Rows="4" Columns="1"/>
           <Border Grid.Row="2" BorderBrush="#303747" BorderThickness="0,1,0,0" Margin="0,4,0,0" Padding="0,5,0,0">
             <Grid>
-              <CheckBox x:Name="KeysOn" Content="게임 중 단축키"/>
+              <CheckBox x:Name="KeysOn" Content="{DynamicResource Loc.KeysOn}"/>
               <Button x:Name="Screen" HorizontalAlignment="Right" Background="Transparent" Padding="5,0">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE7F4;" VerticalAlignment="Center" FontFamily="Segoe MDL2 Assets" Margin="0,0,9,0"/>
@@ -220,7 +226,7 @@
   <Grid Grid.Row="2" Margin="28,0">
     <StackPanel Orientation="Horizontal">
       <Ellipse x:Name="StatusDot" Height="8" Width="8" Fill="#5DE1C4" Margin="0,0,10,0"/>
-      <TextBlock x:Name="Status" Style="{StaticResource sub}" MaxWidth="620" TextTrimming="CharacterEllipsis" Text="자동 저장 사용 중"/>
+      <TextBlock x:Name="Status" Style="{StaticResource sub}" MaxWidth="620" TextTrimming="CharacterEllipsis"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <TextBlock Style="{StaticResource sub}" Text="HONGDOL" FontWeight="Bold" FontSize="12" Margin="0,0,10,0"/>
@@ -228,13 +234,32 @@
     </StackPanel>
   </Grid>
   <Grid x:Name="Modal" Grid.RowSpan="3" Background="#B7080A10" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
-    <Border Style="{StaticResource panel}" Width="504" VerticalAlignment="Center" Padding="26" BorderBrush="#444B60">
+    <Border Style="{StaticResource panel}" Width="564" VerticalAlignment="Center" Padding="26" BorderBrush="#444B60">
       <StackPanel>
         <Grid>
           <TextBlock x:Name="ModalTitle" Style="{StaticResource heading}" FontSize="20"/>
-          <Button x:Name="Cancel" Style="{StaticResource glyph}" Content="&#xE8BB;" HorizontalAlignment="Right" ToolTip="닫기"/>
+          <Button x:Name="Cancel" Style="{StaticResource glyph}" Content="&#xE8BB;" HorizontalAlignment="Right" ToolTip="{DynamicResource Loc.Close}"/>
         </Grid>
-        <StackPanel x:Name="Fields" Margin="0,14,0,0"/>
+        <StackPanel x:Name="LanguageOptions" Visibility="Collapsed" Margin="0,18,0,0">
+          <TextBlock Text="{DynamicResource Loc.Language}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+          <ListBox x:Name="Languages" AutomationProperties.Name="{DynamicResource Loc.Language}"
+                   ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Rows="1" Columns="4"/></ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid Height="40">
+                  <TextBlock Text="{Binding}" VerticalAlignment="Center" TextAlignment="Center" FontWeight="SemiBold"/>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Style="{StaticResource sub}" TextWrapping="Wrap" Margin="0,6,0,4" Text="{DynamicResource Loc.LanguageHelp}"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="470" Margin="0,14,0,0">
+          <StackPanel x:Name="Fields"/>
+        </ScrollViewer>
         <TextBlock x:Name="Error" TextWrapping="Wrap" Foreground="#FF9A9F" Margin="0,10,0,0"/>
         <StackPanel x:Name="Actions" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0"/>
       </StackPanel>

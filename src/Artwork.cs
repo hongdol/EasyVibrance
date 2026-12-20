@@ -1,3 +1,4 @@
+using static EasyVibrance.Locale;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -39,7 +40,7 @@ namespace EasyVibrance
             Window.Icon = Find<Image>("Logo").Source = ImageOf("EasyVibrance.png",96);
             Label("Version").Text = "v" + typeof(Dashboard).Assembly.GetName().Version.ToString(3);
             string[] assets = { "chzzk", "youtube", "discord", "github" };
-            string[] names = { "치지직 · 홍돌 방송", "YouTube · 홍돌", "Discord 서버 참여", "GitHub · hongdol" };
+            string[] names = { "Chzzk", "Youtube", "Discord", "Github" };
             for (int i = 0; i < assets.Length; i++)
             {
                 string url = Destinations[i];
@@ -47,11 +48,12 @@ namespace EasyVibrance
                     Width = i == 0 ? 32 : 24, Height = i == 0 ? 32 : 24 };
                 RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
                 var link = new Button { Content=image, Background=ColorOf("#1A202D"), Height=40,
-                    Width=50, Padding=new Thickness(0), Margin=new Thickness(8,0,0,0), ToolTip=names[i], Tag=url };
-                AutomationProperties.SetName(link, names[i]);
+                    Width=50, Padding=new Thickness(0), Margin=new Thickness(8,0,0,0), Tag=url };
+                link.SetResourceReference(FrameworkElement.ToolTipProperty, "Loc." + names[i]);
+                link.SetResourceReference(AutomationProperties.NameProperty, "Loc." + names[i]);
                 link.Click += (s,e) => {
                     try { Process.Start(new ProcessStartInfo(url) { UseShellExecute=true }); }
-                    catch (Win32Exception) { Warn("기본 브라우저에서 링크를 열지 못했습니다."); }
+                    catch (Win32Exception) { Warn(T("LinkFailed")); }
                 };
                 Find<StackPanel>("Links").Children.Add(link);
             }

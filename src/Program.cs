@@ -1,3 +1,4 @@
+using static EasyVibrance.Locale;
 using System;
 using System.IO;
 using System.Reflection;
@@ -20,14 +21,16 @@ namespace EasyVibrance
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+            string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "profiles.json");
             using (var gate = new Mutex(true, @"Local\hongdol.EasyVibrance", out bool primary))
             {
                 if (!primary)
                 {
-                    MessageBox.Show("이미 실행 중입니다. 트레이에서 EasyVibrance를 열어 주세요.", "EasyVibrance");
+                    try { Locale.Select(Library.Open(file).language); }
+                    catch (Exception) { } // A missing or unreadable profile uses Korean.
+                    MessageBox.Show(T("AlreadyRunning"), "EasyVibrance");
                     return;
                 }
-                string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "profiles.json");
                 try
                 {
                     string import = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");

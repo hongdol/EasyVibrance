@@ -1,3 +1,4 @@
+using static EasyVibrance.Locale;
 using System;
 using System.Globalization;
 using System.IO;
@@ -57,7 +58,7 @@ namespace EasyVibrance
             games.Items.Clear();
             foreach (Game g in data.games)
             {
-                Grid row = Columns(54,51,204,0);
+                Grid row = Columns(54,56,204,0);
                 var picture = new Image { Source=AppIcon(g), Width=32, Height=32, HorizontalAlignment=HorizontalAlignment.Left };
                 RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
                 Put(row,picture,Text(g.title),Text(g.process,13,"#B6BFD6"));
@@ -120,28 +121,33 @@ namespace EasyVibrance
         readonly Grid[] rows=new Grid[4];
         static readonly int[] Neutral={50,50,100,0};
 
+        static readonly string[] ColorKeys = { "Brightness", "Contrast", "Gamma", "Saturation" };
+
         void BuildSliders()
         {
-            string[] names={"밝기","대비","감마","채도"};
             string[] symbols={"\uE706","◐","γ","\uE790"};
             string[] shades={"#FFC36A","#8EB8FF","#AC8CFF","#51DFCC"};
             int[] mins={0,0,40,0}, maxes={100,100,280,63};
             for(int n=0;n<4;n++)
             {
                 int i=n;
-                var row=rows[i]=Columns(62,32,55,0,82);
+                var row=rows[i]=Columns(62,32,0,0,82);
+                row.ColumnDefinitions[1].Width = GridLength.Auto;
+                row.ColumnDefinitions[1].SharedSizeGroup = "ColorLabels";
                 var emblem=Text(symbols[i],19,shades[i]);
                 if (i == 0 || i == 3) emblem.FontFamily=new FontFamily("Segoe MDL2 Assets");
                 else { emblem.FontFamily=new FontFamily("Segoe UI Symbol"); emblem.FontSize=21; }
-                var caption=Text(names[i],15);
-                caption.ToolTip="더블클릭으로 초기화";
+                var caption=Text("",15);
+                caption.Margin = new Thickness(0,0,22,0);
+                caption.SetResourceReference(TextBlock.TextProperty, "Loc." + ColorKeys[i]);
+                caption.SetResourceReference(FrameworkElement.ToolTipProperty, "Loc.ResetHint");
                 caption.MouseLeftButtonDown+=(s,e)=>{ if(e.ClickCount==2) bars[i].Value=Neutral[i]; };
                 var bar=bars[i]=new Slider { Minimum=mins[i],Maximum=maxes[i],Foreground=ColorOf(shades[i]),
                     VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,20,0),LargeChange=5 };
                 var box=inputs[i]=new TextBox { TextAlignment=TextAlignment.Center, FontSize=15, Height=36,
                     VerticalAlignment=VerticalAlignment.Center, MaxLength=7 };
-                AutomationProperties.SetName(bar,names[i]);
-                AutomationProperties.SetName(box,names[i]+" 입력");
+                bar.SetResourceReference(AutomationProperties.NameProperty, "Loc." + ColorKeys[i]);
+                box.SetResourceReference(AutomationProperties.NameProperty, "Input." + ColorKeys[i]);
                 Put(row,emblem,caption,bar,box);
                 Find<UniformGrid>("Sliders").Children.Add(row);
                 bar.ValueChanged+=(s,e)=>{
@@ -171,7 +177,7 @@ namespace EasyVibrance
         }
         void DisplayValue(int i)
         {
-            inputs[i].Text=i==3 ? bars[i].Value.ToString("0") : (bars[i].Value/100).ToString("0.00",CultureInfo.InvariantCulture);
+            inputs[i].Text=i==3 ? bars[i].Value.ToString("0") : (bars[i].Value/100).ToString("0.00", Locale.Culture);
         }
         void CommitValue(int i)
         {
@@ -182,7 +188,7 @@ namespace EasyVibrance
             {
                 double ticks=Math.Round(i==3 ? value : value*100);
                 if (ticks>=bar.Minimum && ticks<=bar.Maximum) bar.Value=ticks;
-                else Report("입력 범위를 벗어나 이전 값으로 복원했습니다.",true);
+                else Report(T("RangeError"),true);
             }
             DisplayValue(i);
         }
