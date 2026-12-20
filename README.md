@@ -1,116 +1,97 @@
-# EasyVibrance
+<h1 align="center">EasyVibrance</h1>
 
-게임마다 다른 화면 색상과 단축키를 사용하는 Windows x64 데스크톱 앱입니다. 게임 창이 활성화될 때 선택한 모니터마다 프리셋을 적용하고, 다른 창으로 전환하거나 앱을 종료하면 원래 화면 설정을 복원합니다.
+<p align="center"><strong>English</strong> &nbsp;·&nbsp; <a href="README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a></p>
 
-## 시작하기
+<p align="center">
+  <strong>Every game, your colors.</strong><br>
+  Set brightness, contrast, gamma and saturation per game. Switch away and your desktop colors return.
+</p>
 
-1. ZIP 전체를 쓰기 가능한 폴더에 풀고 `EasyVibrance.exe`를 실행합니다. 다른 화면 보정 앱은 먼저 종료하세요.
-2. **게임 추가**에서 게임 창을 표시하는 실행 파일을 선택합니다. 프로세스 이름을 직접 입력해도 됩니다. 이름과 경로는 게임을 더블클릭해 수정합니다. 경로가 다른 동명의 실행 파일은 동일한 게임으로 처리합니다.
-3. **＋ 프리셋 추가**로 모든 효과가 꺼진 새 프리셋을 만듭니다. 현재 색상과 모니터 설정을 그대로 가져오려면 **복제**를 선택합니다. 슬라이더나 숫자 입력으로 조절하면 자동 저장됩니다. 오른쪽 스위치를 끄면 숫자는 보존되고 효과만 해제됩니다. 슬라이더를 바꾸면 해당 항목이 켜집니다. 항목 이름을 두 번 클릭하면 그 값만 초기화하고 끕니다.
-4. 프리셋 이름 오른쪽의 키 조합을 누르고, 원하는 키를 입력한 뒤 저장합니다. 같은 키를 다른 게임에 다시 사용할 수 있습니다. 같은 게임의 다른 프리셋이나 Windows 예약 키와 겹치는 조합은 피하세요.
-5. 모니터는 색상 조정 아래에서 선택합니다. 첫 실행에는 설정 창이 열립니다. 환경 설정에서 **시작할 때 트레이로 최소화**를 켜면 다음 실행부터 창을 열지 않고 시작합니다. X나 Alt+F4로 창을 닫아도 게임 적용은 계속됩니다. 트레이 아이콘을 한 번 클릭하면 다시 열립니다. 앱을 끝내려면 트레이 아이콘을 우클릭하고 **종료**를 선택하세요.
+<p align="center">
+  <a href="https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-Download_ZIP-7258E8?style=for-the-badge&amp;labelColor=202639" alt="Download the latest ZIP for Windows x64"></a>
+  <a href="https://github.com/hongdol/EasyVibrance/releases/latest"><img src="https://img.shields.io/github/v/release/hongdol/EasyVibrance?style=for-the-badge&amp;color=57E0C3&amp;labelColor=202639&amp;label=Release" alt="Latest release and changelog"></a>
+</p>
 
-게임이나 프리셋 행을 드래그해 표시된 선에 놓으면 순서가 자동 저장됩니다. 목록 위아래 가장자리에 머물면 스크롤됩니다. Esc를 누르거나 목록 밖에 놓으면 취소됩니다. 순서를 바꿔도 선택한 게임과 프리셋, 지정한 단축키는 유지됩니다.
+<p align="center">
+  <img src="assets/dashboard-en.png" width="840" alt="Night preset and shortcut for Escape from Tarkov in EasyVibrance">
+</p>
 
-두 개 이상의 프리셋이 있는 게임에서만 단축키가 등록됩니다. 새 프리셋에는 가능한 경우 Ctrl + Alt + 1~9가 배정됩니다. 단축키를 해제하거나 열 번째 이후 프리셋에도 원하는 조합을 직접 지정할 수 있습니다. **게임 중 단축키**를 끄면 색상 자동 적용은 유지됩니다. **게임별 자동 적용**을 끄면 두 기능이 모두 일시 중지됩니다.
+## Quick start
 
-## 색상 조정과 이전 설정
+1. Extract the [latest ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip) to a writable folder and run `EasyVibrance.exe`.
+2. Select a game or choose **Add game** and locate its executable.
+3. Click **＋ Add preset** and adjust only what you need. Changes are saved automatically.
 
-새 프리셋은 모든 효과가 꺼져 있습니다. 밝기·대비·감마는 하나의 RGB 테이블을 생성합니다. 세 항목을 모두 꺼야 기존 화면 보정이 유지됩니다. 한 항목이라도 켜면 꺼진 항목은 중립으로 계산합니다. 채도 스위치를 켜고 0으로 지정하면 드라이버의 중립값을 요청합니다. 채도만 켠 경우 감마 테이블을 읽거나 쓰지 않습니다.
+> [!TIP]
+> Select your daytime preset and click **Duplicate** to make a night version. Give each a shortcut in the top right to switch while you play.
 
-이전 설정에 스위치가 없으면 기본값만 쓰는 RGB 테이블과 0 채도를 유지할지 묻습니다. 기존 동작을 선택하면 기본값도 적용합니다. 닫기 또는 Esc는 원본 보존을 선택합니다. 최초 저장 전에 `profiles.json.before-effects.bak`에 이전 파일을 보관합니다. 저장 결과와 출력 확인 결과는 창 하단에 별도로 표시합니다.
+## Everyday controls
 
-## 모니터별 프리셋 설정
-
-게임과 프리셋을 선택하고 색상 조정 아래의 모니터 버튼을 누릅니다. **화면 식별**을 누르면 각 화면에 번호가 2초 동안 표시됩니다. 적용 방식을 고르고 **저장**하세요. Esc 또는 취소로 편집 중인 변경을 버릴 수 있습니다.
-
-| 적용 방식 | 동작 |
+| Action | How to do it |
 | --- | --- |
-| 주 모니터 | Windows 주 모니터에만 현재 프리셋을 적용합니다. 주 모니터가 바뀌면 새 주 모니터를 따릅니다. |
-| 모두 | 연결된 모든 화면에 적용합니다. 나중에 연결하는 화면도 포함됩니다. |
-| 직접 선택 | 원하는 화면을 하나 이상 켭니다. 선택한 화면이 빠지면 그 화면은 건너뛰고, 연결된 나머지 대상에만 적용합니다. |
+| Change language | Click the language next to the globe, choose **English**, then click **Save**. |
+| Reorder | Drag a game or preset to its new position. |
+| Use different colors per display | Go to **Target monitor → Select monitors** and choose a preset for each display. |
+| Share presets | Use **Export** to share a code or `.evpreset` file. Drop a file onto the app to import it. |
+| Hide in the tray | Click <kbd>×</kbd> or <kbd>Alt</kbd> + <kbd>F4</kbd>. Click the tray icon to reopen. |
+| Quit | Right-click the tray icon and choose **Quit**. |
 
-### 두 화면에 다른 색상을 쓰려면
+## Good to know
 
-1. 같은 게임에 **야간**과 **기본** 프리셋을 만들고 각각 색상을 조정합니다.
-2. **야간** 프리셋의 모니터 설정에서 **직접 선택**을 고르고 화면 1과 2를 켭니다. 화면 1은 **현재 프리셋 색상**, 화면 2는 **기본**을 선택합니다.
-3. **야간**을 복제해 다른 조합을 만들고 단축키를 각각 지정합니다. 게임에서 단축키를 누르면 화면별 조합이 함께 바뀝니다. 새 조합에서 제외된 화면은 원래 색상으로 돌아갑니다.
-4. 한 화면의 색상만 바꾸려면 트레이의 **게임별 프리셋 → 게임 이름 → 모니터 번호**를 이용하세요. 이 메뉴는 **모두** 또는 **직접 선택** 모드에서 게임에 프리셋이 2개 이상 있을 때 표시됩니다. 선택한 색상은 현재 조합에 저장됩니다.
+<details>
+<summary><strong>GPU and HDR compatibility</strong></summary>
 
-다른 프리셋을 지정하면 그 프리셋의 색상값만 사용합니다. 색상을 수정하면 연결된 화면에도 반영되며, 이름을 바꿔도 연결은 유지됩니다. 원본을 삭제하면 그 색상을 쓰던 화면은 현재 프리셋 자체의 색상으로 돌아갑니다. 프리셋을 복제하면 모니터 선택과 화면별 지정도 독립적으로 복사됩니다.
+Requires Windows x64 and .NET Framework 4.7.2 or later. Saturation depends on NVIDIA or AMD Radeon driver support for your display. Brightness, contrast and gamma adjustments require confirmed SDR mode.
 
-이전 버전에서 지정한 모니터는 기존 프리셋마다 이어집니다. 지정이 없던 프리셋과 새로 가져온 프리셋은 주 모니터로 시작합니다. 모니터 지정은 이 PC의 `profiles.json`에만 저장됩니다. 공유 파일에는 각 프리셋 자체의 색상만 들어갑니다.
+Enable **Saturation** alone to preserve your gamma calibration. Close other color tools first. Testing covered mirrored NVIDIA SDR displays. AMD hardware, extended displays and HDR switching remain unverified.
 
-Windows 확장 모드에서는 화면을 개별 조절할 수 있습니다. 복제 모드에서는 Windows가 하나로 묶은 화면의 수를 표시하고 한 화면으로 제어합니다. 모니터와 캡처 카드처럼 같은 화면을 받는 장치의 경로를 함께 기록합니다. 적용 중 연결 조합이 바뀌면 원본 기록을 유지하고 겹치는 화면의 적용을 보류합니다. 기존 연결과 복제 모드로 돌아가면 다시 복구합니다. 장치 경로를 제공하지 않는 환경에서는 Windows 화면 이름을 사용합니다. 포트나 도킹 장치 변경 후 화면 식별자가 달라지면 **화면 식별**로 다시 확인하세요. 연결이 끊긴 동안에는 해당 장치에 원래 색상을 쓸 수 없습니다.
+</details>
 
-## 화면 원상 복구
+<details>
+<summary><strong>Settings and updates</strong></summary>
 
-각 모니터에서 처음 변경하는 항목의 원본을 읽고 디스크에 기록합니다. 감마 테이블은 RGB 각각 256개, 채도는 그래픽 드라이버의 실제 값입니다. 게임 중 프리셋을 여러 번 전환해도 처음 읽은 값을 보존합니다. 원상 복구는 화면 출력에만 적용되며 저장한 프리셋의 색상과 단축키는 그대로 유지됩니다.
+Settings are saved in `profiles.json` next to the executable. Copy it when moving to a new PC. Shared presets omit shortcuts and monitor assignments.
 
-- **게임 종료·강제 종료·창 전환** 시 기존 화면 값으로 돌아갑니다. 다른 등록 게임으로 바로 전환하면 그 게임의 적용 대상에 맞춰 변경하고, 더 이상 사용하지 않는 화면은 복원합니다.
-- **EasyVibrance 자체가 종료**되면 별도 복구 프로세스가 남은 기록을 확인합니다. 첫 색상 적용 이후 작업 관리자에 같은 실행 파일이 두 개 보일 수 있습니다. 복구 프로세스는 앱 종료 후 확인을 마치고 종료합니다.
-- **앱 실행 중 감시 프로세스만 종료된 경우** 다음 상태 확인에서 화면을 복원합니다. 다시 게임 창으로 전환하면 감시 프로세스를 새로 준비한 뒤 적용합니다.
-- **복구 프로세스까지 종료되거나 전원이 끊긴 경우** 다음 실행 시 새 프리셋을 적용하기 전에 복원을 시도합니다. 모니터가 분리됐으면 같은 화면이 다시 연결될 때까지 해당 기록을 남깁니다. 앱이 실행 중이지 않으면 모니터를 연결한 뒤 EasyVibrance를 다시 실행하세요.
-- 읽지 못한 항목은 변경하지 않습니다. 복구 프로세스가 준비되지 않거나 원본을 저장할 수 없으면 적용을 중단합니다. 복원한 값은 다시 읽어 확인하며, 실패한 항목은 재시도합니다. HDR, 드라이버 변경, 다른 보정 프로그램 등의 영향으로 원래 값이 받아들여지지 않을 수 있습니다.
+Click the version at the top to check for and install updates. With automatic updates enabled, verified updates install when you choose **Quit** from the tray. The executable is unsigned.
 
-복구 기록은 `%LOCALAPPDATA%\hongdol\EasyVibrance\recovery-v1.json`에 저장합니다. 복원이 확인된 항목부터 제거하며 모두 완료되면 파일을 삭제합니다. 복구가 끝나기 전에는 이 파일을 삭제하지 마세요. 기록에 저장된 모니터 식별자와 원래 색상은 프리셋 공유 파일에 포함되지 않습니다.
+</details>
 
-## 언어 및 상태 저장
+<details>
+<summary><strong>Display recovery and logs</strong></summary>
 
-첫 실행 시 한국어가 기본입니다. 상단의 지구본 옆 언어 이름이나 **환경 설정**을 누른 뒤 **한국어 · English · 日本語 · Русский** 중 하나를 선택하세요. 저장 버튼은 선택한 언어로 표시됩니다. 저장하면 앱을 다시 시작하지 않아도 화면과 트레이 메뉴에 반영됩니다. Esc 또는 닫기 버튼으로 취소할 수 있습니다.
+A second EasyVibrance process in Task Manager handles display recovery. If colors persist, restore your previous display connections and SDR mode, then reopen the app. Keep `recovery-v1.json` until recovery finishes.
 
-- **English** — Click the language name next to the globe, select **English**, then click **Save**.
-- **日本語** — 地球のアイコンの横にある言語名をクリックし、**日本語** を選んで **保存** を押します。
-- **Русский** — Нажмите на название языка рядом со значком глобуса, выберите **Русский** и нажмите **Сохранить**.
+Press <kbd>Win</kbd> + <kbd>R</kbd> and enter the path below to find `app.log`. Logs stay on your PC.
 
-표시 언어와 게임별 자동 적용 상태는 기존 게임, 프리셋, 단축키, 모니터, 트레이 시작 설정과 함께 `profiles.json`에 저장됩니다. 자동 적용을 끄면 다음 실행에서도 꺼진 상태로 시작합니다. 이전 설정 파일에 새 항목이 없으면 한국어와 자동 적용 켜짐을 사용합니다. 지원하지 않는 언어 코드도 한국어로 표시됩니다. 저장된 게임명과 프리셋명은 변경하지 않으며 언어와 자동 적용 상태는 공유 코드에 포함되지 않습니다.
+```text
+%LOCALAPPDATA%\hongdol\EasyVibrance\logs
+```
 
-## 친구와 프리셋 공유
+</details>
 
-- **내보내기**에서 현재 프리셋 또는 선택한 게임의 전체 프리셋을 고릅니다. **공유 코드 복사**로 디스코드 등에 붙여넣거나 **파일 저장**으로 `.evpreset` 파일을 만듭니다.
-- **가져오기**에서 `EV2.` 또는 이전 `EV1.` 코드를 붙여넣고 **코드 확인**을 누릅니다. 파일은 직접 열거나 앱 창에 끌어다 놓습니다.
-- 추가될 이름과 색상값을 확인하고 대상 게임을 선택합니다. 가져온 첫 프리셋이 선택됩니다. 이름이 겹치면 번호를 붙여 원본을 보존합니다.
-- 공유 데이터에는 게임 이름, 프리셋 이름, 색상값, 항목별 적용 여부만 포함됩니다. EV1은 중립값을 자동으로 끄며 내보내기는 EV2를 사용합니다. 개인 단축키, 모니터, 실행 파일 경로를 포함하지 않습니다. 가져온 프리셋의 단축키는 직접 지정합니다.
-- 한 파일에 최대 64개, 압축 해제 후 64KB까지 지원합니다. 코드가 1,900자보다 길면 파일로 공유하세요.
+<details>
+<summary><strong>Build from source</strong></summary>
 
-## 설정 및 호환성
-
-Windows x64 및 .NET Framework 4.7.2 이상이 필요합니다. 채도는 NVIDIA 또는 AMD Radeon 드라이버가 해당 모니터의 채도 조절을 지원할 때 사용할 수 있습니다. SDR이 확인되지 않으면 밝기·대비·감마를 보류합니다. HDR이나 넓은 색 영역 모드에서 복원이 보류되면 SDR로 돌아가 앱을 다시 열어 주세요. 독점 전체 화면 또는 다른 보정 도구가 적용을 바꿀 수 있습니다. 설정을 유지하는 동안 반복해서 덮어쓰지 않습니다. NVIDIA에서 모니터와 캡처 카드에 같은 SDR 화면을 출력하는 구성을 검사했습니다. AMD·확장 모니터·HDR 전환은 실기 검증 범위 밖입니다.
-
-AMD Radeon에서는 드라이버에 포함된 AMD Display Library(ADL)를 사용합니다. 기존 프리셋의 채도 0은 드라이버 기본값, 63은 최대값에 해당하며 그 사이 값은 드라이버의 조절 단위에 맞춥니다. 게임에서 벗어나면 게임 실행 전의 채도로 복원합니다. 복제 모드 등으로 출력을 하나로 특정할 수 없거나 채도를 읽을 수 없으면 채도만 비활성화됩니다.
-
-실행 파일 옆 `profiles.json`에 설정을 저장하고 직전 파일은 `profiles.json.bak`으로 남깁니다. 첫 실행 시 같은 폴더에 게임별 프리셋 목록이 포함된 `settings.json`이 있으면 가져옵니다. 첫 실행에서는 설정 창을 열고 다음부터 트레이 시작 옵션을 따릅니다. 로컬 설정은 Git 및 배포 ZIP에서 제외합니다.
-
-## 오류 진단
-
-- Windows에서 `Win + R`을 누르고 `%LOCALAPPDATA%\hongdol\EasyVibrance\logs`를 열면 진단 기록을 확인할 수 있습니다. 기본 앱은 `app.log`, 화면 복구는 `watch.log`, 설치 및 시작 검사는 `install.log`, `probe.log`를 사용합니다.
-- 시간은 UTC 기준입니다. 버전과 빌드 식별자, 시작·종료, 오류 종류와 호출 스택을 기록합니다. 버튼, 툴팁, 프리셋 전환 등 최근 동작 32개는 메모리에 보관하다 오류가 났을 때만 기록합니다.
-- 각 로그는 최대 512 KiB이며 이전 파일을 두 개까지 보관합니다. 같은 영역에서 반복되는 일반 오류는 분당 한 번만 기록합니다. 게임·프리셋 이름, 단축키 값, 입력 내용, 개인 파일 경로와 예외 메시지 전문은 기록하지 않습니다. 로그는 자동 전송되지 않습니다.
-
-## 앱 안에서 업데이트
-
-- 기본으로 실행 1분 후, 이후 6시간마다 [공식 GitHub 릴리스](https://github.com/hongdol/EasyVibrance/releases)의 정식 버전을 확인합니다. 게임 실행이나 미완료 복구 기록이 있으면 확인을 미룹니다. 자동 확인은 환경 설정에서 끌 수 있습니다. 상단 버전을 누르면 직접 확인할 수 있습니다.
-- 업데이트가 있으면 앱에서 ZIP을 내려받습니다. 파일 크기, GitHub 제공 SHA-256, 허용된 파일 목록, EXE의 버전을 검사합니다. 같은 파일은 해시를 다시 확인해 재사용합니다. 자동 업데이트를 켜면 트레이 메뉴의 **종료**를 선택할 때 설치하며, 준비된 버전은 **설치 후 다시 시작**으로 바로 적용할 수도 있습니다. 트레이로 숨기기만 하면 설치하지 않습니다.
-- 실행 폴더 안의 `.easyvibrance-update`에 임시 파일을 둡니다. 교체 중에는 기존 실행 파일의 복사본이 업데이트 도우미로 실행됩니다. 설치 후 화면과 설정을 불러오는 시작 검사가 실패하면 이전 앱 파일을 복구합니다. 설치가 중간에 끊기면 다음 시작 때 남은 복구 기록을 확인합니다. 앱을 업데이트하는 동안 해당 폴더를 삭제하지 마세요.
-- 공개 릴리스가 없거나 네트워크·권한·검증 오류가 발생하면 업데이트를 적용하지 않습니다. GitHub에 계정 토큰, 프리셋, 게임 목록, 화면 설정을 보내지 않습니다. 업데이트 요청에는 앱 버전이 포함됩니다. 다운로드는 GitHub와 해당 릴리스 파일 서버를 사용합니다. 외부 커뮤니티 링크는 직접 누른 경우에만 열립니다.
-- 현재 Windows 실행 파일은 Authenticode 미서명입니다. GitHub의 파일 해시 검증은 발행자 코드 서명과 별개입니다. 게임 창의 프로세스 이름과 Windows 단축키, 화면 드라이버를 이용합니다. 게임별 안티치트 정책이나 제재 여부를 보증하지 않습니다.
-
-## 빌드와 검증
-
-Windows PowerShell 또는 PowerShell 7에서 아래 명령을 실행합니다. 첫 빌드에서 NuGet 패키지를 받아 SHA-256을 확인합니다.
+Run these commands in PowerShell from the repository root. The test build goes to `out/staging`.
 
 ```powershell
 .\build.ps1 -Test
 .\build.ps1 -Preview
-.\build.ps1 -VerifyUpdate
+.\build.ps1 -Staging
 ```
 
-- `-Test`는 모의 화면 출력과 임시 단축키를 사용합니다. `-Preview`는 실제 색상 적용 없이 화면 밖에서 WPF를 렌더링하고 `out/tests`에 미리보기를 저장합니다.
-- `-VerifyUpdate`는 별도 폴더에서 실제 실행 파일 교체, 기동 실패 복구, 파일 변조 거부, 설치 중단 후 복구 및 재시작을 검사합니다.
-- 출력은 `out/EasyVibrance`와 `out/EasyVibrance-win-x64.zip`입니다. 실행 중인 앱을 덮어쓰지 않으려면 `-Staging`으로 `out/staging`에 빌드합니다.
-- GitHub Actions의 **Windows build and release**를 수동 실행하면 테스트와 패키지 검증만 진행합니다. 일반 브랜치 푸시로는 배포되지 않습니다.
-- `vMAJOR.MINOR.PATCH` 형식의 숫자 버전 태그가 원격에 푸시되면 Windows에서 태그 버전으로 빌드합니다. 모든 검사를 통과하면 해당 태그의 GitHub Release를 만들고 ZIP을 첨부합니다. 비공개 저장소의 접근 권한이 적용됩니다.
+</details>
 
-## 구성 요소
+---
 
-NVIDIA 채도 제어에 [NvAPIWrapper.Net](https://www.nuget.org/packages/NvAPIWrapper.Net/0.8.1.101)을 사용합니다. [구성 요소 고지](notices/Components.md)를 참조하세요. 하단 링크는 [치지직](https://chzzk.naver.com/), [YouTube](https://www.youtube.com/), [Discord](https://discord.com/), [GitHub](https://github.com/)의 사이트 아이콘을 사용하며 선택한 경우에만 기본 브라우저를 엽니다.
+<p align="center">
+  <a href="https://github.com/hongdol/EasyVibrance/issues">Report an issue</a> ·
+  <a href="notices/Components.md">Third-party notices</a>
+</p>
+
+<p align="center">
+  <a href="https://chzzk.naver.com/bdae4b7ed2d04ed4b56da6789f0d4fb1">CHZZK</a> ·
+  <a href="https://www.youtube.com/@%ED%99%8D%EB%8F%8C_Hongdol">YouTube</a> ·
+  <a href="https://discord.com/invite/AJQpqnF7Qp">Discord</a> ·
+  <a href="https://github.com/hongdol">Hongdol GitHub</a>
+</p>

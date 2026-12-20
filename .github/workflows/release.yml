@@ -43,6 +43,9 @@ jobs:
               throw 'Unexpected ZIP contents'
             }
           } finally { $archive.Dispose() }
+          $hash = (Get-FileHash 'out/EasyVibrance-win-x64.zip' -Algorithm SHA256).Hash
+          ./.github/release-notes/render.ps1 -Tag "v$version" -Hash $hash |
+            Set-Content -Encoding utf8 -LiteralPath 'out/release-notes.md'
 
       - name: Publish a release for a pushed version tag
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -52,7 +55,7 @@ jobs:
         run: |
           $zip = 'out/EasyVibrance-win-x64.zip'
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          gh release create "$env:GITHUB_REF_NAME" $zip --draft --verify-tag --title "EasyVibrance $env:GITHUB_REF_NAME" --generate-notes --notes "SHA-256 $hash"
+          gh release create "$env:GITHUB_REF_NAME" $zip --draft --verify-tag --title "EasyVibrance $env:GITHUB_REF_NAME" --notes-file 'out/release-notes.md'
           if ($LASTEXITCODE) { throw 'Could not stage GitHub release' }
           $release = gh release view "$env:GITHUB_REF_NAME" --json databaseId | ConvertFrom-Json
           if (!$release.databaseId) { throw 'Missing draft release ID' }
