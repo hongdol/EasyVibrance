@@ -130,7 +130,7 @@ namespace EasyVibrance
                 items.Children.Add(Row(T("Auto"), data.autoApply ? "\uE73E" : "\uECCA",
                     ()=>run(()=>Enable(!data.autoApply)),active:data.autoApply));
                 var gamesButton=Row(T("ByGame"),"\uE7FC",()=>next(null,null,true),"›");
-                gamesButton.IsEnabled=!InDialog;
+                gamesButton.IsEnabled=!InDialog && data.Current!=null;
                 items.Children.Add(gamesButton);
                 items.Children.Add(new Border { Height=1, Background=ColorOf("#343E53"),Margin=new Thickness(6,6,6,6) });
                 items.Children.Add(Row(T("Quit"),"\uE7E8",()=>run(Quit)));

@@ -78,39 +78,17 @@ namespace EasyVibrance
             finally { File.Delete(path); }
         }
 
-        internal static void Picker(Dashboard view,string scratch)
+        internal static void Picker()
         {
-            var context=System.Threading.SynchronizationContext.Current;
-            try
-            {
-                System.Threading.SynchronizationContext.SetSynchronizationContext(null);
-                view.PickFile(".evpreset",null,_=>{});
-                var overlay=(Border)view.Root.Children[view.Root.Children.Count-1];
-                var body=(StackPanel)((Border)overlay.Child).Child;
-                var row=body.Children.OfType<Grid>().First();
-                var path=(TextBox)row.Children[0];
-                var go=(Button)row.Children[2];
-                var error=body.Children.OfType<TextBlock>().Last();
-                var list=body.Children.OfType<ListBox>().Single();
-                foreach (bool missing in new[]{true,false})
-                {
-                    path.Text=missing ? scratch+".missing" : Path.GetDirectoryName(scratch);
-                    go.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    var frame=new System.Windows.Threading.DispatcherFrame();
-                    var timer=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(20) };
-                    var clock=System.Diagnostics.Stopwatch.StartNew();
-                    timer.Tick+=(s,e)=>{
-                        if (list.ItemsSource==null && error.Text=="" && clock.ElapsedMilliseconds<4000) return;
-                        timer.Stop();
-                        frame.Continue=false;
-                    };
-                    timer.Start();
-                    System.Windows.Threading.Dispatcher.PushFrame(frame);
-                    Assert(missing ? error.Text!="" : list.ItemsSource!=null && error.Text=="",
-                        "picker returns "+(missing ? "error" : "contents")+" to UI without a synchronization context");
-                }
-            }
-            finally { System.Threading.SynchronizationContext.SetSynchronizationContext(context); }
+            var game=Dashboard.CreatePicker(".exe",null) as Microsoft.Win32.OpenFileDialog;
+            var import=Dashboard.CreatePicker(".evpreset",null) as Microsoft.Win32.OpenFileDialog;
+            var save=Dashboard.CreatePicker(".evpreset","Night") as Microsoft.Win32.SaveFileDialog;
+            Assert(game!=null && game.CheckFileExists && game.RestoreDirectory && !game.Multiselect &&
+                String.IsNullOrEmpty(game.InitialDirectory) && game.Filter.EndsWith("|*.exe"),
+                "native game picker allows Explorer to choose the initial location");
+            Assert(import!=null && import.CheckFileExists && import.Filter.EndsWith("|*.evpreset") &&
+                save!=null && save.FileName=="Night.evpreset" && save.OverwritePrompt && save.CheckPathExists,
+                "native preset dialogs check files and confirm overwrites");
         }
 
         internal static void Tooltips(Dashboard view)

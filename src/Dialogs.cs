@@ -15,7 +15,7 @@ namespace EasyVibrance
     {
         Grid Modal => Find<Grid>("Modal");
         StackPanel Fields => Find<StackPanel>("Fields");
-        StackPanel Actions => Find<StackPanel>("Actions");
+        WrapPanel Actions => Find<WrapPanel>("Actions");
         bool InDialog => Modal.Visibility == Visibility.Visible;
         Button languageSave;
         Action<WF.Keys> capture;
@@ -30,6 +30,7 @@ namespace EasyVibrance
             Label("Error").Text = "";
             Fields.Children.Clear();
             Actions.Children.Clear();
+            Find<ScrollViewer>("DialogBody").ScrollToTop();
             Modal.Visibility = Visibility.Visible;
             Btn("Cancel").Focus();
         }
@@ -47,11 +48,6 @@ namespace EasyVibrance
         }
         void KeyDown(object sender, KeyEventArgs e)
         {
-            if (dismissPicker!=null)
-            {
-                if (e.Key==Key.Escape) { dismissPicker(); e.Handled=true; }
-                return;
-            }
             if (!InDialog) return;
             if (e.Key == Key.Escape) { CloseDialog(); e.Handled=true; return; }
             if (capture == null) return;
@@ -74,6 +70,7 @@ namespace EasyVibrance
         {
             var label=Text(text,14,"#B1BBD2");
             label.TextWrapping=TextWrapping.Wrap;
+            label.LineHeight=21;
             label.Margin=new Thickness(0,6,0,10);
             Fields.Children.Add(label);
         }
@@ -81,6 +78,7 @@ namespace EasyVibrance
         {
             Note(title);
             var field=new TextBox { Text=value ?? "", MaxLength=length, Margin=new Thickness(0,0,0,8) };
+            System.Windows.Automation.AutomationProperties.SetName(field,title);
             Fields.Children.Add(field);
             field.Focus();
             field.SelectAll();
@@ -97,20 +95,20 @@ namespace EasyVibrance
                 string message = e is SerializationException || e is FormatException || e is System.Xml.XmlException ?
                     T("InvalidShare") : e.Message;
                 if (!InDialog) Open(T("ImportFailed"));
-                Label("Error").Text=message.Length>140 ? message.Substring(0,140) : message;
+                Label("Error").Text=message;
             }
         }
         Button ActionButton(string caption, Action work, bool main=false)
         {
-            var b=new Button { Content=caption, Margin=new Thickness(8,0,0,0) };
+            var b=new Button { Content=caption, Margin=new Thickness(8,4,0,0) };
             if (main) b.Style=(Style)Root.Resources["primary"];
             b.Click+=(s,e)=>TryAction(work);
             Actions.Children.Add(b);
             return b;
         }
-        void Submit(string title,Action apply,bool gameList=false)
+        Button Submit(string title,Action apply,bool gameList=false)
         {
-            ActionButton(title,()=>{
+            return ActionButton(title,()=>{
                 apply();
                 CloseDialog();
                 if(gameList) DrawGames(); else DrawLooks();
@@ -120,23 +118,40 @@ namespace EasyVibrance
         void EditGame(Game game)
         {
             Open(game==null ? T("AddGame") : T("EditGame"));
-            var name=Field(T("GameName"),game?.title);
-            var file=Field(T("GameSource"),game?.executable ?? game?.process,1024);
             Note(T("GameHint"));
-            ActionButton(T("Browse"),()=>PickFile(".exe",null,chosen=>{
-                file.Text=chosen;
-                if(String.IsNullOrWhiteSpace(name.Text)) name.Text=Game.Product(file.Text) ?? Game.Identify(file.Text);
-            }));
-            Submit(T("Save"),()=>data.Configure(game,name.Text,file.Text),true);
+            var sources = new System.Windows.Controls.Primitives.UniformGrid { Columns=2, Margin=new Thickness(0,0,0,8) };
+            var running = new Button { Content=T("Running"), Margin=new Thickness(0,0,4,0) };
+            var browse = new Button { Content=T("Browse"), Margin=new Thickness(4,0,0,0) };
+            sources.Children.Add(running);
+            sources.Children.Add(browse);
+            Fields.Children.Add(sources);
+            var processes = new StackPanel { Visibility=Visibility.Collapsed };
+            Fields.Children.Add(processes);
+            var file=Field(T("GameSource"),game?.executable ?? game?.process,1024);
+            var name=Field(T("OptionalName"),game?.title);
+            Action<string> choose=source=>{
+                file.Text=source;
+                processes.Visibility=Visibility.Collapsed;
+                Label("Error").Text="";
+                file.Focus();
+                file.SelectAll();
+            };
+            running.Click+=(s,e)=>ShowProcesses(processes,choose);
+            browse.Click+=(s,e)=>TryAction(()=>PickFile(".exe",null,choose));
+            var save=Submit(T("Save"),()=>data.Configure(game,name.Text,file.Text),true);
+            save.IsEnabled=!String.IsNullOrWhiteSpace(file.Text);
+            file.TextChanged+=(s,e)=>{
+                save.IsEnabled=!String.IsNullOrWhiteSpace(file.Text);
+                file.ToolTip=file.Text;
+            };
+            file.ToolTip=file.Text;
+            if (game==null) running.Focus(); else file.Focus();
         }
         void RemoveGame()
         {
             Open(T("RemoveGame"));
             Note(T("ConfirmGame", data.Current.title));
-            Submit(T("Delete"),()=>{
-                data.games.RemoveAt(data.selectedGame);
-                data.selectedGame=Math.Min(data.selectedGame,data.games.Count-1);
-            },true);
+            Submit(T("Delete"),data.RemoveCurrent,true);
         }
         void AddLook(bool copy)
         {
@@ -227,7 +242,7 @@ namespace EasyVibrance
                 {
                     data.language = Locale.Codes[selected];
                     ApplyLanguage();
-                    DrawLooks();
+                    DrawGames();
                 }
                 RefreshUpdateLanguage();
                 Save();
