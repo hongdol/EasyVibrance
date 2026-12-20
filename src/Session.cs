@@ -50,7 +50,7 @@ namespace EasyVibrance
             if (!Enabled || !data.hotkeys || focused == null || focused != data.Match(foreground)) return null;
             Look match = keys.Resolve(id, code);
             int index = focused.presets.IndexOf(match);
-            if (index < 0) return null;
+            if (index < 0 || index == focused.selected) return null;
             focused.selected = index;
             screen.Set(focused);
             return focused;

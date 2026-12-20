@@ -78,12 +78,14 @@ namespace EasyVibrance
 
         internal bool Supports(MonitorInfo monitor) => outputs[monitor].Vibrance;
 
-        public void Set(Game game)
+        public void Set(Game game) => Apply(m => game.Active.monitors.Resolve(game, m));
+
+        internal void Apply(Func<MonitorInfo, Look> select)
         {
             if (Suspended) return;
             foreach (var pair in outputs)
             {
-                var colors = game.Active.monitors.Resolve(game, pair.Key);
+                var colors = select(pair.Key);
                 if (colors == null) pair.Value.Reset();
                 else pair.Value.Set(colors);
             }

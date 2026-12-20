@@ -1,0 +1,243 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Diagnostics;
+using System.Linq;
+using System.Collections.Generic;
+using static EasyVibrance.Checks;
+
+namespace EasyVibrance
+{
+    internal static class DisplayChecks
+    {
+        internal sealed class Driver : IDisplayDriver
+        {
+            public string Vendor => "NVIDIA";
+            public ushort[] ramp = Enumerable.Range(0,768).Select(i =>
+                Convert.ToUInt16(65535 * Math.Pow((i%256)/255d,1.12))).ToArray();
+            public int saturation=11, writes, boosts, restores, reads, colorReads;
+            public bool ignoreGamma, ignoreBoost;
+            public Action BeforeWrite;
+            public ushort[] ReadGamma() { reads++; return (ushort[])ramp.Clone(); }
+            public bool WriteGamma(ushort[] values)
+            {
+                BeforeWrite?.Invoke();
+                writes++;
+                if (!ignoreGamma) ramp=(ushort[])values.Clone();
+                return true;
+            }
+            public int? ReadSaturation() { colorReads++; return saturation; }
+            public ColorMode Mode { get; set; } = ColorMode.Sdr;
+            public int? TargetSaturation(int n) => n;
+            public bool WriteSaturation(int n)
+            {
+                if (n==11) restores++; else boosts++;
+                if (!ignoreBoost) saturation=n;
+                return true;
+            }
+            public void Dispose() { }
+        }
+
+        static void Timing(string scratch)
+        {
+            long time = 0;
+            var driver = new Driver();
+            int errors = 0, checks = 0;
+            var store = new RecoveryStore(scratch+".timing", () => { checks++; return true; });
+            using (var output = new Output("primary", driver, store, _ => errors++, now: () => time))
+            {
+                output.Set(new Look());
+                Assert(checks==0 && driver.reads==0 && driver.colorReads==0, "all off starts no watcher");
+                var preset = new Look { gamma=1.6, saturation=26 };
+                output.Set(preset);
+                for (int i=0; i<240; i++) { time+=250; output.Maintain(); }
+                Assert(driver.writes==1 && driver.boosts==1 && driver.reads==3 && driver.colorReads==3 &&
+                    checks==241 && errors==0, "60 simulated seconds: no recurring driver traffic after settling");
+                driver.saturation=32;
+                output.Set(new Look { gamma=1.7, saturation=26 });
+                time+=1500;
+                output.Maintain();
+                Assert(errors==1 && driver.saturation==32 && driver.boosts==1, "no fight with external calibration");
+                output.Reset();
+                int writes=driver.writes, boosts=driver.boosts;
+                driver.ignoreBoost=driver.ignoreGamma=true;
+                output.Set(preset);
+                for (int i=0; i<240; i++) { time+=250; output.Maintain(); }
+                output.Set(preset);
+                Assert(driver.writes-writes==2 && driver.boosts-boosts==2 && errors==3, "one retry per ignored change");
+                driver.ignoreBoost=driver.ignoreGamma=false;
+                output.Reset();
+                foreach (var mode in new[] { ColorMode.Hdr, ColorMode.Unknown, ColorMode.Wide })
+                {
+                    driver.Mode=mode;
+                    int reads=driver.reads;
+                    output.Set(preset);
+                    Assert(driver.reads==reads && driver.writes==writes+2 && driver.saturation==26 &&
+                        store.Find("primary").Gamma==null, mode+" blocks ramp and preserves independent saturation");
+                    output.Reset();
+                }
+                driver.Mode=ColorMode.Sdr;
+                output.Set(preset);
+                driver.Mode=ColorMode.Hdr;
+                output.Reset();
+                Assert(store.Find("primary").Gamma!=null && driver.saturation==11, "defer HDR recovery, release color");
+                time+=2001;
+                driver.Mode=ColorMode.Sdr;
+                output.Maintain();
+                Assert(store.Empty, "resume deferred SDR restore");
+            }
+        }
+
+        static void Worker(string scratch)
+        {
+            var a = new MonitorInfo { Id="A", Device="D1", Primary=true };
+            var b = new MonitorInfo { Id="B", Device="D2" };
+            var first = new Driver();
+            var second = new Driver();
+            var ready = new ManualResetEventSlim();
+            var release = new ManualResetEventSlim();
+            int failures = 0;
+            bool starting = true;
+            var store = new RecoveryStore(scratch+".worker", () => {
+                if (!starting) return true;
+                ready.Set();
+                return release.Wait(3000);
+            });
+            var look = new Look { gamma=1.4, saturation=24, monitors=new MonitorPlan { mode=MonitorPlan.All } };
+            var game = new Game { presets={look} };
+            using (var worker = new DisplayWorker(store, (m,s,w) => { if (w) failures++; },
+                (m,v,c) => { }, m => m.Id=="A" ? first : second))
+            {
+                worker.Connect(new[] { a,b });
+                worker.Set(game);
+                Assert(ready.Wait(3000), "watcher start off UI thread");
+                for (int i=0; i<100; i++) { worker.Reset(); worker.Set(game); }
+                worker.Reset();
+                release.Set();
+                Assert(worker.WaitIdle(5000) && first.writes==0 && second.writes==0 && store.Empty,
+                    "stop invalidates 100 rapid activation cycles during watcher startup");
+                starting = false;
+                ready.Reset();
+                release.Reset();
+                first.BeforeWrite = () => { ready.Set(); release.Wait(3000); };
+                worker.Set(game);
+                Assert(ready.Wait(3000), "blocked driver reached on worker");
+                var timer = Stopwatch.StartNew();
+                worker.Reset();
+                timer.Stop();
+                release.Set();
+                Assert(timer.ElapsedMilliseconds<200 && worker.WaitIdle(5000) && first.writes==2 &&
+                    first.boosts==0 && second.writes==0 && store.Empty, "stop during write restores once and skips later outputs");
+                first.BeforeWrite = () => Thread.Sleep(200);
+                timer.Restart();
+                worker.Set(game);
+                timer.Stop();
+                look.saturation=51;
+                Assert(timer.ElapsedMilliseconds<200 && worker.WaitIdle(5000) &&
+                    first.saturation==24 && second.saturation==24, "200 ms driver delay does not block caller or leak mutable state");
+                first.BeforeWrite = null;
+                int writes=first.writes;
+                worker.Reset();
+                worker.Set(game);
+                Assert(worker.WaitIdle(5000) && first.writes==writes+2 && second.saturation==51,
+                    "rapid refocus preserves restore barrier");
+                worker.Suspend();
+                worker.Connect(new[] { new MonitorInfo { Id="other", Device="D1" },b });
+                Assert(worker.WaitIdle(5000) && store.Find("A")!=null && second.saturation==11 &&
+                    first.saturation==51, "replacement at same address never gets original");
+                worker.Connect(new[] { a,b });
+                Assert(worker.WaitIdle(5000) && store.Empty && first.saturation==11 && failures==0, "resume recovers matching monitor");
+                worker.Set(game);
+                Assert(worker.WaitIdle(5000) && !store.Empty, "pending on exit");
+            }
+            Assert(store.Empty && first.saturation==11 && second.saturation==11, "shutdown joins worker after recovery");
+            ready.Dispose();
+            release.Dispose();
+        }
+
+        static void Migration(string scratch)
+        {
+            string path = scratch+".legacy";
+            try
+            {
+                var db = Library.Open(path);
+                var look = db.Current.Active;
+                look.effects=null;
+                look.saturation=25;
+                db.Write(path);
+                string old = File.ReadAllText(path);
+                var forced = Library.Open(path);
+                forced.FinishMigration(true);
+                Assert(forced.Current.Active.Mask==Look.AllBits, "legacy force-default choice");
+                var safe = Library.Open(path);
+                Assert(safe.NeedsReview && safe.Current.Active.Mask==Look.ColorBit, "neutral legacy curve starts off");
+                safe.FinishMigration(false);
+                safe.Write(path);
+                Assert(!Library.Open(path).NeedsReview && File.ReadAllText(path+".before-effects.bak")==old,
+                    "one-time migration retains backup");
+                var bundle=Bundle.From(safe.Current, false);
+                bundle.version=1;
+                bundle.presets[0].effects=null;
+                var code=bundle.Code();
+                Assert(code.StartsWith("EV1.") && Bundle.Decode(code).Preview(safe.Current)[0].Mask==Look.ColorBit,
+                    "legacy share imports neutral curve as disabled");
+                var p=safe.Current.Active;
+                p.gamma=1.8;
+                p.Use(3,false);
+                string modern=Bundle.From(safe.Current,false).Code();
+                var result=Bundle.Decode(modern).Preview(safe.Current)[0];
+                Assert(modern.StartsWith("EV2.") && result.Mask==0 && result.gamma==1.8 && result.saturation==25,
+                    "EV2 preserves disabled adjustments and values");
+                Assert(Output.Curve(result).SequenceEqual(Output.Curve(new Look())), "disabled gamma contributes neutral transform");
+                result.Use(2,true);
+                Assert(result.Duplicate("copy",System.Windows.Forms.Keys.None).Mask==4, "duplicate retains mask");
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(path+".bak");
+                File.Delete(path+".before-effects.bak");
+            }
+        }
+
+        public static void Run(string scratch)
+        {
+            Timing(scratch);
+            Worker(scratch);
+            Migration(scratch);
+            var driver=new Driver();
+            var baseline=(ushort[])driver.ramp.Clone();
+            var warnings=new List<string>();
+            var store=new RecoveryStore(scratch+".display",()=>true);
+            using(var output=new Output("primary",driver,store,warnings.Add))
+            {
+                output.Set(new Look());
+                Assert(driver.writes==0 && driver.boosts==0 && store.Empty,"neutral preset never owns desktop colors");
+                var color=new Look {saturation=25};
+                output.Set(color);
+                Assert(driver.saturation==25 && driver.reads==0 && driver.writes==0 &&
+                       store.Find("primary").Gamma==null,"saturation preserves calibration without capture");
+                for(int i=0;i<10;i++) output.Set(color);
+                Assert(driver.boosts==1,"ten identical transitions cause no extra writes");
+                var night=new Look {gamma=1.6};
+                output.Set(night);
+                Assert(driver.writes==1 && driver.saturation==11 && driver.restores==1 &&
+                    store.Find("primary").Saturation==null,"gamma preset releases only saturation");
+                output.Set(new Look {gamma=1.6,saturation=25});
+                Assert(driver.writes==1 && driver.saturation==25,"adding saturation leaves gamma alone");
+                output.Set(color);
+                Assert(driver.writes==2 && driver.ramp.SequenceEqual(baseline) && driver.boosts==2,
+                    "release gamma exactly once while retaining saturation");
+                output.Reset();
+                Assert(store.Empty && driver.saturation==11,"normal transition clears recovery");
+                output.Set(new Look { effects=Look.ColorBit, saturation=0, gamma=1.7 });
+                Assert(driver.saturation==0 && driver.ramp.SequenceEqual(baseline),"explicit zero is not off");
+                output.Reset();
+                driver.ignoreGamma=driver.ignoreBoost=true;
+                output.Set(new Look {gamma=1.75,saturation=31});
+                Assert(warnings.Count>=2,"success without a hardware change is detected on both channels");
+            }
+            Assert(store.Empty && !File.Exists(scratch+".display"),"unapplied requests leave no recovery debt");
+        }
+    }
+}

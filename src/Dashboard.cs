@@ -21,7 +21,6 @@ namespace EasyVibrance
     internal sealed partial class Dashboard : IDisposable
     {
         readonly Library data;
-        readonly RecoveryStore recovery;
         readonly string path;
         readonly bool preview;
         readonly Foreground front = new Foreground();
@@ -35,7 +34,7 @@ namespace EasyVibrance
         internal readonly Grid Root;
         readonly ListBox games, looks;
         Session session;
-        readonly MonitorGroup output = new MonitorGroup();
+        readonly DisplayWorker output;
         MonitorInfo[] monitors;
         readonly DispatcherTimer displayChange = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         HwndSource source;
@@ -57,7 +56,7 @@ namespace EasyVibrance
         internal Dashboard(Library model, string file, bool preview = false, RecoveryStore recovery = null)
         {
             data = model;
-            this.recovery = recovery;
+            output = new DisplayWorker(recovery, DisplayReport, DisplayCapability);
             Locale.Select(data.language);
             path = file;
             this.preview = preview;
@@ -225,13 +224,13 @@ namespace EasyVibrance
             toggle.Checked = enabled;
             Switch("Enabled").IsChecked = enabled;
             data.autoApply = enabled;
-            Save();
-            if (!unsaved) Report(enabled ? T("Enabled") : T("Paused"));
             if (session != null)
             {
                 session.Enabled = enabled;
-                session.Track(front.Read(), true);
+                session.Track(enabled ? front.Read() : null, true);
             }
+            Save();
+            if (!unsaved) Report(enabled ? T("Enabled") : T("Paused"));
         }
         void Start(object sender, EventArgs args)
         {
@@ -251,11 +250,29 @@ namespace EasyVibrance
                 if (!disposed) session.Track(front.Read());
             });
             pulse.Start();
+            session.Enabled = data.autoApply && !data.NeedsReview;
             session.Track(front.Read(), true);
             bool first = !File.Exists(path);
+            if (data.NeedsReview)
+            {
+                Open(T("MigrationTitle"));
+                Note(T("MigrationText"));
+                ActionButton(T("ForceDefaults"),()=>FinishMigration(true));
+                ActionButton(T("KeepDesktop"),()=>FinishMigration(false),true);
+                return;
+            }
             if (first) Save();
             if (data.minimizeOnStart && !first)
                 Window.Dispatcher.BeginInvoke(new Action(Window.Hide), DispatcherPriority.Loaded);
+        }
+
+        void FinishMigration(bool oldBehavior)
+        {
+            data.FinishMigration(oldBehavior);
+            session.Enabled = data.autoApply;
+            CloseDialog();
+            DrawLooks();
+            Changed();
         }
 
         IntPtr Message(IntPtr hwnd, int msg, IntPtr wp, IntPtr lp, ref bool handled)
@@ -276,7 +293,7 @@ namespace EasyVibrance
                     QueueDisplayRefresh();
                 }
             }
-            if (msg == 0x007E && !disposed) QueueDisplayRefresh(); // WM_DISPLAYCHANGE
+            if ((msg == 0x007E || msg == 0x0320) && !disposed) QueueDisplayRefresh(); // display / colorization change
             if (msg == 0x0312 && session != null && !disposed)
             {
                 var game = session.Switch(front.Read(), wp.ToInt32(), lp);
@@ -292,13 +309,14 @@ namespace EasyVibrance
 
         void QueueDisplayRefresh()
         {
-            output.Suspended = true;
+            output.Suspend();
             displayChange.Stop();
             displayChange.Start();
         }
 
         void Choose(Game game, int index)
         {
+            if (index < 0 || index == game.selected) return;
             game.selected = index;
             if (game == data.Current) DrawLooks();
             Changed();
@@ -371,7 +389,6 @@ namespace EasyVibrance
             disposed = true;
             HideBadges();
             displayChange.Stop();
-            if (output.Suspended) output.Close(MonitorInfo.Connected());
             pulse.Stop();
             pending.Stop();
             watcher?.Dispose();

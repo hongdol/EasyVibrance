@@ -111,12 +111,27 @@ namespace EasyVibrance
             double[] values={ item.brightness*100,item.contrast*100,item.gamma*100,item.saturation };
             for (int i=0;i<4;i++)
             {
+                switches[i].IsChecked=item.Uses(i);
+                PaintEffect(i);
                 bars[i].Value=Math.Round(values[i]);
                 DisplayValue(i);
             }
             updating=false;
         }
 
+        readonly CheckBox[] switches=new CheckBox[4];
+        void PaintEffect(int i)
+        {
+            double opacity=switches[i].IsChecked==true ? 1 : .55;
+            bars[i].Opacity=inputs[i].Opacity=opacity;
+        }
+        void ToggleEffect(int i)
+        {
+            if (updating) return;
+            data.Current.Active.Use(i,switches[i].IsChecked==true);
+            PaintEffect(i);
+            QueueSave();
+        }
         readonly Slider[] bars=new Slider[4];
         readonly TextBox[] inputs=new TextBox[4];
         readonly Grid[] rows=new Grid[4];
@@ -132,9 +147,13 @@ namespace EasyVibrance
             for(int n=0;n<4;n++)
             {
                 int i=n;
-                var row=rows[i]=Columns(62,32,0,0,82);
+                var row=rows[i]=Columns(62,32,0,0,73,55);
                 row.ColumnDefinitions[1].Width = GridLength.Auto;
                 row.ColumnDefinitions[1].SharedSizeGroup = "ColorLabels";
+                var enable=switches[i]=new CheckBox { HorizontalAlignment=HorizontalAlignment.Right };
+                enable.SetResourceReference(AutomationProperties.NameProperty,"Loc."+ColorKeys[i]);
+                enable.SetResourceReference(FrameworkElement.ToolTipProperty,"Loc.EffectHelp");
+                enable.Click+=(s,e)=>ToggleEffect(i);
                 var emblem=Text(symbols[i],19,shades[i]);
                 if (i == 0 || i == 3) emblem.FontFamily=new FontFamily("Segoe MDL2 Assets");
                 else { emblem.FontFamily=new FontFamily("Segoe UI Symbol"); emblem.FontSize=21; }
@@ -142,19 +161,27 @@ namespace EasyVibrance
                 caption.Margin = new Thickness(0,0,22,0);
                 caption.SetResourceReference(TextBlock.TextProperty, "Loc." + ColorKeys[i]);
                 caption.SetResourceReference(FrameworkElement.ToolTipProperty, "Loc.ResetHint");
-                caption.MouseLeftButtonDown+=(s,e)=>{ if(e.ClickCount==2) bars[i].Value=Neutral[i]; };
+                caption.MouseLeftButtonDown+=(s,e)=>{
+                    if(e.ClickCount!=2) return;
+                    bars[i].Value=Neutral[i];
+                    enable.IsChecked=false;
+                    ToggleEffect(i);
+                };
                 var bar=bars[i]=new Slider { Minimum=mins[i],Maximum=maxes[i],Foreground=ColorOf(shades[i]),
                     VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,20,0),LargeChange=5 };
                 var box=inputs[i]=new TextBox { TextAlignment=TextAlignment.Center, FontSize=15, Height=36,
                     VerticalAlignment=VerticalAlignment.Center, MaxLength=7 };
                 bar.SetResourceReference(AutomationProperties.NameProperty, "Loc." + ColorKeys[i]);
                 box.SetResourceReference(AutomationProperties.NameProperty, "Input." + ColorKeys[i]);
-                Put(row,emblem,caption,bar,box);
+                Put(row,emblem,caption,bar,box,enable);
                 Find<UniformGrid>("Sliders").Children.Add(row);
                 bar.ValueChanged+=(s,e)=>{
                     if (updating) return;
                     DisplayValue(i);
                     Look p=data.Current.Active;
+                    p.Use(i,true);
+                    enable.IsChecked=true;
+                    PaintEffect(i);
                     switch(i)
                     {
                         case 0: p.brightness=bar.Value/100; break;

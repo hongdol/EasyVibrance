@@ -11,8 +11,9 @@ namespace EasyVibrance
         ushort[] ReadGamma();
         bool WriteGamma(ushort[] value);
         int? ReadSaturation();
-        bool SetBoost(int preset);
-        bool RestoreSaturation(int original);
+        ColorMode Mode { get; }
+        int? TargetSaturation(int preset);
+        bool WriteSaturation(int original);
     }
 
     internal sealed class DisplayDriver : IDisplayDriver
@@ -60,7 +61,7 @@ namespace EasyVibrance
             return Transfer(values, true) ? values : null;
         }
 
-        public bool WriteGamma(ushort[] values) => Transfer(values, false);
+        public bool WriteGamma(ushort[] values) => Mode == ColorMode.Sdr && Transfer(values, false);
 
         public int? ReadSaturation()
         {
@@ -69,15 +70,16 @@ namespace EasyVibrance
             return DisplayApi.GetDVCInfo(handle).CurrentLevel;
         }
 
-        public bool SetBoost(int preset)
+        public ColorMode Mode => DisplayMode.Get(device);
+
+        public int? TargetSaturation(int preset)
         {
-            if (amd != null) return amd.Apply(preset);
+            if (amd != null) return amd.Target(preset);
             var info = DisplayApi.GetDVCInfo(handle);
-            DisplayApi.SetDVCLevel(handle, Math.Min(info.MaximumLevel, Math.Max(info.MinimumLevel, preset)));
-            return true;
+            return Math.Min(info.MaximumLevel, Math.Max(info.MinimumLevel, preset));
         }
 
-        public bool RestoreSaturation(int original)
+        public bool WriteSaturation(int original)
         {
             if (amd != null) return amd.Restore(original);
             var info = DisplayApi.GetDVCInfo(handle);

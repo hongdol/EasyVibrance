@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+
+namespace EasyVibrance
+{
+    // One owner for driver handles, watcher startup and the recovery journal.
+    // The UI publishes only the newest selection, but never drops a restore
+    // boundary between sessions. No native call runs under the queue lock.
+    internal sealed class DisplayWorker : IScreen, IDisposable
+    {
+        readonly object gate = new object();
+        readonly MonitorGroup group = new MonitorGroup();
+        readonly RecoveryStore store;
+        readonly Func<MonitorInfo, IDisplayDriver> open;
+        readonly Action<MonitorInfo, string, bool> report;
+        readonly Action<MonitorInfo, string, ColorMode> capability;
+        Thread worker;
+        MonitorInfo[] screens, reconnect;
+        Dictionary<MonitorInfo, Look> pending;
+        bool reset, tick, busy, stop, hasWork;
+        volatile bool suspended;
+        volatile int generation, topology;
+        int running;
+
+        internal bool Suspended => suspended;
+        internal DisplayWorker(RecoveryStore store, Action<MonitorInfo,string,bool> report,
+            Action<MonitorInfo,string,ColorMode> capability, Func<MonitorInfo,IDisplayDriver> open = null)
+        {
+            this.store = store;
+            this.report = report;
+            this.capability = capability;
+            this.open = open ?? (m => new DisplayDriver(m.Device));
+        }
+
+        internal void Suspend()
+        {
+            lock (gate)
+            {
+                suspended = true;
+                generation++;
+                topology++;
+                pending = null;
+                reconnect = null;
+                tick = false;
+            }
+        }
+
+        internal void Connect(MonitorInfo[] devices)
+        {
+            lock (gate)
+            {
+                if (stop) return;
+                topology++;
+                generation++;
+                screens = reconnect = devices;
+                pending = null;
+                suspended = false;
+                reset = true;
+                if (worker == null)
+                {
+                    worker = new Thread(Run) { Name="Display", IsBackground=true };
+                    worker.Start();
+                }
+                Monitor.PulseAll(gate);
+            }
+        }
+
+        public void Set(Game game)
+        {
+            lock (gate)
+            {
+                if (stop || suspended || screens == null) return;
+                var preset = game.Active;
+                pending = screens.ToDictionary(m => m, m => preset.monitors.Resolve(game, m)?.Snapshot());
+                generation++;
+                Monitor.PulseAll(gate);
+            }
+        }
+
+        public void Reset()
+        {
+            lock (gate)
+            {
+                if (stop || worker == null) return;
+                generation++;
+                pending = null;
+                reset = true;
+                Monitor.PulseAll(gate);
+            }
+        }
+
+        public void Maintain()
+        {
+            lock (gate)
+            {
+                if (!hasWork || suspended || busy || tick || stop) return;
+                tick = true;
+                Monitor.PulseAll(gate);
+            }
+        }
+
+        void Rebuild(MonitorInfo[] devices, int epoch)
+        {
+            // Release stale handles without writing to reassigned DISPLAYn.
+            // The new device handles recover only matching journal identities.
+            group.Close(Array.Empty<MonitorInfo>());
+            foreach (var m in devices)
+            {
+                if (epoch != topology) return;
+                var driver = open(m);
+                group.Connect(m, new Output(m.Id, driver, store,
+                    text => report(m, text, true), () => generation == running,
+                    () => topology == epoch && !suspended,
+                    key => report(m, Locale.T(key), false)));
+                capability(m, driver.Vendor, driver.Mode);
+            }
+        }
+
+        void Run()
+        {
+            try
+            {
+                while (true)
+                {
+                    Dictionary<MonitorInfo, Look> request;
+                    MonitorInfo[] devices;
+                    bool restore, maintain;
+                    int epoch;
+                    lock (gate)
+                    {
+                        while (!stop && (suspended || (!reset && !tick && pending == null && reconnect == null)))
+                            Monitor.Wait(gate);
+                        if (stop) break;
+                        running = generation;
+                        epoch = topology;
+                        busy = true;
+                        devices = reconnect;
+                        reconnect = null;
+                        request = pending;
+                        pending = null;
+                        restore = reset;
+                        maintain = tick;
+                        tick = reset = false;
+                    }
+                    try
+                    {
+                        if (devices != null) Rebuild(devices, epoch);
+                        if (restore && epoch == topology) group.Reset();
+                        if (running == generation)
+                        {
+                            if (request != null) group.Apply(m => request[m]);
+                            else if (maintain && !restore) group.Maintain();
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        if (epoch == topology) group.Reset();
+                        report(null, Locale.T("DisplayError"), true);
+                    }
+                    lock (gate)
+                    {
+                        busy = false;
+                        hasWork = screens.Any(m => store.Find(m.Id) != null);
+                        Monitor.PulseAll(gate);
+                    }
+                }
+            }
+            finally
+            {
+                group.Dispose();
+                if ((suspended || reconnect != null) && !store.Empty)
+                    store.RestoreConnected(MonitorInfo.Connected());
+            }
+        }
+
+        internal bool WaitIdle(int milliseconds)
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            lock (gate)
+            {
+                while (busy || pending != null || reset || tick || reconnect != null)
+                {
+                    int left = milliseconds - (int)timer.ElapsedMilliseconds;
+                    if (left <= 0 || !Monitor.Wait(gate, left)) return false;
+                }
+                return true;
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (gate)
+            {
+                if (stop) return;
+                generation++;
+                stop = true;
+                Monitor.PulseAll(gate);
+            }
+            worker?.Join();
+        }
+    }
+}

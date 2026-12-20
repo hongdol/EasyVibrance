@@ -36,6 +36,7 @@ namespace EasyVibrance
         }
         void CloseDialog()
         {
+            if (data.NeedsReview && !preview) { FinishMigration(false); return; }
             HideBadges();
             editingMonitors = false;
             capture=null;
@@ -161,6 +162,7 @@ namespace EasyVibrance
                 look.brightness=look.contrast=.5;
                 look.gamma=1;
                 look.saturation=0;
+                look.effects=0;
             });
         }
         void Bind()

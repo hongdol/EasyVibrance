@@ -40,10 +40,15 @@ namespace EasyVibrance
                 try
                 {
                     var recovery = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure);
-                    if (!recovery.Empty) recovery.RestoreConnected(MonitorInfo.Connected());
                     string import = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
                     source = !File.Exists(file) && File.Exists(import) ? import : file;
-                    var model = Library.Open(source);
+                    Library model;
+                    try { model = Library.Open(source); }
+                    catch
+                    {
+                        if (!recovery.Empty) recovery.RestoreConnected(MonitorInfo.Connected());
+                        throw;
+                    }
                     using (var view = new Dashboard(model, file, recovery: recovery))
                     {
                         var app = new System.Windows.Application();

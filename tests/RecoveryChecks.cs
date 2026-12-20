@@ -22,14 +22,11 @@ namespace EasyVibrance
                 return true;
             }
             public int? ReadSaturation() => saturation;
-            public bool SetBoost(int preset)
+            public ColorMode Mode => ColorMode.Sdr;
+            public int? TargetSaturation(int preset) => 100 + preset;
+            public bool WriteSaturation(int value)
             {
                 beforeWrite?.Invoke();
-                saturation = 100 + preset;
-                return true;
-            }
-            public bool RestoreSaturation(int value)
-            {
                 if (rejectColor) throw new InvalidOperationException();
                 saturation = value;
                 return true;
@@ -59,7 +56,7 @@ namespace EasyVibrance
                 var output = new Output(monitor, driver, store, ignore);
                 output.Set(night);
                 Assert(driver.saturation==155 && !driver.ramp.SequenceEqual(original), "save original before either write");
-                output.Set(new Look { saturation=11 });
+                output.Set(new Look { saturation=11, gamma=1.35 });
                 Assert(driver.saturation==111 && store.Find(monitor).Saturation==73, "switch keeps the first baseline");
                 driver.beforeWrite = null;
                 // Simulate loss of all in-process state. Do not call Reset or Dispose on the old output.

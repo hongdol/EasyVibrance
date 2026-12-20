@@ -94,6 +94,10 @@ namespace EasyVibrance
                     Assert(first.shown==one && second.shown==two && third.shown==one, "simultaneous independent colors");
                     session.Track(game.process);
                     Assert(first.maintenance==1 && second.maintenance==1 && third.maintenance==1, "maintain active monitors");
+                    for (int i=0; i<10; i++)
+                        if (session.Switch(game.process,(int)one.Shortcut,IntPtr.Zero)!=null)
+                            throw new Exception("identical hotkey scheduled a save");
+                    Assert(first.resets==0 && first.shown==one, "ten repeated shortcuts are ignored");
                     session.Switch(game.process,(int)two.Shortcut,IntPtr.Zero);
                     Assert(game.Active==two && first.resets==1 && second.shown==one && third.resets==1,
                         "hotkey changes layout and restores excluded monitors");
@@ -202,11 +206,21 @@ namespace EasyVibrance
         [STAThread]
         static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0]=="--watch")
+            {
+                RecoveryGuard.Watch(args, MonitorInfo.Connected);
+                return 0;
+            }
             string scratch = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Guid.NewGuid() + ".json");
             Application.EnableVisualStyles();
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             try
             {
+                if (args.Length==2 && args[0]=="hardware")
+                {
+                    HardwareChecks.Run(args[1]);
+                    return 0;
+                }
                 if (args.Contains("preview"))
                 {
                     Preview(scratch);
@@ -216,6 +230,7 @@ namespace EasyVibrance
                 CheckLanguages(scratch);
                 CheckMonitors(scratch);
                 RecoveryChecks.Run(scratch);
+                DisplayChecks.Run(scratch);
                 var db = Library.Open(scratch);
                 Assert(db.games.Count == 2 && db.Current.title == "Escape from Tarkov", "built-in games");
                 db.Configure(null, "New title", "Foo.Game.exe");
@@ -296,6 +311,7 @@ namespace EasyVibrance
             {
                 File.Delete(scratch);
                 File.Delete(scratch + ".bak");
+                File.Delete(scratch + ".before-effects.bak");
             }
         }
 
@@ -354,6 +370,7 @@ namespace EasyVibrance
             var model=Library.Open(temp);
             model.Current.NamePreset("야간",true);
             model.Current.Assign(model.Current.Active,Keys.Control|Keys.Shift|Keys.F8);
+            model.Current.Active.effects=Look.AllBits;
             model.Current.Active.gamma=1.85;
             model.Current.Active.brightness=.48;
             model.Current.Active.contrast=.66;

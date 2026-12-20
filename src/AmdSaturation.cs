@@ -136,10 +136,10 @@ namespace EasyVibrance
 
         public int? Current() => Read(out int value, out _, out _, out _) ? value : (int?)null;
 
-        public bool Apply(int preset)
+        public int? Target(int preset)
         {
-            return Read(out _, out int normal, out int max, out int step) &&
-                Write(Level(preset, normal, max, step));
+            return Read(out _, out int normal, out int max, out int step) ?
+                Level(preset, normal, max, step) : (int?)null;
         }
 
         public bool Restore(int value)

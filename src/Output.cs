@@ -11,25 +11,38 @@ namespace EasyVibrance
         readonly RecoveryStore store;
         readonly string id;
         OriginalColors original;
-        ushort[] active;
-        bool engaged, disconnected;
+        readonly Func<long> now;
+        readonly Func<bool> connected, current;
+        readonly Action<string> status;
+        bool disconnected, engaged, failed;
         string lastWarning;
-        DateTime next;
-        int retries;
+        ushort[] requestedRamp, verifiedRamp;
+        int? requestedBoost, verifiedColor;
+        long retryAt, checkAt;
+        int retries = 3;
+        bool Online => !disconnected && connected();
+        bool Valid => Online && current();
         public bool Vibrance => driver.Vendor != null;
 
-        internal Output(string id, IDisplayDriver driver, RecoveryStore store, Action<string> warn)
+        internal Output(string id, IDisplayDriver driver, RecoveryStore store, Action<string> warn,
+            Func<bool> current = null, Func<bool> connected = null, Action<string> status = null,
+            Func<long> now = null)
         {
             this.id = id;
             this.driver = driver;
             this.store = store;
             this.warn = warn;
+            this.current = current ?? (() => true);
+            this.connected = connected ?? (() => true);
+            this.status = status;
+            this.now = now ?? (() => (long)(System.Diagnostics.Stopwatch.GetTimestamp() *
+                (1000d / System.Diagnostics.Stopwatch.Frequency)));
             original = store.Find(id);
-            retries = 3;
         }
 
         public static ushort[] Curve(Look p)
         {
+            p = p.Snapshot();
             var ramp = new ushort[768];
             double gain = 1 / (1 - (Math.Max(0, p.contrast) - .5) * (p.contrast > .5 ? .4 : .5));
             double center = .5 + .4 * (Math.Max(0, p.brightness) - .5);
@@ -45,68 +58,165 @@ namespace EasyVibrance
 
         void Report(string key)
         {
+            failed = true;
             if (key != lastWarning) warn(T(key));
             lastWarning = key;
         }
 
-        bool Capture()
+        ushort[] Gamma()
         {
-            var state = new OriginalColors { Monitor=id, Driver=driver.Vendor };
-            try { state.Gamma = driver.ReadGamma(); }
-            catch (Exception) { }
-            if (state.Gamma == null) Report("ReadGamma");
-            if (Vibrance)
-            {
-                try { state.Saturation = driver.ReadSaturation(); }
-                catch (Exception) { }
-                if (!state.Saturation.HasValue) Report("SaturationFailed");
-            }
-            if (state.Empty) return false;
+            try { return driver.ReadGamma(); }
+            catch (Exception) { return null; }
+        }
+
+        int? Color()
+        {
+            try { return driver.ReadSaturation(); }
+            catch (Exception) { return null; }
+        }
+
+        static bool Same(ushort[] a, ushort[] b) => a == b || (a != null && b != null && a.SequenceEqual(b));
+
+        bool Save(OriginalColors state)
+        {
             if (!store.Save(state))
             {
                 Report("RecoverySave");
                 return false;
             }
-            original = state;
-            retries = 3;
+            original = state.Empty ? null : state;
             return true;
+        }
+
+        bool Capture(bool gamma, bool color)
+        {
+            var state = original?.Copy() ?? new OriginalColors { Monitor=id };
+            bool changed = false;
+            if (gamma && state.Gamma == null)
+            {
+                state.Gamma = Gamma();
+                if (state.Gamma == null) Report("ReadGamma");
+                else changed = true;
+            }
+            if (color && !state.Saturation.HasValue)
+            {
+                state.Driver = driver.Vendor;
+                state.Saturation = Color();
+                if (!state.Saturation.HasValue) Report("ColorRead");
+                else changed = true;
+            }
+            return !changed || Save(state);
+        }
+
+        // Retry once only when a driver reported success but did not change the
+        // previous value. Never repeatedly overwrite a different calibration.
+        void ApplyGamma(ushort[] ramp)
+        {
+            if (Same(ramp, requestedRamp)) return;
+            var before = verifiedRamp ?? original.Gamma;
+            requestedRamp = ramp;
+            verifiedRamp = null;
+            try
+            {
+                for (int i=0; i<2 && Valid; i++)
+                {
+                    if (!driver.WriteGamma(ramp)) { Report("GammaFailed"); return; }
+                    var actual = Gamma();
+                    if (actual == null) { Report("VerifyRead"); return; }
+                    if (Same(actual, ramp)) { verifiedRamp = ramp; return; }
+                    if (!Same(actual, before)) break;
+                }
+                if (Valid) Report("GammaMismatch");
+            }
+            catch (Exception) { Report("GammaFailed"); }
+        }
+
+        void ApplyColor(int boost)
+        {
+            if (requestedBoost == boost) return;
+            var before = verifiedColor ?? original.Saturation;
+            requestedBoost = boost;
+            verifiedColor = null;
+            try
+            {
+                int? target = driver.TargetSaturation(boost);
+                if (!target.HasValue) { Report("ColorRead"); return; }
+                for (int i=0; i<2 && Valid; i++)
+                {
+                    if (!driver.WriteSaturation(target.Value))
+                    {
+                        Report(driver.Vendor == "AMD" ? "AmdRejected" : "SaturationFailed");
+                        return;
+                    }
+                    var actual = Color();
+                    if (!actual.HasValue) { Report("VerifyRead"); return; }
+                    if (actual == target) { verifiedColor = actual; return; }
+                    if (actual != before) break;
+                }
+                if (Valid) Report("ColorMismatch");
+            }
+            catch (Exception) { Report("SaturationFailed"); }
         }
 
         public void Set(Look preset)
         {
-            if (disconnected) return;
+            if (!Valid) return;
+            failed = false;
+            if (!engaged && original != null)
+            {
+                Reset();
+                if (original != null) return;
+            }
+            bool gamma = (preset.Mask & Look.CurveBits) != 0;
+            bool color = (preset.Mask & Look.ColorBit) != 0;
+            if (gamma)
+            {
+                var mode = driver.Mode;
+                if (mode != ColorMode.Sdr)
+                {
+                    Report(mode == ColorMode.Hdr ? "HdrBlocked" : "UnknownMode");
+                    gamma = false;
+                }
+            }
+            if (color && !Vibrance) { Report("NoSaturation"); color = false; }
+            if (!Release(!gamma, !color))
+            {
+                // Never use a failed restoration as a new baseline.
+                engaged = false;
+                return;
+            }
+            if (!gamma && !color)
+            {
+                engaged = false;
+                if (!failed) status?.Invoke("Original");
+                return;
+            }
             if (!store.Ready)
             {
                 Reset();
                 Report("RecoveryGuard");
                 return;
             }
-            if (!engaged)
+            if (!Valid || !Capture(gamma, color) || original == null) return;
+            retries = 3;
+            engaged = true;
+            if (Valid && gamma && original.Gamma != null) ApplyGamma(Curve(preset));
+            if (Valid && color && original.Saturation.HasValue) ApplyColor(preset.saturation);
+            if (!Valid) return;
+            checkAt = now() + 1000;
+            if (!failed && (!gamma || verifiedRamp != null) && (!color || verifiedColor.HasValue))
             {
-                // Never turn a previous failed restoration into the next baseline.
-                if (original != null) Reset();
-                if (original != null || !Capture()) return;
-                engaged = true;
+                lastWarning = null;
+                status?.Invoke("Verified");
             }
-            active = original.Gamma == null ? null : Curve(preset);
-            next = DateTime.MinValue;
-            Maintain();
-            if (!engaged || !original.Saturation.HasValue) return;
-            try
-            {
-                if (!driver.SetBoost(preset.saturation))
-                    Report(driver.Vendor == "AMD" ? "AmdRejected" : "SaturationFailed");
-            }
-            catch (Exception) { Report("SaturationFailed"); }
         }
 
         public void Maintain()
         {
-            if (disconnected || original == null) return;
+            if (!Online || original == null) return;
             if (!engaged)
             {
-                // Limit background writes if a driver persistently rejects or quantizes the original.
-                if (retries > 0 && DateTime.UtcNow >= next)
+                if (retries > 0 && now() >= retryAt)
                 {
                     retries--;
                     Reset();
@@ -119,19 +229,28 @@ namespace EasyVibrance
                 Report("RecoveryGuard");
                 return;
             }
-            if (DateTime.UtcNow < next) return;
-            next = DateTime.UtcNow.AddMilliseconds(250);
-            if (active == null) return;
-            try { if (!driver.WriteGamma(active)) Report("GammaFailed"); }
-            catch (Exception) { Report("GammaFailed"); }
+            // One settling check. Idle ticks do not poll drivers or reapply.
+            if (!Valid || now() < checkAt) return;
+            checkAt = long.MaxValue;
+            if (verifiedRamp != null && !Same(verifiedRamp, Gamma()))
+            {
+                verifiedRamp = null;
+                Report("GammaMismatch");
+            }
+            if (Valid && verifiedColor.HasValue && verifiedColor != Color())
+            {
+                verifiedColor = null;
+                Report("ColorMismatch");
+            }
         }
 
         bool RestoreGamma(ushort[] values)
         {
             try
             {
-                if (driver.ReadGamma()?.SequenceEqual(values) == true) return true;
-                return driver.WriteGamma(values) && driver.ReadGamma()?.SequenceEqual(values) == true;
+                if (driver.Mode != ColorMode.Sdr) return false;
+                if (Same(Gamma(), values)) return true;
+                return Online && driver.WriteGamma(values) && Same(Gamma(), values);
             }
             catch (Exception) { return false; }
         }
@@ -141,43 +260,48 @@ namespace EasyVibrance
             if (driver.Vendor != original.Driver) return false;
             try
             {
-                if (driver.ReadSaturation() == value) return true;
-                return driver.RestoreSaturation(value) && driver.ReadSaturation() == value;
+                if (Color() == value) return true;
+                return Online && driver.WriteSaturation(value) && Color() == value;
             }
             catch (Exception) { return false; }
+        }
+
+        bool Release(bool gamma, bool color)
+        {
+            if (gamma) requestedRamp = verifiedRamp = null;
+            if (color) requestedBoost = verifiedColor = null;
+            if (original == null) return true;
+            if (!Online) return false;
+            var state = original.Copy();
+            bool changed = false;
+            retryAt = now() + 2000;
+            if (color && state.Saturation.HasValue && RestoreColor(state.Saturation.Value))
+            {
+                state.Saturation = null;
+                changed = true;
+            }
+            if (gamma && state.Gamma != null && Online && RestoreGamma(state.Gamma))
+            {
+                state.Gamma = null;
+                changed = true;
+            }
+            if (changed && !Save(state)) return false;
+            if (gamma && state.Gamma != null) Report("RestoreGamma");
+            else if (color && state.Saturation.HasValue)
+                Report(state.Driver == "AMD" ? "RestoreAmd" : "RestoreSaturation");
+            else return true;
+            return false;
         }
 
         public void Reset()
         {
             engaged = false;
-            active = null;
-            if (disconnected || original == null) return;
-            next = DateTime.UtcNow.AddSeconds(2);
-            // A driver may report success without applying the ramp. Keep each failed
-            // channel until its actual reading matches the original hardware value.
-            bool changed = false;
-            if (original.Saturation.HasValue && RestoreColor(original.Saturation.Value))
+            bool owned = original != null;
+            if (Release(true, true) && owned)
             {
-                original.Saturation = null;
-                changed = true;
-            }
-            if (original.Gamma != null && RestoreGamma(original.Gamma))
-            {
-                original.Gamma = null;
-                changed = true;
-            }
-            if ((changed || original.Empty) && !store.Save(original))
-            {
-                Report("RecoverySave");
-                return;
-            }
-            if (original.Empty)
-            {
-                original = null;
                 lastWarning = null;
+                status?.Invoke("Original");
             }
-            else if (original.Gamma != null) Report("RestoreGamma");
-            else Report(original.Driver == "AMD" ? "RestoreAmd" : "RestoreSaturation");
         }
 
         public void Disconnect() => disconnected = true;

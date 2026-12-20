@@ -80,16 +80,61 @@ namespace EasyVibrance
             }
         }
 
+        readonly Dictionary<MonitorInfo,string> vendors = new Dictionary<MonitorInfo,string>();
+        readonly Dictionary<MonitorInfo,ColorMode> modes = new Dictionary<MonitorInfo,ColorMode>();
+        readonly Dictionary<MonitorInfo,string> states = new Dictionary<MonitorInfo,string>();
+        readonly HashSet<MonitorInfo> warnings = new HashSet<MonitorInfo>();
+
+        string Detail(MonitorInfo m)
+        {
+            if (!modes.TryGetValue(m, out var mode)) return m.Description;
+            var label = mode == ColorMode.Sdr ? "SDR" : T(mode == ColorMode.Hdr ? "HdrBlocked" : "UnknownMode");
+            return m.Description + "   ·   " + (vendors[m] ?? T("NoSaturation")) + "   ·   " + label;
+        }
+
+        void DisplayCapability(MonitorInfo m, string vendor, ColorMode mode)
+        {
+            Window.Dispatcher.BeginInvoke(new Action(() => {
+                if (disposed || !monitors.Contains(m)) return;
+                vendors[m] = vendor;
+                modes[m] = mode;
+                outputsReady = modes.Count == monitors.Length;
+                ScreenLabel();
+            }));
+        }
+
+        void DisplayReport(MonitorInfo m, string text, bool warning)
+        {
+            Window.Dispatcher.BeginInvoke(new Action(() => {
+                if (disposed || (m != null && !monitors.Contains(m))) return;
+                string line = m == null ? text : m.Title + " · " + text;
+                var label = Label("DisplayStatus");
+                if (m != null)
+                {
+                    states[m] = line;
+                    if (warning) warnings.Add(m);
+                    else warnings.Remove(m);
+                    var all = states.OrderByDescending(p => warnings.Contains(p.Key)).Select(p => p.Value);
+                    label.Text = String.Join("   /   ", all);
+                    label.ToolTip = String.Join("\n", all);
+                }
+                else label.ToolTip = label.Text = line;
+                label.Foreground = ColorOf(warning || warnings.Count > 0 ? "#FF969D" : "#5DE1C4");
+                if (warning && tray.Visible)
+                    tray.ShowBalloonTip(3200, "EasyVibrance", line, WF.ToolTipIcon.Warning);
+            }));
+        }
+
         void ConnectMonitors()
         {
-            foreach (var monitor in monitors)
-            {
-                var device = new Output(monitor.Id, new DisplayDriver(monitor.Device), recovery,
-                    message => Warn(monitor.Title + " · " + message));
-                device.Reset();
-                output.Connect(monitor, device);
-            }
-            outputsReady = true;
+            outputsReady = false;
+            vendors.Clear();
+            modes.Clear();
+            warnings.Clear();
+            states.Clear();
+            Label("DisplayStatus").Text = "";
+            Label("DisplayStatus").ToolTip = null;
+            output.Connect(monitors);
             ScreenLabel();
         }
 
@@ -98,7 +143,6 @@ namespace EasyVibrance
             displayChange.Stop();
             if (disposed) return;
             var connected = MonitorInfo.Connected();
-            output.Close(connected);
             monitors = connected;
             ResolveLegacyDisplays();
             ConnectMonitors();
@@ -118,7 +162,7 @@ namespace EasyVibrance
             string caption = plan.mode == MonitorPlan.All ? T("AllCount", targets.Length) :
                 targets.Length == 0 ? T("Offline") : targets.Length == 1 ? targets[0].Title :
                 T("ScreenCount", targets.Length);
-            var details = targets.Select(m => m.Description + "  →  " + plan.Resolve(game,m).name).ToList();
+            var details = targets.Select(m => Detail(m) + "  →  " + plan.Resolve(game,m).name).ToList();
             if (plan.mode == MonitorPlan.Selected && targets.Length < plan.screens.Count)
             {
                 if (targets.Length > 0) caption += "  ⚠";
@@ -132,7 +176,7 @@ namespace EasyVibrance
             summary.ToolTip = Btn("Screen").ToolTip;
             if (!outputsReady) return;
             // A preset can supply colors to other layouts even when its own screen is offline.
-            bool supported = monitors.Any(output.Supports);
+            bool supported = monitors.Any(m => vendors[m] != null);
             rows[3].IsEnabled = supported;
             rows[3].Opacity = supported ? 1 : .5;
             rows[3].ToolTip = supported ? null : T("Unsupported");
@@ -175,8 +219,7 @@ namespace EasyVibrance
                 {
                     if (draft.mode == MonitorPlan.Primary && !monitor.Primary) continue;
                     var rule = draft.Find(monitor.Id);
-                    string hint = monitor.Description;
-                    if (outputsReady && !output.Supports(monitor)) hint += "   ·   " + T("NoSaturation");
+                    string hint = Detail(monitor);
                     list.Children.Add(MonitorRow(game, look, draft.mode, selected, rule, hint, true));
                 }
                 if (draft.mode != MonitorPlan.Primary)

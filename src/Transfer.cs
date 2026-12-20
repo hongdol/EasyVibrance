@@ -73,7 +73,7 @@ namespace EasyVibrance
                         items.Children.Add(name);
                         var values = new[] { look.brightness, look.contrast, look.gamma, look.saturation };
                         var details = Text(String.Join("    ", ColorKeys.Select((key,i) =>
-                            T(key) + " " + values[i].ToString(i == 3 ? "0" : "F2", Locale.Culture))),13,"#B7C2DE");
+                            T(key) + " " + (look.Uses(i) ? values[i].ToString(i == 3 ? "0" : "F2", Locale.Culture) : T("Off")))),13,"#B7C2DE");
                         details.TextWrapping = TextWrapping.Wrap;
                         items.Children.Add(details);
                     }

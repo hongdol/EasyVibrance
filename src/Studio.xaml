@@ -229,7 +229,10 @@
   <Grid Grid.Row="2" Margin="28,0">
     <StackPanel Orientation="Horizontal">
       <Ellipse x:Name="StatusDot" Height="8" Width="8" Fill="#5DE1C4" Margin="0,0,10,0"/>
-      <TextBlock x:Name="Status" Style="{StaticResource sub}" MaxWidth="620" TextTrimming="CharacterEllipsis"/>
+      <StackPanel VerticalAlignment="Center" MaxWidth="600">
+        <TextBlock x:Name="DisplayStatus" Style="{StaticResource sub}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="Status" Style="{StaticResource sub}" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <TextBlock Style="{StaticResource sub}" Text="HONGDOL" FontWeight="Bold" FontSize="12" Margin="0,0,10,0"/>

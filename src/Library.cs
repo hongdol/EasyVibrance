@@ -14,6 +14,23 @@ namespace EasyVibrance
         public string name = T("Default");
         public double brightness = .5, contrast = .5, gamma = 1;
         public int saturation = 0;
+        // Bits 0..3 select brightness, contrast, gamma and saturation respectively.
+        // Missing flags identify old profiles and EV1. An explicit zero means all off.
+        public int? effects;
+        internal const int CurveBits = 7, ColorBit = 8, AllBits = 15;
+        internal int Mask => effects ?? ((brightness != .5 ? 1 : 0) | (contrast != .5 ? 2 : 0) |
+            (gamma != 1 ? 4 : 0) | (saturation != 0 ? ColorBit : 0));
+        internal bool Uses(int index) => (Mask & (1 << index)) != 0;
+        internal void Use(int index, bool enabled)
+        {
+            effects = enabled ? Mask | (1 << index) : Mask & ~(1 << index);
+        }
+
+        // Only scalar values cross the boundary to the display worker.
+        internal Look Snapshot() => new Look {
+            effects = Mask, brightness = Uses(0) ? brightness : .5, contrast = Uses(1) ? contrast : .5,
+            gamma = Uses(2) ? gamma : 1, saturation = Uses(3) ? saturation : 0
+        };
         public int? binding;
         public MonitorPlan monitors = new MonitorPlan();
 
@@ -21,7 +38,7 @@ namespace EasyVibrance
 
         public Look Duplicate(string title, Keys key) => new Look {
             name = title, brightness = brightness, contrast = contrast, gamma = gamma,
-            saturation = saturation, binding = (int)key, monitors = monitors.Copy()
+            saturation = saturation, effects = Mask, binding = (int)key, monitors = monitors.Copy()
         };
     }
 
@@ -132,6 +149,7 @@ namespace EasyVibrance
                 // Older files allowed negative slider values. The display curve always clamped them to zero.
                 p.brightness = Math.Max(0, p.brightness);
                 p.contrast = Math.Max(0, p.contrast);
+                if (p.Mask < 0 || p.Mask > Look.AllBits) throw new InvalidDataException(T("BadValues"));
                 Assign(p, p.binding.HasValue ? p.Shortcut : KeyChord.Default(i));
             }
             foreach (var p in presets)
@@ -146,6 +164,14 @@ namespace EasyVibrance
     public sealed class Library
     {
         public List<Game> games = new List<Game>();
+        readonly List<Look> legacy = new List<Look>();
+        string backupSource;
+        internal bool NeedsReview => legacy.Count != 0;
+        internal void FinishMigration(bool forceDefaults)
+        {
+            if (forceDefaults) foreach (var p in legacy) p.effects = Look.AllBits;
+            legacy.Clear();
+        }
         public int selectedGame;
         public string display;
         public string language = "ko";
@@ -171,7 +197,7 @@ namespace EasyVibrance
             if (game == null)
             {
                 game = new Game();
-                game.presets.Add(new Look { binding = (int)KeyChord.Default(0) });
+                game.presets.Add(new Look { binding = (int)KeyChord.Default(0), effects = 0 });
                 games.Add(game);
             }
             game.title = title?.Trim();
@@ -197,6 +223,12 @@ namespace EasyVibrance
             data.language = Locale.Normalize(data.language);
             foreach (Game g in data.games) g.Initialize(data.display);
             data.display = null; // Old profiles used one global display for all presets.
+            foreach (var look in data.games.SelectMany(g => g.presets).Where(p => !p.effects.HasValue))
+            {
+                data.backupSource = path;
+                if ((look.Mask & Look.CurveBits)==0 || !look.Uses(3)) data.legacy.Add(look);
+                look.effects = look.Mask;
+            }
             if (data.games.GroupBy(g => g.process, StringComparer.OrdinalIgnoreCase).Any(x => x.Count() > 1))
                 throw new InvalidDataException(T("DuplicateProcess"));
             return data;
@@ -204,6 +236,12 @@ namespace EasyVibrance
 
         public void Write(string path)
         {
+            if (backupSource != null)
+            {
+                string backup = path + ".before-effects.bak";
+                if (!File.Exists(backup)) File.Copy(backupSource, backup);
+                backupSource = null;
+            }
             var pending = path + ".new";
             File.WriteAllText(pending, new JavaScriptSerializer().Serialize(this));
             if (File.Exists(path)) File.Replace(pending, path, path + ".bak");

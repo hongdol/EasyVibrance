@@ -16,8 +16,8 @@ namespace EasyVibrance
     internal sealed class Bundle
     {
         const int Limit = 65536;
-        const string Prefix = "EV1.";
-        [DataMember(IsRequired=true)] public int version = 1;
+        const string Prefix = "EV2.", LegacyPrefix = "EV1.";
+        [DataMember(IsRequired=true)] public int version = 2;
         [DataMember(IsRequired=true)] public string game;
         [DataMember(IsRequired=true)] public List<Colors> presets;
 
@@ -29,15 +29,16 @@ namespace EasyVibrance
             [DataMember(IsRequired=true)] public double contrast;
             [DataMember(IsRequired=true)] public double gamma;
             [DataMember(IsRequired=true)] public int saturation;
+            [DataMember(EmitDefaultValue=false)] public int? effects;
             public Look Create() => new Look { name=name, brightness=brightness, contrast=contrast,
-                gamma=gamma, saturation=saturation, binding=(int)Keys.None };
+                gamma=gamma, saturation=saturation, effects=effects, binding=(int)Keys.None };
         }
 
         public static Bundle From(Game source, bool all)
         {
             IEnumerable<Look> selected = all ? (IEnumerable<Look>)source.presets : new[] { source.Active };
             return new Bundle { game=source.title, presets=selected.Select(p => new Colors {
-                name=p.name, brightness=p.brightness, contrast=p.contrast, gamma=p.gamma, saturation=p.saturation
+                name=p.name, brightness=p.brightness, contrast=p.contrast, gamma=p.gamma, saturation=p.saturation, effects=p.Mask
             }).ToList() };
         }
 
@@ -46,10 +47,11 @@ namespace EasyVibrance
 
         void Validate()
         {
-            if (version != 1 || !Safe(game) || presets == null || presets.Count < 1 || presets.Count > 64)
+            if ((version != 1 && version != 2) || !Safe(game) || presets == null || presets.Count < 1 || presets.Count > 64)
                 throw new InvalidDataException(T("Format"));
             foreach (var p in presets)
-                if (p == null || !Safe(p.name) || !(p.brightness >= 0 && p.brightness <= 1 &&
+                if (p == null || (version==2) != p.effects.HasValue || p.effects<0 || p.effects>Look.AllBits ||
+                    !Safe(p.name) || !(p.brightness >= 0 && p.brightness <= 1 &&
                     p.contrast >= 0 && p.contrast <= 1 && p.gamma >= .4 && p.gamma <= 2.8 &&
                     p.saturation >= 0 && p.saturation <= 63))
                     throw new InvalidDataException(T("InvalidColor"));
@@ -104,16 +106,24 @@ namespace EasyVibrance
             {
                 using (var compressor = new DeflateStream(output, CompressionLevel.Optimal, true))
                     compressor.Write(bytes, 0, bytes.Length);
-                return Prefix + Convert.ToBase64String(output.ToArray());
+                return (version==1 ? LegacyPrefix : Prefix) + Convert.ToBase64String(output.ToArray());
             }
         }
 
         public static Bundle Decode(string code)
         {
-            if (code == null || code.Length > Limit * 2 || !code.Trim().StartsWith(Prefix, StringComparison.Ordinal))
+            if (code == null || code.Length > Limit * 2) throw new InvalidDataException(T("CodePrefix"));
+            code = code.Trim();
+            bool legacy = code.StartsWith(LegacyPrefix, StringComparison.Ordinal);
+            if (!legacy && !code.StartsWith(Prefix, StringComparison.Ordinal))
                 throw new InvalidDataException(T("CodePrefix"));
             using (var data = new MemoryStream(Convert.FromBase64String(code.Trim().Substring(Prefix.Length))))
-            using (var zip = new DeflateStream(data, CompressionMode.Decompress)) return Parse(zip);
+            using (var zip = new DeflateStream(data, CompressionMode.Decompress))
+            {
+                var bundle = Parse(zip);
+                if ((bundle.version==1)!=legacy) throw new InvalidDataException(T("CodePrefix"));
+                return bundle;
+            }
         }
 
         public List<Look> Preview(Game target)
@@ -124,6 +134,7 @@ namespace EasyVibrance
             foreach (var color in presets)
             {
                 Look next = color.Create();
+                next.effects = next.Mask;
                 string title = next.name.Trim();
                 next.name = title;
                 for (int n = 2; !names.Add(next.name); n++)
