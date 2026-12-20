@@ -13,11 +13,11 @@ namespace EasyVibrance
         internal int Number, TargetCount;
         const string MirrorPrefix = "mirror|";
         internal bool Primary;
-        internal string StoredLabel => Device + " / " + Resolution;
+        internal string StoredLabel => Device + " · " + Resolution;
         internal string Title => T("Monitor", Number);
-        internal string Description => Title + "   /   " + Resolution +
-            (TargetCount>1 ? "   /   " + T("MirrorCount",TargetCount) : "") +
-            (Primary ? "   /   " + T("Primary") : "");
+        internal string Description => Title + "   ·   " + Resolution +
+            (TargetCount>1 ? "   ·   " + T("MirrorCount",TargetCount) : "") +
+            (Primary ? "   ·   " + T("Primary") : "");
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct DisplayDevice

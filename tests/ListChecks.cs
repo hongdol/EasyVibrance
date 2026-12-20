@@ -115,7 +115,7 @@ namespace EasyVibrance
             active.effects=Look.ColorBit;
             active.saturation=32;
             active.monitors.mode=MonitorPlan.All;
-            var actions=view.Find<WrapPanel>("Actions");
+            var actions=view.Find<StackPanel>("Actions");
             ClickButton(view.Find<Button>("Duplicate"));
             ClickButton((Button)actions.Children[0]);
             Assert(game.Active!=active && game.Active.Mask==Look.ColorBit && game.Active.saturation==32 &&

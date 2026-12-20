@@ -161,7 +161,6 @@ namespace EasyVibrance
             try
             {
                 var db = Library.Open(path);
-                db.Configure(null, null, "LegacyGame");
                 var look = db.Current.Active;
                 look.effects=null;
                 look.saturation=25;

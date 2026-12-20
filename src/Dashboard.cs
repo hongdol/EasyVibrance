@@ -117,7 +117,6 @@ namespace EasyVibrance
             };
             Click("Screen", Screens);
             Click("NewGame", () => EditGame(null));
-            Click("FirstGame", () => EditGame(null));
             Click("EditGame", () => EditGame(data.Current));
             Click("RemoveGame", RemoveGame);
             Click("NewLook", () => AddLook(false));
