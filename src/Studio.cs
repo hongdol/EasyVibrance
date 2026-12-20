@@ -68,7 +68,16 @@ namespace EasyVibrance
                 games.Items.Add(row);
             }
             Label("GameCount").Text = games.Items.Count.ToString();
-            Btn("RemoveGame").IsEnabled = games.Items.Count>1;
+            bool empty = data.Current == null;
+            Find<Grid>("Workspace").Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+            Find<Border>("Welcome").Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            if (empty)
+            {
+                looks.Items.Clear();
+                looks.Tag = null;
+                updating = false;
+                return;
+            }
             games.SelectedIndex=data.selectedGame;
             games.ScrollIntoView(games.SelectedItem);
             DrawLooks();
@@ -78,6 +87,7 @@ namespace EasyVibrance
         {
             updating=true;
             Game game=data.Current;
+            if (game == null) { updating=false; return; }
             if (looks.Items.Count != game.presets.Count || looks.Tag != game ||
                 game.presets.Where((p,i) => ((Grid)looks.Items[i]).Tag as string != p.name + "|" + p.binding).Any())
             {
@@ -103,8 +113,8 @@ namespace EasyVibrance
             looks.SelectedIndex=game.selected;
             looks.ScrollIntoView(looks.SelectedItem);
             Label("LookCount").Text=game.presets.Count.ToString();
-            Label("LookTitle").Text=game.Active.name;
-            Label("GameTitle").Text=game.title;
+            Label("LookTitle").ToolTip=Label("LookTitle").Text=game.Active.name;
+            Label("GameTitle").ToolTip=Label("GameTitle").Text=game.title;
             Label("Chord").Text=KeyChord.Label(game.Active.Shortcut);
             Btn("RemoveLook").IsEnabled=game.presets.Count>1;
             ScreenLabel();
@@ -129,7 +139,7 @@ namespace EasyVibrance
         }
         void ToggleEffect(int i)
         {
-            if (updating) return;
+            if (updating || data.Current == null) return;
             data.Current.Active.Use(i,switches[i].IsChecked==true);
             PaintEffect(i);
             QueueSave();
@@ -178,7 +188,7 @@ namespace EasyVibrance
                 Put(row,emblem,caption,bar,box,enable);
                 Find<UniformGrid>("Sliders").Children.Add(row);
                 bar.ValueChanged+=(s,e)=>{
-                    if (updating) return;
+                    if (updating || data.Current == null) return;
                     DisplayValue(i);
                     Look p=data.Current.Active;
                     p.Use(i,true);
@@ -211,7 +221,7 @@ namespace EasyVibrance
         }
         void CommitValue(int i)
         {
-            if (updating) return;
+            if (updating || data.Current == null) return;
             var bar=bars[i];
             if (double.TryParse(inputs[i].Text.Replace(',','.'),NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,
                 CultureInfo.InvariantCulture,out double value))

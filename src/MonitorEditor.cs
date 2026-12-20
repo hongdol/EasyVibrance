@@ -75,7 +75,7 @@ namespace EasyVibrance
         {
             if (!modes.TryGetValue(m, out var mode)) return m.Description;
             var label = mode == ColorMode.Sdr ? "SDR" : T(mode == ColorMode.Hdr ? "HdrBlocked" : "UnknownMode");
-            return m.Description + "   ·   " + (vendors[m] ?? T("NoSaturation")) + "   ·   " + label;
+            return m.Description + "   /   " + (vendors[m] ?? T("NoSaturation")) + "   /   " + label;
         }
 
         void DisplayCapability(MonitorInfo m, string vendor, ColorMode mode)
@@ -93,7 +93,7 @@ namespace EasyVibrance
         {
             Window.Dispatcher.BeginInvoke(new Action(() => {
                 if (disposed || (m != null && !monitors.Contains(m))) return;
-                string line = m == null ? text : m.Title + " · " + text;
+                string line = m == null ? text : m.Title + " / " + text;
                 var label = Label("DisplayStatus");
                 if (m != null)
                 {
@@ -142,6 +142,7 @@ namespace EasyVibrance
         void ScreenLabel()
         {
             Game game = data.Current;
+            if (game == null) return;
             var plan = game.Active.monitors;
             var targets = monitors.Where(m => plan.Resolve(game, m) != null).ToArray();
             string caption = plan.mode == MonitorPlan.All ? T("AllCount", targets.Length) :
@@ -157,10 +158,10 @@ namespace EasyVibrance
             Btn("Screen").ToolTip = T("Target") + "\n" + String.Join("\n", details);
             var summary = Label("ScreenSummary");
             summary.Text = targets.Any(m => plan.Resolve(game,m) != game.Active)
-                ? String.Join("   ·   ", targets.Select(m => m.Number + " → " + plan.Resolve(game,m).name)) : "";
+                ? String.Join("   /   ", targets.Select(m => m.Number + " → " + plan.Resolve(game,m).name)) : "";
             summary.ToolTip = Btn("Screen").ToolTip;
             Label("DeviceDetail").Text = targets.Length == 0 ? T("Offline") :
-                String.Join("    /    ", targets.Select(m => Detail(m).Replace(m.Title+"   ·   ","")));
+                String.Join("    /    ", targets.Select(m => Detail(m).Replace(m.Title+"   /   ","")));
             Label("DeviceDetail").ToolTip = Btn("Screen").ToolTip;
             if (!outputsReady) return;
             // A preset can supply colors to other layouts even when its own screen is offline.
@@ -213,7 +214,7 @@ namespace EasyVibrance
                 if (draft.mode != MonitorPlan.Primary)
                     foreach (var rule in draft.screens.Where(r => !onlineIds.Contains(r.id)))
                         list.Children.Add(MonitorRow(game, look, draft.mode, selected, rule,
-                            T("Offline") + "   ·   " + (rule.label ?? rule.id), false));
+                            T("Offline") + "   /   " + (rule.label ?? rule.id), false));
             };
             foreach (var choice in choices)
             {
@@ -241,14 +242,14 @@ namespace EasyVibrance
             row.MinHeight=68;
             row.Margin=new Thickness(0,4,0,4);
             var left = new StackPanel { VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,10,0) };
-            const string separator="   ·   ";
+            const string separator="   /   ";
             var parts=label.Split(new[] { separator },StringSplitOptions.None);
             var title = Text(String.Join(separator,parts.Take(2)),14,online ? "#DDE3F2" : "#FFBA85");
             title.ToolTip = label;
             left.Children.Add(title);
             if (parts.Length>2)
             {
-                var info=Text(String.Join("  ·  ",parts.Skip(2)),12,"#A8B6D3");
+                var info=Text(String.Join("  /  ",parts.Skip(2)),12,"#A8B6D3");
                 info.TextWrapping=TextWrapping.Wrap;
                 info.Margin=new Thickness(0,4,0,0);
                 left.Children.Add(info);
@@ -263,7 +264,7 @@ namespace EasyVibrance
             Action update = () => {
                 value.Text = mode == MonitorPlan.Primary || rule.preset == null ? T("OwnColors") : rule.preset;
                 source.ToolTip = value.Text;
-                AutomationProperties.SetName(source, label + " · " + value.Text);
+                AutomationProperties.SetName(source, label + " / " + value.Text);
             };
             update();
             if (manual)

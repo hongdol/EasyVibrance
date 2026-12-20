@@ -90,7 +90,7 @@ namespace EasyVibrance
                     bound.Add(sequence, p);
                 else failed.Add(KeyChord.Label(key));
             }
-            if (failed.Count > 0) conflict(target.title + " · " + String.Join(", ", failed));
+            if (failed.Count > 0) conflict(target.title + " / " + String.Join(", ", failed));
         }
 
         public Look Resolve(int id, IntPtr chord)

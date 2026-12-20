@@ -122,7 +122,7 @@ namespace EasyVibrance
         internal void Updates()
         {
             Open(T("Updates"));
-            Note("EasyVibrance    v"+ReleaseFeed.Installed.ToString(3)+"    ·    GitHub / hongdol");
+            Note("EasyVibrance    v"+ReleaseFeed.Installed.ToString(3)+"    /    GitHub / hongdol");
             Note(T("UpdateHint"));
             if (staged!=null) updateMessage=T(data.autoUpdates ? "UpdateReady" : "Available",staged.Version.ToString(3));
             progressLabel=Text(updateMessage ?? T("UpdateChecking"),15,"#78E6D4");
