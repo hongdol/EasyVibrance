@@ -67,7 +67,7 @@ namespace EasyVibrance
                         if (!Installer.Launch(null,true)) Dashboard.Notice(T("RestartFailed"));
                         return;
                     }
-                    var recovery = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure);
+                    var recovery = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure, guard.Alive);
                     string import = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
                     source = !File.Exists(file) && File.Exists(import) ? import : file;
                     Library model;

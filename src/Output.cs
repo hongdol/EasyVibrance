@@ -231,7 +231,7 @@ namespace EasyVibrance
                 }
                 return;
             }
-            if (!store.Ready)
+            if (!store.Protected)
             {
                 Reset();
                 Report("RecoveryGuard");

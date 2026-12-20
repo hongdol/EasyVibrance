@@ -202,6 +202,15 @@ namespace EasyVibrance
 
         public static void Run(string scratch)
         {
+            int starts=0;
+            var guardStore=new RecoveryStore(scratch+".lost",()=>{ starts++; return true; },()=>false);
+            var monitor=new Driver();
+            using (var screen=new Output("primary",monitor,guardStore,_=>{}))
+            {
+                screen.Set(new Look { saturation=24 });
+                screen.Maintain();
+                Assert(starts==1 && guardStore.Empty && monitor.saturation==11,"watcher loss never waits for replacement before reset");
+            }
             Timing(scratch);
             Worker(scratch);
             Migration(scratch);

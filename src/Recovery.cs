@@ -27,13 +27,16 @@ namespace EasyVibrance
         readonly string path;
         readonly Func<bool> ensureWatcher;
         List<OriginalColors> entries = new List<OriginalColors>();
+        readonly Func<bool> watcherAlive;
         internal bool Ready => ensureWatcher();
+        internal bool Protected => watcherAlive();
         internal bool Empty => entries.Count == 0;
 
-        internal RecoveryStore(string path, Func<bool> ensureWatcher)
+        internal RecoveryStore(string path, Func<bool> ensureWatcher, Func<bool> watcherAlive = null)
         {
             this.path = path;
             this.ensureWatcher = ensureWatcher;
+            this.watcherAlive = watcherAlive ?? ensureWatcher;
             if (!File.Exists(path)) return;
             try { entries = new JavaScriptSerializer().Deserialize<List<OriginalColors>>(File.ReadAllText(path)); }
             catch (Exception e) when (e is ArgumentException || e is InvalidOperationException ||
@@ -116,9 +119,17 @@ namespace EasyVibrance
             return null;
         }
 
+        // A maintenance tick must never wait up to five seconds for a replacement
+        // while the desktop is unprotected. Only a new request starts a watcher.
+        internal bool Alive()
+        {
+            try { return watcher != null && !watcher.HasExited; }
+            catch (Exception) { return false; }
+        }
+
         internal bool Ensure()
         {
-            if (watcher != null && !watcher.HasExited) return true;
+            if (Alive()) return true;
             if (DateTime.UtcNow < retry) return false;
             retry = DateTime.UtcNow.AddSeconds(10);
             watcher?.Dispose();

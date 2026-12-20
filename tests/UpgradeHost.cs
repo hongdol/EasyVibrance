@@ -1,5 +1,10 @@
 using System;
 using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 
 namespace EasyVibrance
 {
@@ -7,15 +12,72 @@ namespace EasyVibrance
     // and candidate run as separate processes with Windows executable locks.
     internal static class UpgradeHost
     {
+        // Exercise the production feed, including the GitHub asset redirect,
+        // with the exact package just produced by this build.
+        sealed class Feed : HttpMessageHandler
+        {
+            internal Version Version;
+            internal byte[] Package;
+            internal int Requests;
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                var response=new HttpResponseMessage(HttpStatusCode.OK);
+                string url=request.RequestUri.AbsoluteUri;
+                const string cdn="https://release-assets.githubusercontent.com/test/asset";
+                Requests++;
+                if (url==ReleaseFeed.Api+"latest")
+                {
+                    string hash=ReleaseFeed.Hash(new MemoryStream(Package));
+                    var metadata=new {
+                        tag_name="v"+Version.ToString(3), prerelease=false, draft=false,
+                        assets=new[] { new { id=123, name=ReleaseFeed.Archive, state="uploaded",
+                            size=Package.Length, digest="sha256:"+hash } }
+                    };
+                    response.Content=new StringContent(new JavaScriptSerializer().Serialize(metadata));
+                }
+                else if (url==ReleaseFeed.Api+"assets/123")
+                {
+                    response.StatusCode=HttpStatusCode.Found;
+                    response.Headers.Location=new Uri(cdn);
+                }
+                else if (url==cdn) response.Content=new ByteArrayContent(Package);
+                else throw new InvalidDataException();
+                return Task.FromResult(response);
+            }
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
             if (args.Length>0 && args[0]=="--install") { Installer.Run(args); return 0; }
-            if (args.Length!=2 || args[0]!="--fixture") return 3;
-            var update=new ReleaseFeed { Version=new Version(args[1]) };
-            using(var zip=File.OpenRead(Path.Combine(Installer.Folder(Installer.Root),ReleaseFeed.Archive)))
-                update.Digest=ReleaseFeed.Hash(zip);
-            return Installer.Launch(update,false) ? 0 : 4;
+            if (args.Length==0)
+            {
+                File.WriteAllText(Path.Combine(Installer.Root,"restarted"),"previous");
+                return 0;
+            }
+            if (args.Length!=3 || args[0]!="--fixture") return 3;
+            var source=new Feed { Version=new Version(args[1]),
+                Package=File.ReadAllBytes(Path.Combine(Installer.Root,"release.zip")) };
+            var update=ReleaseFeed.Check(Installer.Root,CancellationToken.None,null,source).GetAwaiter().GetResult();
+            if (update==null || source.Requests!=3) return 5;
+            if (args[2]=="interrupted")
+            {
+                // The update host is a copy. Avoid replacing a currently running image.
+                if (!String.Equals(Path.GetFileName(typeof(UpgradeHost).Assembly.Location),
+                    "InterruptHost.exe",StringComparison.OrdinalIgnoreCase)) return 6;
+                Installer.Install(Installer.Root,update.Version,update.Digest,()=>{
+                    Environment.Exit(53);
+                    return false;
+                });
+                return 7;
+            }
+            if (args[2]=="tampered")
+            {
+                using(var stream=File.OpenWrite(Path.Combine(Installer.Folder(Installer.Root),ReleaseFeed.Archive)))
+                    stream.WriteByte(0);
+            }
+            return Installer.Launch(update,args[2]=="restart") ? 0 : 4;
         }
     }
 }

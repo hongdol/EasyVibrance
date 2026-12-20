@@ -20,7 +20,7 @@ namespace EasyVibrance
                 try
                 {
                     var monitor = MonitorInfo.Connected().Single(m => m.Primary);
-                    var store = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure);
+                    var store = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure, guard.Alive);
                     var driver = new DisplayDriver(monitor.Device);
                     int errors = 0;
                     using (var output = new Output(monitor.Id, driver, store,
@@ -32,8 +32,8 @@ namespace EasyVibrance
                         Console.WriteLine("{0} {1} {2} {3} gamma={4} neutral={5} saturation={6}",
                             monitor.Device, monitor.Resolution, driver.Vendor, driver.Mode, gamma?.Length, neutral, before);
                         if (action == "inspect") return;
-                        if (action != "color" && action != "gamma" && action != "crash")
-                            throw new ArgumentException("Expected inspect, color, gamma or crash");
+                        if (action != "color" && action != "gamma" && action != "crash" && action != "watcher")
+                            throw new ArgumentException("Expected inspect, color, gamma, watcher or crash");
                         Assert(driver.Vendor == "NVIDIA" && driver.Mode == ColorMode.Sdr &&
                             before >= 0 && before <= 63 && gamma?.Length == 768, "readable NVIDIA SDR");
                         if (action == "gamma") Assert(neutral, "skip gamma changes on calibrated desktop");
@@ -56,6 +56,23 @@ namespace EasyVibrance
                         else
                             Assert(saved.Saturation == before && saved.Gamma == null &&
                                 gamma.SequenceEqual(actual) && color == look.saturation, "saturation only");
+                        if (action == "watcher")
+                        {
+                            var field = typeof(RecoveryGuard).GetField("watcher",
+                                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                            var helper = (Process)field.GetValue(guard);
+                            if (helper == null || helper.HasExited ||
+                                !String.Equals(helper.MainModule.FileName,typeof(HardwareChecks).Assembly.Location,
+                                StringComparison.OrdinalIgnoreCase)) throw new Exception("Unexpected watcher");
+                            helper.Kill();
+                            if (!helper.WaitForExit(3000)) throw new Exception("Watcher exit timeout");
+                            output.Maintain();
+                            Assert(!guard.Alive() && store.Empty && errors==1 && before==driver.ReadSaturation() &&
+                                gamma.SequenceEqual(driver.ReadGamma()), "watcher loss restores desktop without waiting to restart");
+                            output.Set(look);
+                            Assert(guard.Alive() && driver.ReadSaturation()==look.saturation,
+                                "next activation starts a new watcher");
+                        }
                         if (action == "crash")
                         {
                             Console.WriteLine("Simulating loss of this test process. Inspect again after watchdog recovery.");
@@ -64,7 +81,7 @@ namespace EasyVibrance
                         output.Reset();
                         Assert(store.Empty && !File.Exists(RecoveryGuard.Journal) &&
                             before == driver.ReadSaturation() && gamma.SequenceEqual(driver.ReadGamma()), "exact restoration");
-                        Assert(errors == 0, "no verification warnings");
+                        Assert(errors == (action=="watcher" ? 1 : 0), "no unexpected verification warnings");
                     }
                 }
                 finally { gate.ReleaseMutex(); }
