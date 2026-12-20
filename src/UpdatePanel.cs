@@ -54,6 +54,14 @@ namespace EasyVibrance
             else ScheduleCheck(1);
         }
 
+        internal void RefreshUpdateLanguage()
+        {
+            if (staged==null) return;
+            string v=staged.Version.ToString(3);
+            Label("Version").Text=T("Available",v);
+            Btn("Update").ToolTip=T(data.autoUpdates ? "UpdateReady" : "Available",v);
+        }
+
         void UpdateStatus(string message)
         {
             updateMessage=message;
@@ -88,10 +96,13 @@ namespace EasyVibrance
                     if (result==null) { UpdateStatus(T("Latest")); return; }
                     staged=result;
                     string v=result.Version.ToString(3);
-                    UpdateStatus(T("UpdateReady",v));
-                    Label("Version").Text=T("Available",v);
-                    Btn("Update").ToolTip=updateMessage;
+                    UpdateStatus(T(data.autoUpdates ? "UpdateReady" : "Available",v));
+                    RefreshUpdateLanguage();
                     if(!GameRunning()) Toast(updateMessage);
+                }
+                catch (ReleaseFeed.Unpublished)
+                {
+                    if (!disposed && !source.IsCancellationRequested) UpdateStatus(T("Unpublished"));
                 }
                 catch (Exception)
                 {
@@ -100,6 +111,7 @@ namespace EasyVibrance
                 }
                 finally
                 {
+                    if (source.IsCancellationRequested && !disposed) UpdateStatus(T("UpdateBlocked"));
                     updateCheck=null;
                     ScheduleCheck(delay);
                 }
@@ -111,7 +123,7 @@ namespace EasyVibrance
             Open(T("Updates"));
             Note("EasyVibrance    v"+ReleaseFeed.Installed.ToString(3)+"    ·    GitHub / hongdol");
             Note(T("UpdateHint"));
-            if (staged!=null) updateMessage=T("UpdateReady",staged.Version.ToString(3));
+            if (staged!=null) updateMessage=T(data.autoUpdates ? "UpdateReady" : "Available",staged.Version.ToString(3));
             progressLabel=Text(updateMessage ?? T("UpdateChecking"),15,"#78E6D4");
             progressLabel.TextWrapping=TextWrapping.Wrap;
             Fields.Children.Add(progressLabel);

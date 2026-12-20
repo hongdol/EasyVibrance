@@ -216,6 +216,17 @@ namespace EasyVibrance
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             try
             {
+                if (args.Length==1 && args[0]=="feed")
+                {
+                    try
+                    {
+                        var result=ReleaseFeed.Check(Path.GetDirectoryName(scratch),
+                            System.Threading.CancellationToken.None,null).GetAwaiter().GetResult();
+                        Console.WriteLine(result==null ? "No newer release" : result.Version.ToString());
+                    }
+                    catch (ReleaseFeed.Unpublished) { Console.WriteLine("HTTP 404: no public stable release"); }
+                    return 0;
+                }
                 if (args.Length==2 && args[0]=="hardware")
                 {
                     HardwareChecks.Run(args[1]);
@@ -392,6 +403,14 @@ namespace EasyVibrance
                 view.Window.ShowActivated=false;
                 view.Window.Show();
                 Shot(view,"preview");
+                var sliders=view.Find<System.Windows.Controls.Primitives.UniformGrid>("Sliders");
+                var gamma=(System.Windows.Controls.CheckBox)((System.Windows.Controls.Grid)sliders.Children[2]).Children[4];
+                gamma.IsChecked=false;
+                gamma.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.CheckBox.ClickEvent));
+                Assert(!model.Current.Active.Uses(2) && model.Current.Active.gamma==1.85,"UI switch retains disabled gamma");
+                gamma.IsChecked=true;
+                gamma.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.CheckBox.ClickEvent));
+                Assert(model.Current.Active.Uses(2),"UI restores disabled adjustment");
                 var list=view.Find<System.Windows.Controls.ListBox>("Games");
                 Assert(list.Items.Count==2 && ((System.Windows.Controls.Grid)list.Items[0]).Children.Count==3, "three columns");
                 var links=view.Find<System.Windows.Controls.StackPanel>("Links");
@@ -452,8 +471,7 @@ namespace EasyVibrance
                 model.selectedGame=1;
                 model.Current.NamePreset("Contrast",true);
                 model.Current.NamePreset("Saturation",true);
-                var draw=typeof(Dashboard).GetMethod("DrawGames",BindingFlags.Instance|BindingFlags.NonPublic);
-                draw.Invoke(view,null);
+                view.DrawGames();
                 Shot(view,"six");
                 Func<System.Windows.Controls.ListBox,System.Windows.Controls.ScrollViewer> scroll=
                     box=>(System.Windows.Controls.ScrollViewer)System.Windows.Media.VisualTreeHelper.GetChild(box,0);
@@ -461,7 +479,7 @@ namespace EasyVibrance
                 for(int i=0;i<9;i++) model.Configure(null,"Sample "+i,"Sample"+i);
                 model.selectedGame=1;
                 for(int i=0;i<9;i++) model.Current.NamePreset("Preset "+i,true);
-                draw.Invoke(view,null);
+                view.DrawGames();
                 Shot(view,"overflow");
                 Assert(scroll(list).ScrollableHeight>0 && scroll(looks).ScrollableHeight>0,"overflow uses custom scrollbars");
                 var body=new System.Windows.Controls.StackPanel();
@@ -476,6 +494,10 @@ namespace EasyVibrance
                 view.FillTray(panel,model.Current,null,false);
                 Shot((System.Windows.Controls.Border)panel.Content,"tray-presets");
                 panel.Close();
+                Click(view.Find<System.Windows.Controls.Button>("Update"));
+                Shot(view,"updates");
+                Assert(actions.Children.Count==2 && !actions.Children[1].IsVisible,"updater does not offer unverified installs");
+                Click(view.Find<System.Windows.Controls.Button>("Cancel"));
                 view.Import();
                 view.PickFile(".evpreset",null,_=>{});
                 var frame=new System.Windows.Threading.DispatcherFrame();

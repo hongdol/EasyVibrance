@@ -114,6 +114,13 @@
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <DataTemplate x:Key="FileItem">
+      <Grid Height="30">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Glyph}" Foreground="{Binding Tint}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center"/>
+        <TextBlock Text="{Binding Title}" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      </Grid>
+    </DataTemplate>
     <Style TargetType="ListBox">
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBox">
         <ScrollViewer Style="{StaticResource {x:Type ScrollViewer}}" CanContentScroll="True"

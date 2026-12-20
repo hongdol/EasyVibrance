@@ -1,0 +1,56 @@
+# EasyVibrance Windows 출시 전 점검
+
+## 자동 검사와 패키지
+
+저장소 루트에서 PowerShell 7로 실행한다. 검증에는 버전 태그가 필요 없다.
+
+```powershell
+./build.ps1 -Test
+./build.ps1 -Preview
+./tools/Measure-Game.ps1 -SelfTest
+./build.ps1 -Staging -VerifyUpdate
+./out/tests/Checks.exe feed
+```
+
+- `-Test`는 임시 프로필, 가상 화면과 단축키로 회귀를 검사한다. `-Preview`는 4개 표시 언어, 항목별 스위치, 여섯 행 표시, 스크롤 및 커스텀 트레이 메뉴를 확인한다. 이미지는 로컬 `out/tests`에만 보관한다.
+- `-VerifyUpdate`는 임시 폴더에 이전 버전 역할을 하는 테스트 프로그램을 만들고 실제 Windows 프로세스로 새 ZIP 설치와 시작 검사 실패 복구를 시험한다. 두 실행 모두 프로필 해시가 같아야 한다.
+- `feed`는 익명으로 정식 릴리스를 확인한다. 비공개 저장소나 공개 정식 버전이 없는 경우 404가 정상이다. 최신 버전이 더 높으면 테스트 폴더에만 다운로드한다. 공개 후에는 설치본의 버전 버튼으로 현재 버전 비교도 확인한다.
+- 태그 워크플로는 ZIP을 초안에 올리고 GitHub의 SHA-256과 빌드 파일을 대조한 뒤 게시한다. 수동 워크플로는 게시를 건너뛴다.
+
+## 실물 NVIDIA SDR 검사
+
+게임과 다른 화면 보정 도구를 종료하고 원본 상태를 확인한다. `inspect` 이외의 명령은 출력값을 잠깐 바꾼다. 감마 테스트는 초기 RGB 테이블이 중립일 때만 실행한다. 복구 기록이 남아 있으면 먼저 EasyVibrance를 실행해 원본이 복구되도록 한다.
+
+```powershell
+./out/tests/Checks.exe hardware inspect
+./out/tests/Checks.exe hardware color
+./out/tests/Checks.exe hardware gamma
+./out/tests/Checks.exe hardware crash
+./out/tests/Checks.exe hardware inspect
+```
+
+`crash`는 테스트 프로세스의 정상 복원 절차를 생략하고 종료 코드 42로 끝난다. 감시 프로세스가 종료된 뒤 원본 감마, 채도와 복구 기록 정리를 확인한다. 남은 기록을 직접 지우지 않는다.
+
+## 게임 프레임 측정
+
+Windows에서 실시간 추적 권한이 있는 세션과 PresentMon 콘솔이 필요하다. 도구 경로는 `-PresentMon`으로 지정할 수 있다. 스크립트는 게임을 실행하거나 다른 사용자의 프로세스를 종료하지 않는다.
+
+1. 같은 PC, 같은 장면, 같은 프레임 제한 및 그래픽 옵션을 유지한다. 기존 색상 유틸리티를 종료한다. 타르코프와 아레나 각각 장면을 예열한다. 등록 프로필과 실제 출력값을 확인한다.
+2. Off는 모든 EasyVibrance 종료, Baseline은 보관한 546673b, Candidate는 `out/staging`의 빌드다. 두 실행본은 각자 별도 폴더에 두고 동일한 모니터와 4개 항목을 사용한다. 사용자 원본 프로필을 덮어쓰지 않는다.
+3. 각 게임에서 Off → Baseline → Candidate, Baseline → Candidate → Off, Candidate → Off → Baseline 순으로 조건별 3회 이상 측정한다. 실행마다 20초 안에 게임에 포커스를 두고 끝날 때까지 유지한다. 자동 전환·종료 시 원상복구도 확인한다.
+4. Steady는 유지 구간, Switch는 같은 시간표의 단축키 전환 구간이다. 전환 시점을 별도로 기록하고 원시 CSV의 스파이크를 대조한다. 각 구간은 별도 폴더에 저장한다.
+
+```powershell
+./tools/Measure-Game.ps1 -Game EscapeFromTarkov -Variant Off -Phase Steady
+./tools/Measure-Game.ps1 -Game EscapeFromTarkov -Variant Baseline -Phase Steady
+./tools/Measure-Game.ps1 -Game EscapeFromTarkov -Variant Candidate -Phase Steady
+./tools/Measure-Game.ps1 -Game EscapeFromTarkov -Phase Steady -Summary
+```
+
+같은 순서를 `EscapeFromTarkovArena`와 `-Phase Switch`에도 적용한다. 프로그램이 측정 중 게임 포커스를 잃거나 출력 기록 및 실행 프로세스가 달라지면 표본을 제외한다. 주 스왑 체인의 프레임 간 시간으로 평균 FPS, 느린 1%의 평균 프레임 시간 역수, p99, 50ms 초과 건수를 계산한다. 전체 CPU 용량에 대한 앱과 감시 프로세스의 합산 CPU 비율을 기록한다.
+
+제안 기준은 Off 대비 반복 중앙값의 평균 FPS 감소 1% 이내, 1% Low 감소 3% 이내, p99 증가 0.5ms 이내다. Off 편차가 기준을 넘으면 보류한다. 합성 데이터 검사는 실제 플레이 성능을 증명하지 않는다.
+
+## 별도 실기 항목
+
+실제 게임 강제 종료와 빠른 창 전환, 절전 복귀, 모니터 분리 후 복원, HDR 전환, AMD 출력은 환경별로 기록한다. 복구 실패 시 사용자 설정을 지우지 않고 원본 기록이 유지되는지 확인한다. 게임사 확인 없이 안티치트 안전을 보증하지 않는다.

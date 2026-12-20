@@ -221,6 +221,7 @@ namespace EasyVibrance
                     ApplyLanguage();
                     DrawLooks();
                 }
+                RefreshUpdateLanguage();
                 Save();
             }, true);
         }

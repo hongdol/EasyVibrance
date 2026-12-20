@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
 [assembly: AssemblyTitle("EasyVibrance")]
 [assembly: AssemblyProduct("EasyVibrance")]
 [assembly: AssemblyCompany("hongdol")]

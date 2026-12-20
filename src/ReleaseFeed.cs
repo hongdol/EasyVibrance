@@ -15,6 +15,7 @@ namespace EasyVibrance
     // Public, stable GitHub releases only. No token, browser, shell or arbitrary feed URLs.
     internal sealed class ReleaseFeed
     {
+        internal sealed class Unpublished : Exception { }
         internal const string Api = "https://api.github.com/repos/hongdol/EasyVibrance/releases/";
         internal const string Archive = "EasyVibrance-win-x64.zip";
         internal const int Limit = 32 * 1024 * 1024;
@@ -87,6 +88,7 @@ namespace EasyVibrance
                             if (!AllowedRedirect(uri)) throw new InvalidDataException();
                             continue;
                         }
+                        if (!asset && response.StatusCode==HttpStatusCode.NotFound) throw new Unpublished();
                         if (response.StatusCode!=HttpStatusCode.OK || response.Content.Headers.ContentLength>limit)
                             throw new InvalidDataException();
                         using(var input=await response.Content.ReadAsStreamAsync().ConfigureAwait(false))

@@ -27,5 +27,6 @@ foreach ($mode in 'success','rollback') {
     if ((Get-FileHash $exe).Hash -ne (Get-FileHash $expected).Hash -or (Get-FileHash $settings).Hash -ne $original -or
         (Test-Path (Join-Path $work 'installing'))) { throw "Unexpected executable, profile or journal $mode" }
     if ($failed -and (Get-Content (Join-Path $root 'README.md')) -ne 'old readme') { throw 'Rollback incomplete' }
+    if ($failed -and (Test-Path (Join-Path $root 'notices/Components.md'))) { throw 'Rollback left new files behind' }
     Write-Output "PASS update $mode with original profile intact"
 }

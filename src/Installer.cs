@@ -151,7 +151,11 @@ namespace EasyVibrance
                 foreach (var file in Files.Reverse())
                 {
                     string source=Path.Combine(backup,file), dest=Path.Combine(root,file);
-                    if (!File.Exists(source)) continue;
+                    if (!File.Exists(source))
+                    {
+                        if (File.Exists(dest)) File.Delete(dest);
+                        continue;
+                    }
                     var copy=Path.Combine(stage,file);
                     Directory.CreateDirectory(Path.GetDirectoryName(copy));
                     File.Copy(source,copy);

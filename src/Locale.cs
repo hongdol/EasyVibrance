@@ -32,6 +32,7 @@ namespace EasyVibrance
         // Columns follow Codes. Keep complete sentences together so word order can vary.
         static readonly Dictionary<string, string[]> translations = new Dictionary<string, string[]>
         {
+            { "Unpublished", new[] { "아직 확인할 수 있는 공개 정식 버전이 없습니다.", "No public stable release is available yet.", "公開されている正式版はまだありません。", "Пока нет доступной публичной стабильной версии." } },
             { "CheckUpdates", new[] { "업데이트 확인", "Check for updates", "更新を確認", "Проверить обновления" } },
             { "Updates", new[] { "앱 업데이트", "App updates", "アプリの更新", "Обновления приложения" } },
             { "AutoUpdate", new[] { "자동 업데이트", "Automatic updates", "自動更新", "Автообновление" } },

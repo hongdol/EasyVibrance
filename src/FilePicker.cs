@@ -11,6 +11,15 @@ namespace EasyVibrance
 {
     internal sealed partial class Dashboard
     {
+        sealed class FileItem
+        {
+            public string File;
+            public bool Folder;
+            public string Title => Path.GetFileName(File);
+            public string Glyph => Folder ? "\uE8B7" : "\uE8A5";
+            public string Tint => Folder ? "#B9A7FF" : "#5DE1C4";
+        }
+
         Action dismissPicker;
         string lastDirectory;
 
@@ -41,9 +50,10 @@ namespace EasyVibrance
             var go=new Button {Content="→",Margin=new Thickness(6,0,0,0),ToolTip=T("Browse")};
             Put(pathRow,directory,up,go);
             content.Children.Add(pathRow);
-            var shortcuts = new StackPanel { Orientation=Orientation.Horizontal, Margin=new Thickness(0,8,0,8) };
-            content.Children.Add(new ScrollViewer { Content=shortcuts, VerticalScrollBarVisibility=ScrollBarVisibility.Disabled });
-            var list=new ListBox { Height=288 };
+            var shortcuts = new WrapPanel { Margin=new Thickness(0,8,0,8) };
+            content.Children.Add(new ScrollViewer { Content=shortcuts, MaxHeight=85, VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
+            var list=new ListBox { Height=288, ItemTemplate=(DataTemplate)Root.Resources["FileItem"] };
+            VirtualizingPanel.SetVirtualizationMode(list,VirtualizationMode.Recycling);
             content.Children.Add(list);
             var name=new TextBox { Text=suggested==null ? "" : suggested+extension, MaxLength=2048,
                 Margin=new Thickness(0,10,0,6) };
@@ -88,7 +98,7 @@ namespace EasyVibrance
             visit=async path=>{
                 int request=++generation;
                 accept.IsEnabled=false;
-                list.Items.Clear();
+                list.ItemsSource=null;
                 overwrite=null;
                 accept.Content=caption;
                 error.Text="";
@@ -97,23 +107,15 @@ namespace EasyVibrance
                     string folder=Path.GetFullPath(Environment.ExpandEnvironmentVariables(path.Trim().Trim('"')));
                     var entries=await Task.Run(()=>Directory.EnumerateDirectories(folder)
                         .OrderBy(x=>x,StringComparer.CurrentCultureIgnoreCase)
-                        .Select(x=>new { File=x, Folder=true })
+                        .Select(x=>new FileItem { File=x, Folder=true })
                         .Concat(Directory.EnumerateFiles(folder,"*"+extension)
                             .Where(x=>x.EndsWith(extension,StringComparison.OrdinalIgnoreCase))
                             .OrderBy(x=>x,StringComparer.CurrentCultureIgnoreCase)
-                            .Select(x=>new { File=x, Folder=false })).ToArray());
+                            .Select(x=>new FileItem { File=x, Folder=false })).ToArray());
                     if (generation!=request || overlay.Parent==null) return;
                     here=directory.Text=folder;
                     if (!save) name.Text="";
-                    foreach (var entry in entries)
-                    {
-                        var row=Columns(30,28,0);
-                        var glyph=Text(entry.Folder ? "\uE8B7" : "\uE8A5",14,entry.Folder ? "#B9A7FF" : "#5DE1C4");
-                        glyph.FontFamily=new System.Windows.Media.FontFamily("Segoe MDL2 Assets");
-                        Put(row,glyph,Text(Path.GetFileName(entry.File)));
-                        row.Tag=Tuple.Create(entry.File,entry.Folder);
-                        list.Items.Add(row);
-                    }
+                    list.ItemsSource=entries;
                     accept.IsEnabled=true;
                 }
                 catch(Exception ex)
@@ -132,14 +134,12 @@ namespace EasyVibrance
             shortcut(T("Downloads"),Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"));
             foreach (var drive in Directory.GetLogicalDrives()) shortcut(drive.TrimEnd('\\'),drive);
             Action activate=()=>{
-                if (!(list.SelectedItem is Grid row)) return;
-                var entry=row.Tag as Tuple<string,bool>;
-                if (entry.Item2) visit(entry.Item1);
-                else { name.Text=Path.GetFileName(entry.Item1); acceptFile(); }
+                if (!(list.SelectedItem is FileItem entry)) return;
+                if (entry.Folder) visit(entry.File);
+                else { name.Text=entry.Title; acceptFile(); }
             };
             list.SelectionChanged+=(s,e)=>{
-                if (list.SelectedItem is Grid row && row.Tag is Tuple<string,bool> entry && !entry.Item2)
-                    name.Text=Path.GetFileName(entry.Item1);
+                if (list.SelectedItem is FileItem entry && !entry.Folder) name.Text=entry.Title;
             };
             list.MouseDoubleClick+=(s,e)=>{
                 if (ItemsControl.ContainerFromElement(list,e.OriginalSource as DependencyObject)!=null) activate();

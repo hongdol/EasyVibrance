@@ -30,6 +30,7 @@ jobs:
           $version = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME.Substring(1) } else { '1.0.0' }
           ./build.ps1 -Version $version -Test
           ./build.ps1 -Version $version -Preview
+          ./tools/Measure-Game.ps1 -SelfTest
           ./build.ps1 -Version $version -VerifyUpdate
           if ((Get-Item out/EasyVibrance/EasyVibrance.exe).VersionInfo.FileVersion -ne "$version.0") {
             throw 'File version does not match the requested version'

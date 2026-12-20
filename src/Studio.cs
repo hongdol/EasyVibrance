@@ -53,7 +53,7 @@ namespace EasyVibrance
             }
         }
 
-        void DrawGames()
+        internal void DrawGames()
         {
             updating = true;
             games.Items.Clear();
