@@ -38,7 +38,7 @@ namespace EasyVibrance
         HwndSource source;
         Foreground.Watcher watcher;
         bool updating, unsaved, quitting, conflictShown, disposed;
-        internal T Find<T>(string name) where T : class => (T)Root.FindName(name);
+        internal T Find<T>(string name) where T : class => (T)(Root.FindName(name) ?? Modal?.FindName(name));
         Button Btn(string name) => Find<Button>(name);
         TextBlock Label(string name) => Find<TextBlock>(name);
         CheckBox Switch(string name) => Find<CheckBox>(name);
@@ -136,21 +136,7 @@ namespace EasyVibrance
             };
             Click("Hide", HideToTray);
             Click("Minimize", () => Window.WindowState = WindowState.Minimized);
-            SetUpSettings();
-            SetUpGameEditor();
-            SetUpPresetEditors();
-            Click("EditorClose", CloseDialog);
-            Click("EditorCancel", CloseDialog);
-            Click("EditorSubmit", () => {
-                if (page==DialogPage.Game) TryAction(SaveGame);
-                else if (page==DialogPage.Update) UpdateAction();
-                else if (commitPreset!=null && Btn("EditorSubmit").IsEnabled) TryAction(() => {
-                    commitPreset();
-                    CloseDialog();
-                    DrawLooks();
-                    Changed();
-                });
-            });
+            Click("Settings", OpenSettings);
             Click("Update", Updates);
             var quickLanguage = Find<ComboBox>("Language");
             quickLanguage.ItemsSource = Locale.Names;
@@ -176,7 +162,6 @@ namespace EasyVibrance
             Click("RemoveLook", RemoveLook);
             Click("Bind", Bind);
             Click("Reset", Reset);
-            Click("Cancel", CloseDialog);
             Click("Export", Export);
             Click("Import", Import);
             Switch("KeysOn").IsChecked = data.hotkeys;

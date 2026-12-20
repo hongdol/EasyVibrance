@@ -192,7 +192,7 @@ namespace EasyVibrance
             menu.IsDropDownOpen=true;
             WaitFor(()=>toggle.IsChecked==true && popup.IsOpen && popup.Child.IsVisible && popup.Child.RenderSize.Height>0,
                 "globe opens the language dropdown");
-            Assert(view.Find<Grid>("Modal").Visibility==Visibility.Collapsed,
+            Assert(view.Modal?.Visibility!=Visibility.Visible,
                 "language menu does not open settings");
             shot((FrameworkElement)popup.Child);
             menu.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(view.Window),
@@ -230,7 +230,7 @@ namespace EasyVibrance
             shot("settings-pending");
             view.Window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(view.Window),
                 Environment.TickCount,Key.Escape) { RoutedEvent=Keyboard.PreviewKeyDownEvent });
-            Assert(!view.Find<Grid>("Modal").IsVisible && model.minimizeOnStart==tray,"escape discards tray change");
+            Assert(view.Modal?.IsVisible!=true && model.minimizeOnStart==tray,"escape discards tray change");
             Click("Settings");
             minimize.IsChecked=!tray;
             auto.IsChecked=!updates;

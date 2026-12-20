@@ -28,6 +28,17 @@ namespace EasyVibrance
         [DllImport("kernel32.dll")]
         static extern bool K32EmptyWorkingSet(IntPtr process);
 
+        // HeapOptimizeResources decommits unused low-fragmentation heap pages.
+        // It's a one-off request, not a change to the allocator's policy.
+        [StructLayout(LayoutKind.Sequential)]
+        struct HeapOptimization
+        {
+            public uint Version, Flags;
+        }
+
+        [DllImport("kernel32.dll")]
+        static extern bool HeapSetInformation(IntPtr heap,int info,ref HeapOptimization settings,int size);
+
         readonly DispatcherTimer returnPages=new DispatcherTimer(DispatcherPriority.ApplicationIdle);
         readonly Stopwatch lastReturn=new Stopwatch();
 
@@ -38,7 +49,16 @@ namespace EasyVibrance
                 unsaved || updateCheck!=null || session?.Active==true || !output.CanReturnPages || GameRunning()) return;
             // A failed request leaves page management entirely to Windows.
             // Never force a GC, retry on a pulse or touch another process.
-            try { if (K32EmptyWorkingSet(GetCurrentProcess())) lastReturn.Restart(); }
+            lastReturn.Restart();
+            try
+            {
+                // A null handle targets this process's heaps. Windows versions
+                // without this information class reject the optional request.
+                const int HeapOptimizeResources=3;
+                var settings=new HeapOptimization { Version=1 };
+                HeapSetInformation(IntPtr.Zero,HeapOptimizeResources,ref settings,Marshal.SizeOf<HeapOptimization>());
+                K32EmptyWorkingSet(GetCurrentProcess());
+            }
             catch (EntryPointNotFoundException) { }
         }
 
@@ -75,6 +95,7 @@ namespace EasyVibrance
                 Window.Icon=null;
                 Window.Background=null;
                 focusBeforeDialog=null;
+                Modal=null;
                 GameDrag=PresetDrag=null;
                 games=looks=null;
                 displayed=null;

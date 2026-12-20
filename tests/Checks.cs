@@ -493,9 +493,12 @@ namespace EasyVibrance
                 list.SelectedIndex=1;
                 Assert(model.selectedGame==1,"select game");
                 var looks=view.Find<System.Windows.Controls.ListBox>("Looks");
+                Assert(view.Modal==null && view.Find<System.Windows.Controls.Grid>("DialogHost").Children.Count==0,"dashboard defers dialog creation");
+                Click(view.Find<System.Windows.Controls.Button>("Duplicate"));
                 var actions=view.Find<System.Windows.Controls.WrapPanel>("Actions");
                 var confirm=view.Find<System.Windows.Controls.Button>("EditorSubmit");
-                Click(view.Find<System.Windows.Controls.Button>("Duplicate"));
+                Assert(view.Find<System.Windows.Controls.Image>("UpdateLogo").Source==
+                    view.Find<System.Windows.Controls.Image>("Logo").Source,"dialogs share the dashboard image");
                 Click(confirm);
                 Assert(looks.Items.Count==2 && model.Current.selected==1,"duplicate via UI");
                 Click(view.Find<System.Windows.Controls.Button>("Bind"));

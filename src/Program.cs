@@ -70,6 +70,7 @@ namespace EasyVibrance
                     using (var check=new Dashboard(model,file,true))
                     {
                         check.EnsureInterface();
+                        check.EnsureDialogs();
                         check.Root.Measure(new System.Windows.Size(1144,744));
                         check.Root.Arrange(new System.Windows.Rect(0,0,1144,744));
                         check.Root.UpdateLayout();

@@ -95,10 +95,19 @@ namespace EasyVibrance
                 Assert(new WindowInteropHelper(view.Window).Handle==handle && view.crests.Count==29 &&
                     view.looks.SelectedIndex==view.data.Current.selected && view.bars[2].Value==180,
                     "rebuild keeps HWND, selection and one set of wave paths");
+                Assert(view.Modal==null,"rebuilding the dashboard does not create editors");
+                if (i==0) view.Btn("Settings").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                else if (i==1) view.Window.Dispatcher.InvokeAsync(()=>view.EditGame(view.data.Current));
+                else view.Screens();
+                Pump(100);
+                Assert(view.InDialog && view.Modal.IsVisible && view.Modal.IsLoaded,
+                    "first use after reopen attaches the requested dialog");
+                view.CloseDialog();
                 view.HideToTray();
                 view.ReleaseHiddenResources();
                 Pump(150);
-                Assert(view.Root==null && view.inputs.All(box=>box==null),"repeated hide drops controls");
+                Assert(view.Root==null && view.Modal==null && view.inputs.All(box=>box==null),
+                    "repeated hide drops controls and editors");
             }
             view.Show();
             var tree=view.Root;

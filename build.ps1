@@ -32,12 +32,29 @@ try {
     $csc = 'packages/microsoft.net.compilers.toolset.4.8.0/tasks/net472/csc.exe'
     $nv = 'packages/nvapiwrapper.net.0.8.1.101/lib/net45/NvAPIWrapper.dll'
     Copy-Item $nv $destination
+    # Reuse the exact PNG frame shipped in the executable icon. Avoid decoding
+    # a 1254px master image on each 96px dashboard rebuild.
+    $icon = [IO.File]::ReadAllBytes((Resolve-Path 'assets/EasyVibrance.ico').Path)
+    $logo = $null
+    for ($i = 0; $i -lt [BitConverter]::ToUInt16($icon,4); $i++) {
+        $entry = 6 + $i * 16
+        if ($icon[$entry] -ne 96 -or $icon[$entry+1] -ne 96) { continue }
+        $size = [BitConverter]::ToUInt32($icon,$entry+8)
+        $start = [BitConverter]::ToUInt32($icon,$entry+12)
+        if ($size -lt 24 -or $start + $size -gt $icon.Length -or
+            [BitConverter]::ToUInt32($icon,$start) -ne 0x474E5089) { throw 'Invalid PNG icon frame' }
+        $logo = [byte[]]::new($size)
+        [Array]::Copy($icon,[int]$start,$logo,0,[int]$size)
+        break
+    }
+    if (!$logo) { throw 'Missing 96px PNG icon frame' }
+    [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot 'out/Logo.png'),$logo)
     $params = @('/nologo', '/optimize+', '/deterministic', '/platform:x64', '/codepage:65001',
         '/win32icon:assets/EasyVibrance.ico', '/r:System.Web.Extensions.dll', "/r:$nv")
     $wpf = "$env:WinDir/Microsoft.NET/Framework64/v4.0.30319/WPF"
     $params += @('/r:System.Net.Http.dll','/r:System.Xaml.dll','/r:System.Runtime.Serialization.dll','/r:System.IO.Compression.dll',
         "/r:$wpf/WindowsBase.dll","/r:$wpf/PresentationCore.dll","/r:$wpf/PresentationFramework.dll",
-        '/resource:src/Studio.xaml,Studio.xaml','/resource:assets/EasyVibrance.png,EasyVibrance.png')
+        '/resource:src/Studio.xaml,Studio.xaml','/resource:src/Dialogs.xaml,Dialogs.xaml','/resource:out/Logo.png,EasyVibrance.png')
     $params += Get-ChildItem assets/links/*.png | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
     $assemblyVersion = "$Version.0"
     @(

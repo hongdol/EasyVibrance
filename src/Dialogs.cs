@@ -14,10 +14,47 @@ namespace EasyVibrance
 {
     internal sealed partial class Dashboard
     {
-        Grid Modal => Find<Grid>("Modal");
+        internal Grid Modal { get; private set; }
+
+        // Keep the editor controls, bindings and templates out of the main
+        // window until the first dialog. Both trees share the dashboard theme.
+        internal void EnsureDialogs()
+        {
+            if (Modal!=null) return;
+            using (var markup=Resource("Dialogs.xaml"))
+                Modal=(Grid)System.Windows.Markup.XamlReader.Load(markup);
+            Find<Grid>("DialogHost").Children.Add(Modal);
+            Find<Image>("UpdateLogo").Source=Find<Image>("Logo").Source;
+            SetUpSettings();
+            SetUpGameEditor();
+            SetUpPresetEditors();
+            Click("EditorClose", CloseDialog);
+            Click("EditorCancel", CloseDialog);
+            Click("EditorSubmit", () => {
+                if (page==DialogPage.Game) TryAction(SaveGame);
+                else if (page==DialogPage.Update) UpdateAction();
+                else if (commitPreset!=null && Btn("EditorSubmit").IsEnabled) TryAction(() => {
+                    commitPreset();
+                    CloseDialog();
+                    DrawLooks();
+                    Changed();
+                });
+            });
+            Click("Cancel", CloseDialog);
+        }
+
+        void OpenSettings()
+        {
+            EnsureDialogs();
+            Switch("StartInTray").IsChecked=data.minimizeOnStart;
+            Switch("AutomaticUpdates").IsChecked=data.autoUpdates;
+            ShowAppKeys();
+            Open(T("Settings"),DialogPage.Settings);
+        }
+
         StackPanel Fields => Find<StackPanel>("Fields");
         WrapPanel Actions => Find<WrapPanel>("Actions");
-        bool InDialog => Root!=null && Modal.Visibility == Visibility.Visible;
+        bool InDialog => Modal?.Visibility == Visibility.Visible;
         Border SettingsPanel => Find<Border>("SettingsPanel");
         Action<WF.Keys> capture;
         IInputElement focusBeforeDialog;
@@ -28,6 +65,7 @@ namespace EasyVibrance
 
         void Open(string title, DialogPage next=DialogPage.Standard)
         {
+            EnsureDialogs();
             if (!InDialog) focusBeforeDialog = Keyboard.FocusedElement;
             capture = null;
             recording=null;
@@ -140,7 +178,7 @@ namespace EasyVibrance
         }
         void TryAction(Action work)
         {
-            Label("Error").Text="";
+            if (InDialog) Label("Error").Text="";
             try { work(); }
             catch (Exception e) when (e is ArgumentException || e is IOException || e is InvalidDataException ||
                 e is UnauthorizedAccessException || e is FormatException || e is ExternalException ||
@@ -230,12 +268,6 @@ namespace EasyVibrance
                 option.Checked += (s,e) => RefreshPending();
                 option.Unchecked += (s,e) => RefreshPending();
             }
-            Click("Settings", () => {
-                minimize.IsChecked = data.minimizeOnStart;
-                auto.IsChecked = data.autoUpdates;
-                ShowAppKeys();
-                Open(T("Settings"), DialogPage.Settings);
-            });
             Click("CloseSettings", CloseDialog);
             Click("CancelSettings", CloseDialog);
             Click("SaveSettings", () => {
