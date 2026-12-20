@@ -82,10 +82,6 @@ namespace EasyVibrance
                 list.PreviewMouseMove+=Motion;
                 list.PreviewMouseLeftButtonUp+=Up;
                 list.LostMouseCapture+=(s,e)=>{ if (from>=0 && !list.IsMouseCaptured) Cancel(); };
-                view.Window.Deactivated+=(s,e)=>Cancel();
-                view.Window.PreviewKeyDown+=(s,e)=>{
-                    if (from>=0 && e.Key==Key.Escape) { Cancel(); e.Handled=true; }
-                };
                 scroll.Tick+=(s,e)=>{
                     var p=Mouse.GetPosition(list);
                     if (!Valid || Mouse.LeftButton!=MouseButtonState.Pressed) { Cancel(); return; }
@@ -209,7 +205,7 @@ namespace EasyVibrance
                 }
             }
 
-            void Cancel()
+            internal void Cancel()
             {
                 if (from<0) return;
                 from=-1;

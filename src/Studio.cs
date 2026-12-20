@@ -205,10 +205,8 @@ namespace EasyVibrance
                 };
             }
         }
-        void DisplayValue(int i)
-        {
-            inputs[i].Text=i==3 ? bars[i].Value.ToString("0") : (bars[i].Value/100).ToString("0.00", Locale.Culture);
-        }
+        string ValueText(int i) => i==3 ? bars[i].Value.ToString("0") : (bars[i].Value/100).ToString("0.00", Locale.Culture);
+        void DisplayValue(int i) => inputs[i].Text=ValueText(i);
         void CommitValue(int i)
         {
             if (updating || data.Current == null) return;

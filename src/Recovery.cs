@@ -29,6 +29,7 @@ namespace EasyVibrance
         readonly Func<bool> ensureWatcher;
         List<OriginalColors> entries = new List<OriginalColors>();
         readonly Func<bool> watcherAlive;
+        readonly Action releaseWatcher;
         internal bool Ready => ensureWatcher();
         internal bool Protected => watcherAlive();
         internal bool Empty => entries.Count == 0;
@@ -37,11 +38,12 @@ namespace EasyVibrance
         // changes. Do not capture those as a fresh desktop baseline.
         internal bool HasConflict(MonitorInfo m) => entries.Any(e=>m.Overlaps(e.Monitor));
 
-        internal RecoveryStore(string path, Func<bool> ensureWatcher, Func<bool> watcherAlive = null)
+        internal RecoveryStore(string path, Func<bool> ensureWatcher, Func<bool> watcherAlive = null, Action releaseWatcher = null)
         {
             this.path = path;
             this.ensureWatcher = ensureWatcher;
             this.watcherAlive = watcherAlive ?? ensureWatcher;
+            this.releaseWatcher=releaseWatcher;
             if (!File.Exists(path)) return;
             try { entries = new JavaScriptSerializer().Deserialize<List<OriginalColors>>(File.ReadAllText(path)); }
             catch (Exception e) when (e is ArgumentException || e is InvalidOperationException ||
@@ -54,6 +56,13 @@ namespace EasyVibrance
                 !seen.Add(x.Monitor) || x.Empty || (x.Gamma != null && x.Gamma.Length != 768) ||
                 (x.Saturation.HasValue && x.Driver != "AMD" && x.Driver != "NVIDIA")))
                 throw new InvalidDataException(Locale.T("RecoveryInvalid"));
+        }
+
+        // Only the display worker can retire the child. Unplugged monitors
+        // may still own journal entries even when no output is currently busy.
+        internal void ReleaseIdleWatcher()
+        {
+            if (Empty && !File.Exists(path)) releaseWatcher?.Invoke();
         }
 
         internal OriginalColors Find(string id) => entries.Find(x =>
@@ -113,6 +122,8 @@ namespace EasyVibrance
         internal static readonly string Journal = Path.Combine(Environment.GetFolderPath(
             Environment.SpecialFolder.LocalApplicationData), "hongdol", "EasyVibrance", "recovery-v1.json");
         Process watcher;
+        NamedPipeServerStream control;
+        const byte Retire=1;
         internal Process WatcherProcess => watcher;
         DateTime retry;
 
@@ -143,33 +154,41 @@ namespace EasyVibrance
             if (Alive()) return true;
             if (DateTime.UtcNow < retry) return false;
             retry = DateTime.UtcNow.AddSeconds(10);
-            watcher?.Dispose();
-            watcher = null;
+            Dispose();
+            NamedPipeServerStream pipe=null;
+            Process child=null;
             try
             {
-                string token = Guid.NewGuid().ToString("N");
-                using (var ready = new NamedPipeServerStream(ReadyPrefix + token, PipeDirection.In, 1,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
-                using (var self = Process.GetCurrentProcess())
-                {
-                    var connected = ready.WaitForConnectionAsync();
-                    var child = Process.Start(new ProcessStartInfo {
-                        FileName = System.Reflection.Assembly.GetExecutingAssembly().Location,
-                        Arguments = "--watch " + self.Id + " " + token,
-                        UseShellExecute = false, CreateNoWindow = true
+                string token=Guid.NewGuid().ToString("N");
+                pipe=new NamedPipeServerStream(ReadyPrefix+token,PipeDirection.Out,1,
+                    PipeTransmissionMode.Byte,PipeOptions.Asynchronous);
+                var connected=pipe.WaitForConnectionAsync();
+                using (var self=Process.GetCurrentProcess())
+                    child=Process.Start(new ProcessStartInfo {
+                        FileName=System.Reflection.Assembly.GetExecutingAssembly().Location,
+                        Arguments="--watch "+self.Id+" "+token,
+                        UseShellExecute=false,CreateNoWindow=true
                     });
-                    if (child == null) return false;
-                    if (!connected.Wait(5000) || child.HasExited)
-                    {
-                        child.Dispose();
-                        return false;
-                    }
-                    watcher = child;
-                    retry = DateTime.MinValue;
-                    return true;
-                }
+                if (child==null || !connected.Wait(5000) || child.HasExited) return false;
+                control=pipe;
+                watcher=child;
+                retry=DateTime.MinValue;
+                return true;
             }
             catch (Exception) { return false; }
+            finally
+            {
+                if (control!=pipe) pipe?.Dispose();
+                if (watcher!=child) child?.Dispose();
+            }
+        }
+
+        internal void Release()
+        {
+            if (control==null) return;
+            try { control.WriteByte(Retire); }
+            catch (IOException e) { AppLog.Error("recovery.release",e); }
+            finally { Dispose(); }
         }
 
         internal static void Watch(string[] args, Func<MonitorInfo[]> connected)
@@ -181,8 +200,14 @@ namespace EasyVibrance
                 using (var owner = Process.GetProcessById(pid))
                 {
                     if (owner.Handle == IntPtr.Zero || owner.HasExited) return;
-                    using (var ready = new NamedPipeClientStream(".", ReadyPrefix + args[2], PipeDirection.Out))
-                        ready.Connect(4000);
+                    using (var pipe=new NamedPipeClientStream(".",ReadyPrefix+args[2],PipeDirection.In))
+                    {
+                        pipe.Connect(4000);
+                        // Only an explicit clean release is permission to stop.
+                        // EOF or a broken pipe still requires the normal crash recovery path.
+                        try { if (pipe.ReadByte()==Retire) return; }
+                        catch (IOException) { }
+                    }
                     owner.WaitForExit();
                     // Confirm termination before taking ownership of any display.
                     while (!owner.HasExited) Thread.Sleep(150);
@@ -209,6 +234,12 @@ namespace EasyVibrance
             catch (Exception e) { AppLog.Error("recovery.watch",e); } // Leave unfinished work for the next launch.
         }
 
-        public void Dispose() => watcher?.Dispose();
+        public void Dispose()
+        {
+            control?.Dispose();
+            control=null;
+            watcher?.Dispose();
+            watcher=null;
+        }
     }
 }

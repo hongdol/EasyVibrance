@@ -76,6 +76,27 @@ namespace EasyVibrance
             pending.Tick += (s,e) => Save();
             pulse.Tick += (s,e) => TrackForeground();
             SetUpTray();
+            releaseView.Tick+=(s,e)=>ReleaseHiddenResources();
+            SetUpWindowMotion();
+            Window.Deactivated+=(s,e)=>{ GameDrag?.Cancel(); PresetDrag?.Cancel(); };
+            Window.PreviewKeyDown+=(s,e)=>{
+                if (Root==null) return;
+                KeyDown(s,e);
+                if (e.Key==Key.Escape)
+                {
+                    GameDrag?.Cancel();
+                    PresetDrag?.Cancel();
+                }
+            };
+            Window.DragOver += (s,e) => {
+                e.Effects = !InDialog && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Handled = true;
+            };
+            Window.Drop += (s,e) => {
+                if (!InDialog && e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length == 1)
+                    LoadShare(() => Bundle.Read(files[0]));
+            };
+
             if (!StartInTray) EnsureInterface();
         }
 
@@ -94,15 +115,6 @@ namespace EasyVibrance
             TextOptions.SetTextFormattingMode(Root, TextFormattingMode.Display);
             Root.SetValue(TextOptions.TextRenderingModeProperty, TextRenderingMode.ClearType);
             Root.AddHandler(ContextMenuService.ContextMenuOpeningEvent,new ContextMenuEventHandler(EditMenu),true);
-            Window.PreviewKeyDown += KeyDown;
-            Window.DragOver += (s,e) => {
-                e.Effects = !InDialog && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
-                e.Handled = true;
-            };
-            Window.Drop += (s,e) => {
-                if (!InDialog && e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length == 1)
-                    LoadShare(() => Bundle.Read(files[0]));
-            };
             games = Find<ListBox>("Games");
             looks = Find<ListBox>("Looks");
             games.SelectionChanged += (s,e) => {
@@ -193,8 +205,10 @@ namespace EasyVibrance
         void TrackForeground() => TrackForeground(false);
         void TrackForeground(bool force)
         {
+            bool wasActive=session.Active;
             string name=data.games.Count>0 && (session.Enabled || updateCheck!=null) ? front.Read() : null;
             session.Track(name,force);
+            if (wasActive && !session.Active) ScheduleRelease();
             // WinEvent is the fast path. Keep the original 250 ms fallback
             // during play, update checks and when Windows refuses the hook.
             int ms=watcher!=null && watcher.Connected && !session.Active && updateCheck==null ? 2000 : 250;
@@ -218,6 +232,7 @@ namespace EasyVibrance
 
         void Show()
         {
+            releaseView.Stop();
             AppLog.Step("window.open");
             EnsureInterface();
             Window.Show();
@@ -226,7 +241,7 @@ namespace EasyVibrance
         }
         void Enable(bool enabled)
         {
-            Switch("Enabled").IsChecked = enabled;
+            if (Root!=null) Switch("Enabled").IsChecked = enabled;
             data.autoApply = enabled;
             if (session != null)
             {
@@ -326,7 +341,10 @@ namespace EasyVibrance
             if (index < 0 || index == game.selected) return;
             AppLog.Step("preset.select");
             game.selected = index;
-            if (game == data.Current) DrawLooks();
+            if (game==data.Current)
+            {
+                if (CanDraw) DrawLooks(); else deferredLook=true;
+            }
             Changed();
         }
         void Changed()
@@ -386,6 +404,7 @@ namespace EasyVibrance
             if (unsaved) Save();
             AppLog.Step("window.hide");
             Window.Hide();
+            ScheduleRelease();
         }
 
         void Closing(object sender, CancelEventArgs args)
@@ -413,6 +432,7 @@ namespace EasyVibrance
         {
             if (disposed) return;
             disposed = true;
+            releaseView.Stop();
             SystemParameters.StaticPropertyChanged-=MotionSettingsChanged;
             StopMotion();
             updateTimer.Stop();

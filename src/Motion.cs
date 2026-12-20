@@ -22,10 +22,10 @@ namespace EasyVibrance
         readonly DispatcherTimer idle = new DispatcherTimer { Interval=TimeSpan.FromSeconds(7) };
         int lastInput;
         Func<bool> motionPreference;
-        bool MotionAllowed => !disposed && Window.IsVisible && Window.WindowState!=WindowState.Minimized &&
+        bool MotionAllowed => Root!=null && !disposed && Window.IsVisible && Window.WindowState!=WindowState.Minimized &&
             session?.Active!=true && motionPreference();
 
-        void SetUpMotion()
+        void SetUpWindowMotion()
         {
             motionPreference=()=>!preview && Window.IsActive && SystemParameters.ClientAreaAnimation &&
                 !SystemParameters.HighContrast;
@@ -40,6 +40,10 @@ namespace EasyVibrance
             Window.PreviewMouseMove+=PointerMoved;
             Window.MouseLeave+=(s,e)=>{ lastHit=null; hovered=null; };
             idle.Tick+=(s,e)=>IdleAccent();
+        }
+
+        void SetUpMotion()
+        {
 
             Root.AddHandler(ToggleButton.CheckedEvent,new RoutedEventHandler(SwitchChanged),true);
             Root.AddHandler(ToggleButton.UncheckedEvent,new RoutedEventHandler(SwitchChanged),true);

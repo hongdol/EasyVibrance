@@ -172,7 +172,7 @@ namespace EasyVibrance
             var head=Row(title,home ? "\uE790" : "\uE72B",()=>{
                 if (home) { panel.Close(); Show(); }
                 else FillTray(panel,monitor!=null ? game : null,null,monitor==null && game!=null);
-            },home ? Label("Version").Text : null);
+            },home ? (Root==null ? VersionCaption() : Label("Version").Text) : null);
             head.Background=ColorOf("#302B50");
             head.Margin=new Thickness(0,0,0,6);
             body.Children.Add(head);
@@ -185,17 +185,16 @@ namespace EasyVibrance
         void OpenTray(System.Drawing.Point click)
         {
             AppLog.Step("tray.open");
-            EnsureInterface();
             var work=WF.Screen.FromPoint(click).WorkingArea;
             trayPanel?.Close();
-            var panel=trayPanel=Floating(Root.Resources,new StackPanel(),350);
+            var panel=trayPanel=Floating(TrayResources(),new StackPanel(),350);
             var placement=new TrayPlacement(panel,click,work);
             panel.Opacity=0;
             panel.MaxHeight=Math.Max(1,work.Height/VisualTreeHelper.GetDpi(Window).DpiScaleY-12);
             FillTray(panel,null,null,false);
             panel.PreviewKeyDown+=(s,e)=>{ if (e.Key==Key.Escape) panel.Close(); };
             panel.Deactivated+=(s,e)=>{ if (panel.IsVisible) panel.Close(); };
-            panel.Closed+=(s,e)=>trayPanel=null;
+            panel.Closed+=(s,e)=>{ trayPanel=null; ScheduleRelease(); };
             panel.Show();
             placement.Place();
             panel.Opacity=1;

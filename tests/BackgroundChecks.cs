@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using static EasyVibrance.Checks;
@@ -49,6 +50,48 @@ namespace EasyVibrance
             Dispatcher.PushFrame(frame);
         }
 
+        static WeakReference HideAndObserve(Dashboard view)
+        {
+            var weak=new WeakReference(view.Root);
+            view.HideToTray();
+            return weak;
+        }
+
+        static void CheckReopen(Dashboard view,IntPtr handle)
+        {
+            var menu=Floating(view.TrayResources(),new StackPanel(),350);
+            view.FillTray(menu,null,null,false);
+            ((Border)menu.Content).Measure(new Size(350,1000));
+            menu.Close();
+            Assert(view.Root==null,"tray menu loads without the dashboard");
+            for (int i=0;i<3;i++)
+            {
+                view.Show();
+                Pump(150);
+                Assert(new WindowInteropHelper(view.Window).Handle==handle && view.crests.Count==29 &&
+                    view.looks.SelectedIndex==view.data.Current.selected && view.bars[2].Value==180,
+                    "rebuild keeps HWND, selection and one set of wave paths");
+                view.HideToTray();
+                view.ReleaseHiddenResources();
+                Pump(150);
+                Assert(view.Root==null && view.inputs.All(box=>box==null),"repeated hide drops controls");
+            }
+            view.Show();
+            var tree=view.Root;
+            view.HideToTray();
+            view.Show();
+            Assert(view.Root==tree && !view.releaseView.IsEnabled,"quick return cancels release");
+            view.AddLook(false);
+            view.PresetInput.Text="unsaved draft";
+            view.HideToTray();
+            view.ReleaseHiddenResources();
+            view.Show();
+            Assert(view.InDialog && view.PresetInput.Text=="unsaved draft","tray hide preserves the editor draft");
+            view.CloseDialog();
+            view.HideToTray();
+            view.ReleaseHiddenResources();
+        }
+
         internal static void MeasureBackground(string file,int host)
         {
             var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
@@ -69,7 +112,7 @@ namespace EasyVibrance
             using (var target=Process.GetProcessById(host))
             using (var guard=new RecoveryGuard())
             {
-                var store=new RecoveryStore(file+".bench",guard.Ensure,()=>{ checks++; return guard.Alive(); });
+                var store=new RecoveryStore(file+".bench",guard.Ensure,()=>{ checks++; return guard.Alive(); },guard.Release);
                 using (var view=new Dashboard(model,file,store,driver,()=>{ reads++; return host; }))
                 {
                     view.pulse.Tick+=(s,e)=>ticks++;
@@ -143,9 +186,36 @@ namespace EasyVibrance
                     view.Show();
                     Pump(500);
                     Assert(view.looks.SelectedIndex==game.selected && view.bars[2].Value==180,"dashboard synchronized on reopen");
-                    view.HideToTray();
-                    Pump(1500);
+                    var originalHandle=new WindowInteropHelper(view.Window).Handle;
+                    var released=HideAndObserve(view);
+                    using (var child=Process.GetProcessById(guard.WatcherProcess.Id))
+                    {
+                        Pump(7300);
+                        Assert(view.Root==null && view.Window.Content==null && !view.releaseView.IsEnabled,
+                            "tray timeout releases the visual tree");
+                        Assert(view.output.WaitIdle(3000) && !guard.Alive() && child.WaitForExit(3000),
+                            "idle watcher exits after verified restore");
+                    }
                     Sample("hidden",()=>Pump(10000));
+                    // Collection is diagnostic only, after the timing and memory samples.
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    Pump(250);
+                    GC.Collect();
+                    self.Refresh();
+                    Console.WriteLine("EV_BENCH treeAlive={0} afterGCMiB={1:F2} privateAfterGCMiB={2:F2}",
+                        released.IsAlive,self.WorkingSet64/1048576d,self.PrivateMemorySize64/1048576d);
+                    CheckReopen(view,originalHandle);
+                    game.process=target.ProcessName;
+                    view.TrackForeground();
+                    Assert(view.output.WaitIdle(8000) && guard.Alive() && driver.saturation==40,
+                        "next game re-arms the guard before display writes");
+                    view.output.ReleaseIdleWatcher();
+                    Assert(view.output.WaitIdle(3000) && guard.Alive() && !store.Empty,
+                        "active display changes prevent guard release");
+                    game.process="Fixture";
+                    view.TrackForeground();
+                    Assert(view.output.WaitIdle(4000) && store.Empty && driver.saturation==11,"second session also restores");
                     view.Quit();
                 }
             }

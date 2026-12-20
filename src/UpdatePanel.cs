@@ -56,6 +56,9 @@ namespace EasyVibrance
             else ScheduleCheck(1);
         }
 
+        string VersionCaption() => staged!=null ? T("Available",staged.Version.ToString(3)) :
+            "v"+ReleaseFeed.Installed.ToString(3)+(updateState==UpdateState.InstallFailed ? "  !" : "");
+
         internal void RefreshUpdateLanguage()
         {
             if (Root==null) return;
