@@ -114,8 +114,14 @@ namespace EasyVibrance
                     view.TrackForeground();
                     Assert(view.output.WaitIdle(8000) && guard.Alive() && driver.saturation==40,"fixture applies under a live watcher");
                     Pump(2500);
-                    Sample("game",()=>Pump(20000));
+                    for (int i=1;i<=3;i++) Sample("game"+i,()=>Pump(20000));
                     Assert(checks>0 && view.pulse.Interval.TotalMilliseconds==250,"guard remains monitored while active");
+                    if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true")
+                    {
+                        Console.WriteLine("EV_BENCH resource-window");
+                        Console.Out.Flush();
+                        Pump(12000); // Windows counters are queried outside the CPU timing windows.
+                    }
                     Sample("switch",()=>{
                         for (int i=0;i<40;i++)
                         {
@@ -125,7 +131,8 @@ namespace EasyVibrance
                         }
                         Pump(600);
                     });
-                    Assert(driver.boosts==41 && Library.Open(file).Current.selected==1,"forty hidden switches persist the last preset");
+                    Assert(view.output.WaitIdle(4000) && driver.saturation==40 && Library.Open(file).Current.selected==1,
+                        "forty hidden switches persist the last preset");
                     Assert(view.Root==null && view.Window.Content==null,"hidden switching never creates the dashboard");
                     game.process="Fixture";
                     view.TrackForeground();

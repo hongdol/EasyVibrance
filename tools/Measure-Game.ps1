@@ -2,7 +2,9 @@
 # a game, changes its settings or stops another program / trace session.
 [CmdletBinding()]
 param(
-    [ValidateSet('EscapeFromTarkov','EscapeFromTarkovArena')][string]$Game='EscapeFromTarkov',
+    [ValidatePattern('^[\p{L}\p{N}_][\p{L}\p{N}_. +()-]*$')][string]$Game='EscapeFromTarkov',
+    [string]$BuildPath,
+    [switch]$OffVsCandidate,
     [ValidateSet('Off','Baseline','Candidate')][string]$Variant='Off',
     [ValidateSet('Steady','Switch')][string]$Phase='Steady',
     [string]$PresentMon="$env:ProgramFiles\NVIDIA Corporation\FrameViewSDK\bin\PresentMon_x64.exe",
@@ -36,8 +38,10 @@ function Get-Median([double[]]$Values) {
     if ($Values.Count%2) { return $Values[$i] }
     return ($Values[$i-1]+$Values[$i])/2
 }
-function Get-Comparison($Runs) {
-    $rows=foreach ($v in 'Off','Baseline','Candidate') {
+function Get-Comparison($Runs,[bool]$Pair=$false) {
+    $variants=if ($Pair) { 'Off','Candidate' } else { 'Off','Baseline','Candidate' }
+    $Runs=@($Runs | Where-Object { $_.Variant -in $variants })
+    $rows=foreach ($v in $variants) {
         $set=@($Runs | Where-Object Variant -eq $v)
         if ($set.Count -lt 3) { throw "Need at least three runs per variant. $v has $($set.Count)" }
         if (@($set.ExeHash | Sort-Object -Unique).Count -ne 1) { throw "Different binaries in $v" }
@@ -50,7 +54,7 @@ function Get-Comparison($Runs) {
         throw 'Preset values differ between runs'
     }
     $off=$rows[0]
-    $test=$rows[2]
+    $test=$rows[-1]
     $decision='PASS'
     if ($test.FPS -lt .99*$off.FPS -or $test.Low -lt .97*$off.Low -or $test.P99 -gt $off.P99+.5) {
         $decision='REVIEW'
@@ -71,6 +75,8 @@ if ($SelfTest) {
         foreach($i in 1..3) { [pscustomobject]@{Variant=$v; MeanFPS=100; Low1=80; P99ms=12; Over50ms=0; CpuPct=0; ExeHash=$v; Colors='same'} }
     }
     if ((Get-Comparison $runs).Decision -ne 'PASS') { throw 'Median comparison failed' }
+    $pair=Get-Comparison @($runs | Where-Object Variant -ne 'Baseline') $true
+    if ($pair.Decision -ne 'PASS' -or $pair.Metrics.Count -ne 2) { throw 'Off/candidate comparison failed' }
     $runs[6].Low1=$runs[7].Low1=70
     if ((Get-Comparison $runs).Decision -ne 'REVIEW') { throw 'Regression missed' }
     $runs[0].P99ms=15
@@ -79,14 +85,16 @@ if ($SelfTest) {
     return
 }
 
+$Game=$Game.Trim() -replace '\.exe$',''
 $dir=Join-Path $Folder "$Game\$Phase"
 if ($Summary) {
     $runs=Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json }
-    $result=Get-Comparison $runs
+    $result=Get-Comparison $runs $OffVsCandidate.IsPresent
     $result.Metrics | Format-Table
     "Frame thresholds $($result.Decision). Inspect transition spikes and check scene consistency separately."
     return
 }
+if ($OffVsCandidate) { throw '-OffVsCandidate is a summary option only' }
 if (!(Test-Path -LiteralPath $PresentMon)) { throw 'PresentMon not found' }
 if (Get-Process -Name tarkov-settings,vibranceGUI -ErrorAction SilentlyContinue) { throw 'Close other color utilities first' }
 $target=@(Get-Process -Name $Game)
@@ -99,16 +107,20 @@ $colors='none'
 if ($apps.Count) {
     $paths=@($apps.Path | Sort-Object -Unique)
     if ($paths.Count -ne 1) { throw 'Multiple EasyVibrance installations running' }
-    $hash=(Get-FileHash $paths[0]).Hash
+    $hash=(Get-FileHash -LiteralPath $paths[0]).Hash
     $config=Get-Content -LiteralPath (Join-Path (Split-Path $paths[0]) 'profiles.json') -Raw | ConvertFrom-Json
     $profile=$config.games | Where-Object process -eq $Game
     if (!$profile -or $config.autoApply -eq $false) { throw 'Profile missing or automatic application disabled' }
     $look=$profile.presets[[int]$profile.selected]
     $colors=@($look.brightness,$look.contrast,$look.gamma,$look.saturation) -join ','
-    if ($Variant -eq 'Candidate' -and $null -ne $look.effects -and $look.effects -ne 15) {
+    if ($look.monitors -and $look.monitors.mode -ne 'primary') {
+        $colors+='|'+($look.monitors | ConvertTo-Json -Depth 6 -Compress)
+    }
+    if ($null -ne $look.effects -and $look.effects -ne 15) {
         throw 'Use the same four enabled adjustments for a comparable baseline'
     }
-    $expected=if ($Variant -eq 'Baseline') { 'F51A90A7B725DC96AB24BD81CF0A73E16133037B469B2A27A8E44531AF7CEA00' }
+    $expected=if ($BuildPath) { (Get-FileHash -LiteralPath $BuildPath).Hash }
+              elseif ($Variant -eq 'Baseline') { 'F51A90A7B725DC96AB24BD81CF0A73E16133037B469B2A27A8E44531AF7CEA00' }
               else { (Get-FileHash (Join-Path $PSScriptRoot '..\out\staging\EasyVibrance.exe')).Hash }
     if ($hash -ne $expected) { throw 'Unexpected application build' }
 }
@@ -137,6 +149,7 @@ if ((Test-Path $journal) -ne ($Variant -ne 'Off')) { throw 'Display activation d
 $token=[Guid]::NewGuid().ToString('N')
 $arguments="--session_name EV$token --process_id $gameId --timed 122 --terminate_after_timed --v1_metrics --no_track_input --no_track_gpu --no_console_stats --output_file "+[char]34+"$prefix.csv"+[char]34
 $apps=@(Get-Process -Name EasyVibrance -ErrorAction SilentlyContinue)
+if (($Variant -eq 'Off') -ne ($apps.Count -eq 0)) { throw 'App state changed before capture' }
 $cpu0=($apps | Measure-Object CPU -Sum).Sum
 $clock=[Diagnostics.Stopwatch]::StartNew()
 $capture=Start-Process -FilePath $PresentMon -ArgumentList $arguments -PassThru -WindowStyle Hidden -RedirectStandardError "$prefix.err"

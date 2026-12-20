@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace EasyVibrance
 {
@@ -92,8 +93,19 @@ namespace EasyVibrance
             }
             public void Dispose() { if(hook!=IntPtr.Zero) UnhookWinEvent(hook); }
         }
+        // A wait-only handle lets Windows tell us whether the cached PID still
+        // belongs to the same process. No process memory or write rights.
+        const uint Synchronize=0x00100000;
+        [DllImport("kernel32.dll")]
+        static extern SafeWaitHandle OpenProcess(uint access,bool inherit,int pid);
+        [DllImport("kernel32.dll")]
+        static extern uint WaitForSingleObject(SafeWaitHandle handle,uint timeout);
+        SafeWaitHandle lifetime;
+
         public void Dispose()
         {
+            lifetime?.Dispose();
+            lifetime=null;
             lastProcess?.Dispose();
             lastProcess = null;
         }
@@ -119,10 +131,18 @@ namespace EasyVibrance
             {
                 if (lastProcess != null && lastProcess.Id == pid)
                 {
-                    try { if (!lastProcess.HasExited) return lastName; }
-                    catch (System.ComponentModel.Win32Exception) { } // Protected games may deny a wait handle.
+                    if (!lifetime.IsInvalid)
+                    {
+                        if (WaitForSingleObject(lifetime,0)==258) return lastName; // WAIT_TIMEOUT
+                    }
+                    else
+                    {
+                        try { if (!lastProcess.HasExited) return lastName; }
+                        catch (System.ComponentModel.Win32Exception) { } // Protected games may deny a wait handle.
+                    }
                 }
                 Dispose();
+                lifetime=OpenProcess(Synchronize,false,pid);
                 lastProcess = Process.GetProcessById(pid);
                 lastName = lastProcess.ProcessName;
                 return lastName;

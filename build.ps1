@@ -55,7 +55,14 @@ try {
             if ($LASTEXITCODE) { throw "Tray lifecycle failed" }
             if ($env:GITHUB_ACTIONS -eq 'true') {
                 Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { "EV_BENCH adapter=$($_.Name)" }
-                & "$destination/Checks.exe" background $PID
+                ./tools/Measure-Background.ps1 -SelfTest
+                & "$destination/Checks.exe" background $PID | ForEach-Object {
+                    $_
+                    if ($_ -eq 'EV_BENCH resource-window') {
+                        $metrics=./tools/Measure-Background.ps1 -Seconds 5 -ProcessName Checks
+                        "EV_BENCH resources=$($metrics | ConvertTo-Json -Compress)"
+                    }
+                }
                 if ($LASTEXITCODE) { throw "Background checks failed" }
             }
         }
