@@ -33,6 +33,18 @@ namespace EasyVibrance
             catch (ArgumentException) { return true; }
         }
 
+        internal static void CheckAmd()
+        {
+            Assert(AmdSaturation.Level(0, 100, 200, 1) == 100, "AMD neutral");
+            Assert(AmdSaturation.Level(63, 100, 200, 1) == 200, "AMD maximum");
+            Assert(AmdSaturation.Level(32, 100, 200, 5) == 150, "AMD step rounding");
+            Assert(AmdSaturation.Level(55, 0, 100, 1) == 87, "AMD shared preset");
+            var display = new AmdSaturation.DisplayInfo { LogicalAdapter = 3, Mask = 3, Flags = 3 };
+            Assert(display.Matches(3) && !display.Matches(1), "AMD logical adapter");
+            display.Flags = 1;
+            Assert(!display.Matches(3), "AMD unmapped display");
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -46,6 +58,7 @@ namespace EasyVibrance
                     Preview(scratch);
                     return 0;
                 }
+                CheckAmd();
                 var db = Library.Open(scratch);
                 Assert(db.games.Count == 2 && db.Current.title == "Escape from Tarkov", "built-in games");
                 db.Configure(null, "New title", "Foo.Game.exe");

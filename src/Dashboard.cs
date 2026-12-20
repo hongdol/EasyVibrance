@@ -215,7 +215,7 @@ namespace EasyVibrance
             output.Choose(monitor.DeviceName);
             rows[3].IsEnabled = output.Vibrance;
             rows[3].Opacity = output.Vibrance ? 1 : .5;
-            rows[3].ToolTip = output.Vibrance ? null : "선택한 모니터에서 NVIDIA 채도를 사용할 수 없습니다.";
+            rows[3].ToolTip = output.Vibrance ? null : "선택한 모니터에서 채도를 조절할 수 없습니다. NVIDIA 또는 AMD 드라이버 지원을 확인하세요.";
             ScreenLabel();
         }
 

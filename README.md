@@ -22,7 +22,9 @@
 
 ## 설정 및 호환성
 
-Windows x64 및 .NET Framework 4.7.2 이상이 필요합니다. 채도는 지원되는 NVIDIA 모니터에서만 사용할 수 있습니다. HDR과 독점 전체 화면 또는 드라이버 설정에 따라 감마 조정이 제한될 수 있습니다.
+Windows x64 및 .NET Framework 4.7.2 이상이 필요합니다. 채도는 NVIDIA 또는 AMD Radeon 드라이버가 해당 모니터의 채도 조절을 지원할 때 사용할 수 있습니다. HDR과 독점 전체 화면 또는 드라이버 설정에 따라 감마 조정이 제한될 수 있습니다.
+
+AMD Radeon에서는 드라이버에 포함된 AMD Display Library(ADL)를 사용합니다. 기존 프리셋의 채도 0은 드라이버 기본값, 63은 최대값에 해당하며 그 사이 값은 드라이버의 조절 단위에 맞춥니다. 게임에서 벗어나면 게임 실행 전의 채도로 복원합니다. 복제 모드 등으로 출력을 하나로 특정할 수 없거나 채도를 읽을 수 없으면 채도만 비활성화됩니다.
 
 실행 파일 옆 `profiles.json`에 설정을 저장하고 직전 파일은 `profiles.json.bak`으로 남깁니다. 첫 실행 시 같은 폴더에 게임별 프리셋 목록이 포함된 `settings.json`이 있으면 가져옵니다. 첫 실행에서는 설정 창을 열고 다음부터 트레이 시작 옵션을 따릅니다. 로컬 설정은 Git 및 배포 ZIP에서 제외합니다.
 
@@ -43,4 +45,4 @@ Windows PowerShell 또는 PowerShell 7에서 아래 명령을 실행합니다. �
 
 ## 구성 요소
 
-채도 제어에 [NvAPIWrapper.Net](https://www.nuget.org/packages/NvAPIWrapper.Net/0.8.1.101)을 사용합니다. [구성 요소 고지](notices/Components.md)를 참조하세요. 하단 링크는 [치지직](https://chzzk.naver.com/), [YouTube](https://www.youtube.com/), [Discord](https://discord.com/), [GitHub](https://github.com/)의 사이트 아이콘을 사용하며 선택한 경우에만 기본 브라우저를 엽니다.
+NVIDIA 채도 제어에 [NvAPIWrapper.Net](https://www.nuget.org/packages/NvAPIWrapper.Net/0.8.1.101)을 사용합니다. [구성 요소 고지](notices/Components.md)를 참조하세요. 하단 링크는 [치지직](https://chzzk.naver.com/), [YouTube](https://www.youtube.com/), [Discord](https://discord.com/), [GitHub](https://github.com/)의 사이트 아이콘을 사용하며 선택한 경우에만 기본 브라우저를 엽니다.
