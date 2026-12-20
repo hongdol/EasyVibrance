@@ -131,10 +131,16 @@ namespace EasyVibrance
 
         static readonly string[] ColorKeys = { "Brightness", "Contrast", "Gamma", "Saturation" };
 
+        static readonly string[] Symbols={"\uE706","◐","γ","\uE790"};
+        static readonly string[] Shades={"#FFC36A","#8EB8FF","#AC8CFF","#51DFCC"};
+        static TextBlock EffectIcon(int index,int size)
+        {
+            var icon=Text(Symbols[index],size,Shades[index]);
+            icon.FontFamily=new FontFamily(index==0 || index==3 ? "Segoe MDL2 Assets" : "Segoe UI Symbol");
+            return icon;
+        }
         void BuildSliders()
         {
-            string[] symbols={"\uE706","◐","γ","\uE790"};
-            string[] shades={"#FFC36A","#8EB8FF","#AC8CFF","#51DFCC"};
             int[] mins={0,0,40,0}, maxes={100,100,280,63};
             for(int n=0;n<4;n++)
             {
@@ -146,9 +152,7 @@ namespace EasyVibrance
                 enable.SetResourceReference(AutomationProperties.NameProperty,"Loc."+ColorKeys[i]);
                 enable.SetResourceReference(FrameworkElement.ToolTipProperty,"Loc.EffectHelp");
                 enable.Click+=(s,e)=>ToggleEffect(i);
-                var emblem=Text(symbols[i],19,shades[i]);
-                if (i == 0 || i == 3) emblem.FontFamily=new FontFamily("Segoe MDL2 Assets");
-                else { emblem.FontFamily=new FontFamily("Segoe UI Symbol"); emblem.FontSize=21; }
+                var emblem=EffectIcon(i,i==0 || i==3 ? 19 : 21);
                 var caption=Text("",15);
                 caption.Margin = new Thickness(0,0,22,0);
                 caption.SetResourceReference(TextBlock.TextProperty, "Loc." + ColorKeys[i]);
@@ -159,7 +163,7 @@ namespace EasyVibrance
                     enable.IsChecked=false;
                     ToggleEffect(i);
                 };
-                var bar=bars[i]=new Slider { Minimum=mins[i],Maximum=maxes[i],Foreground=ColorOf(shades[i]),
+                var bar=bars[i]=new Slider { Minimum=mins[i],Maximum=maxes[i],Foreground=ColorOf(Shades[i]),
                     VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,20,0),LargeChange=5 };
                 var box=inputs[i]=new TextBox { TextAlignment=TextAlignment.Center, FontSize=15, Height=36,
                     VerticalAlignment=VerticalAlignment.Center, MaxLength=7 };

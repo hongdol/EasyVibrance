@@ -112,28 +112,39 @@ namespace EasyVibrance
             selected = Math.Min(selected, presets.Count - 1);
         }
 
-        internal string SuggestedName(string stem)
+        internal string SuggestedName(string stem,int limit)
         {
-            string label=stem;
-            for (int number=2; presets.Any(p=>String.Equals(p.name,label,StringComparison.OrdinalIgnoreCase)); number++)
-                label=stem+" ("+number+")";
-            return label;
+            for (int number=1; ;number++)
+            {
+                string suffix=number==1 ? "" : " ("+number+")";
+                int length=Math.Min(stem.Length,limit-suffix.Length);
+                if (length>0 && Char.IsHighSurrogate(stem[length-1])) length--;
+                string label=stem.Substring(0,length).TrimEnd()+suffix;
+                if (!HasPresetName(label)) return label;
+            }
         }
 
-        internal void AddPreset(string title, bool copy=false)
+        internal bool HasPresetName(string label) =>
+            presets.Any(p=>String.Equals(label.Trim(),p.name,StringComparison.OrdinalIgnoreCase));
+
+        internal Keys NextPresetKey()
+        {
+            var key=KeyChord.Default(presets.Count);
+            return presets.Any(p=>p.Shortcut==key) ? Keys.None : key;
+        }
+
+        internal void AddPreset(string title, Look source=null)
         {
             var label=(title ?? "").Trim();
-            if (label.Length==0 || presets.Any(p=>String.Equals(label,p.name,StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException(T("BadName"));
-            var key=KeyChord.Default(presets.Count);
-            if (presets.Any(p=>p.Shortcut==key)) key=Keys.None;
-            presets.Add(copy ? Active.Duplicate(label,key) : new Look { name=label, effects=0, binding=(int)key });
+            if (label.Length==0 || HasPresetName(label)) throw new ArgumentException(T("BadName"));
+            var key=NextPresetKey();
+            presets.Add(source!=null ? source.Duplicate(label,key) : new Look { name=label, effects=0, binding=(int)key });
             selected=presets.Count-1;
         }
 
         public void NamePreset(string title, bool duplicate)
         {
-            if (duplicate) { AddPreset(title,true); return; }
+            if (duplicate) { AddPreset(title,Active); return; }
             var label=(title ?? "").Trim();
             if (label.Length==0 || presets.Any(p=>p!=Active && String.Equals(label,p.name,StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException(T("BadName"));

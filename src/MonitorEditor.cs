@@ -4,7 +4,6 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using WF = System.Windows.Forms;
 using static EasyVibrance.Locale;
@@ -172,128 +171,140 @@ namespace EasyVibrance
             ToolTipService.SetShowOnDisabled(rows[3], true);
         }
 
+        Action<string> changeMode;
+
         void Screens()
         {
-            Game game = data.Current;
-            Look look = game.Active;
-            var draft = look.monitors.Copy();
-            Open(T("Target"));
-            editingMonitors = true;
-            Note(game.title + "   /   " + look.name);
-            var modes = new UniformGrid { Columns=3, Margin=new Thickness(0,0,0,10) };
-            Fields.Children.Add(modes);
-            var list = new StackPanel();
-            Fields.Children.Add(list);
-            var selected = new HashSet<string>(draft.screens.Select(r => r.id), StringComparer.OrdinalIgnoreCase);
-            var onlineIds = new HashSet<string>(monitors.Select(m => m.Id), StringComparer.OrdinalIgnoreCase);
+            var game=data.Current;
+            var look=game.Active;
+            var draft=look.monitors.Copy();
+            Open(T("Target"),DialogPage.Monitor);
+            editingMonitors=true;
+            SetEditorIcon("M2,3 H22 V17 H2 Z M12,17 V21 M7,21 H17 M6,7 H18 V13 H6 Z");
+            Label("MonitorPreset").ToolTip=Label("MonitorPreset").Text=look.name;
+            var selected=new HashSet<string>(draft.screens.Select(r=>r.id),StringComparer.OrdinalIgnoreCase);
+            var online=new HashSet<string>(monitors.Select(m=>m.Id),StringComparer.OrdinalIgnoreCase);
             foreach (var monitor in monitors)
             {
-                if (draft.Resolve(game, monitor) != null) selected.Add(monitor.Id);
-                if (draft.Find(monitor.Id) == null)
-                    draft.screens.Add(new MonitorRule { id=monitor.Id, label=monitor.StoredLabel });
+                if (draft.Resolve(game,monitor)!=null) selected.Add(monitor.Id);
+                if (draft.Find(monitor.Id)==null)
+                    draft.screens.Add(new MonitorRule { id=monitor.Id,label=monitor.StoredLabel });
             }
-
-            string[] choices = { MonitorPlan.Primary, MonitorPlan.All, MonitorPlan.Selected };
-            string[] captions = { T("Primary"), T("AllScreens"), T("PickScreens") };
-            Action redraw = () => {
-                Label("Error").Text = "";
-                list.Children.Clear();
-                for (int i=0; i<choices.Length; i++)
-                {
-                    var button = (Button)modes.Children[i];
-                    button.Background = ColorOf(draft.mode == choices[i] ? "#6A55DF" : "#242A38");
-                    button.Content = (draft.mode == choices[i] ? "✓  " : "") + captions[i];
-                }
-                foreach (var monitor in monitors)
-                {
-                    if (draft.mode == MonitorPlan.Primary && !monitor.Primary) continue;
-                    var rule = draft.Find(monitor.Id);
-                    string hint = Detail(monitor);
-                    list.Children.Add(MonitorRow(game, look, draft.mode, selected, rule, hint, true));
-                }
-                if (draft.mode != MonitorPlan.Primary)
-                    foreach (var rule in draft.screens.Where(r => !onlineIds.Contains(r.id)))
-                        list.Children.Add(MonitorRow(game, look, draft.mode, selected, rule,
-                            T("Offline") + "   /   " + (rule.label ?? rule.id), false));
-            };
-            foreach (var choice in choices)
+            void Summary()
             {
-                var item = new Button { Margin=new Thickness(2,0,2,0), Padding=new Thickness(4,0,4,0) };
-                item.Click += (s,e) => { draft.mode = choice; redraw(); };
-                modes.Children.Add(item);
+                bool manual=draft.mode==MonitorPlan.Selected;
+                bool invalid=manual && selected.Count==0;
+                int count=monitors.Count(m=>draft.mode==MonitorPlan.Primary ? m.Primary : !manual || selected.Contains(m.Id));
+                var counter=Label("TargetCount");
+                counter.Text=T("TargetCount",count+" / "+monitors.Length);
+                counter.Foreground=ColorOf(count==0 ? "#FFCA82" : "#72EBD4");
+                Label("Error").Text=invalid ? T("SelectOne") : "";
+                Btn("EditorSubmit").IsEnabled=!invalid;
             }
-            redraw();
-            Note(T("PlanHint"));
-            ActionButton(T("Identify"), Identify);
-            ActionButton(T("Cancel"), CloseDialog);
-            Submit(T("Save"), () => {
-                if (draft.mode == MonitorPlan.Selected && selected.Count == 0)
+            var list=Find<StackPanel>("MonitorRows");
+            changeMode=mode=>{
+                draft.mode=mode;
+                list.Children.Clear();
+                Label("ModeHint").Text=T(mode==MonitorPlan.Primary ? "PrimaryHint" :
+                    mode==MonitorPlan.All ? "PlanHint" : "ManualHint");
+                foreach (var m in monitors)
+                    list.Children.Add(MonitorRow(game,look,mode,selected,draft.Find(m.Id),m,Summary));
+                if (mode!=MonitorPlan.Primary)
+                    foreach (var rule in draft.screens.Where(r=>!online.Contains(r.id)))
+                        list.Children.Add(MonitorRow(game,look,mode,selected,rule,null,Summary));
+                Summary();
+            };
+            var current=Find<RadioButton>(draft.mode==MonitorPlan.Primary ? "PrimaryOnly" :
+                draft.mode==MonitorPlan.All ? "AllDisplays" : "PickDisplays");
+            if (current.IsChecked==true) changeMode(draft.mode);
+            else current.IsChecked=true;
+            commitPreset=()=>{
+                if (draft.mode==MonitorPlan.Selected && selected.Count==0)
                     throw new ArgumentException(T("SelectOne"));
-                draft.screens.RemoveAll(r => draft.mode == MonitorPlan.Primary ||
-                    (draft.mode == MonitorPlan.Selected ? !selected.Contains(r.id) : r.preset == null));
-                look.monitors = draft;
-            });
+                draft.screens.RemoveAll(r=>draft.mode==MonitorPlan.Primary ||
+                    (draft.mode==MonitorPlan.Selected ? !selected.Contains(r.id) : r.preset==null));
+                look.monitors=draft;
+            };
         }
 
-        Grid MonitorRow(Game game, Look look, string mode, HashSet<string> selected,
-            MonitorRule rule, string label, bool online)
+        Border MonitorRow(Game game, Look look, string mode, HashSet<string> selected,
+            MonitorRule rule, MonitorInfo monitor, Action summary)
         {
-            var row = Columns(Double.NaN, 0, 218);
-            row.MinHeight=68;
-            row.Margin=new Thickness(0,4,0,4);
-            var left = new StackPanel { VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,10,0) };
-            const string separator="   /   ";
-            var parts=label.Split(new[] { separator },StringSplitOptions.None);
-            var title = Text(String.Join(separator,parts.Take(2)),14,online ? "#DDE3F2" : "#FFBA85");
-            title.ToolTip = label;
-            left.Children.Add(title);
-            if (parts.Length>2)
+            bool manual=mode==MonitorPlan.Selected;
+            bool primary=mode==MonitorPlan.Primary;
+            string title=monitor?.Title ?? T("Offline");
+            string detail=monitor==null ? rule.label ?? rule.id : Detail(monitor);
+            var row=Columns(Double.NaN,60,0,214,manual ? 58 : 1);
+            row.MinHeight=56;
+            var card=new Border { Child=row,Padding=new Thickness(14,9,14,9),Margin=new Thickness(0,6,0,0),
+                CornerRadius=new CornerRadius(12),BorderThickness=new Thickness(1) };
+            var icon=new Grid { Width=42,Height=36,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center };
+            var frame=new System.Windows.Shapes.Path {
+                Data=System.Windows.Media.Geometry.Parse("M5,2 H37 Q40,2 40,5 V24 Q40,27 37,27 H5 Q2,27 2,24 V5 Q2,2 5,2 Z M21,27 V33 M13,33 H29"),
+                StrokeThickness=1.7,StrokeLineJoin=System.Windows.Media.PenLineJoin.Round };
+            icon.Children.Add(frame);
+            var number=Text(monitor==null ? "?" : monitor.Number.ToString(),15);
+            number.HorizontalAlignment=HorizontalAlignment.Center;
+            number.FontWeight=FontWeights.Bold;
+            number.Margin=new Thickness(0,0,0,7);
+            icon.Children.Add(number);
+            var meta=new StackPanel { VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,12,0), ToolTip=detail };
+            var caption=Text(title,15,monitor==null ? "#FFCA82" : "#F2F3FC");
+            caption.FontWeight=FontWeights.SemiBold;
+            meta.Children.Add(caption);
+            string info=monitor==null ? detail : detail.Substring(monitor.Title.Length).TrimStart(' ','/');
+            var description=Text(info,13,"#B1BDD6");
+            description.Margin=new Thickness(0,4,0,0);
+            if (monitor!=null)
             {
-                var info=Text(String.Join("  /  ",parts.Skip(2)),12,"#A8B6D3");
-                info.TextWrapping=TextWrapping.Wrap;
-                info.Margin=new Thickness(0,4,0,0);
-                left.Children.Add(info);
+                description.TextWrapping=TextWrapping.Wrap;
+                description.LineHeight=19;
+                if (modes.TryGetValue(monitor,out var modeInfo) && modeInfo!=ColorMode.Sdr)
+                    description.Foreground=ColorOf("#FFCA82");
             }
-            bool manual = mode == MonitorPlan.Selected;
-            var source = new Button { HorizontalContentAlignment=HorizontalAlignment.Stretch, Padding=new Thickness(10,0,10,0),
-                IsEnabled = mode != MonitorPlan.Primary && (!manual || selected.Contains(rule.id)) };
-            var value = Text("",14);
-            var content = Columns(32,0,16);
-            Put(content, value, Text("▾",12,"#B6A6FE"));
-            source.Content = content;
-            Action update = () => {
-                value.Text = mode == MonitorPlan.Primary || rule.preset == null ? T("OwnColors") : rule.preset;
-                source.ToolTip = value.Text;
-                AutomationProperties.SetName(source, label + " / " + value.Text);
+            meta.Children.Add(description);
+
+            var slot=new Grid();
+            var fixedValue=Text(look.name,14,"#CBC2FF");
+            fixedValue.TextAlignment=TextAlignment.Right;
+            slot.Children.Add(fixedValue);
+            var source=new ComboBox { Style=(Style)Modal.Resources["monitorSource"],IsSynchronizedWithCurrentItem=false,
+                ItemsSource=game.presets.Select(p=>p.name).ToArray() };
+            source.SelectedIndex=rule.preset==null ? game.presets.IndexOf(look) :
+                game.presets.FindIndex(p=>String.Equals(rule.preset,p.name,StringComparison.OrdinalIgnoreCase));
+            source.ToolTip=source.SelectedItem;
+            AutomationProperties.SetName(source,title+" / "+T("PresetName"));
+            source.PreviewMouseWheel+=(s,e)=>{ if(!source.IsDropDownOpen) e.Handled=true; };
+            source.SelectionChanged+=(s,e)=>{
+                if (source.SelectedIndex<0) return;
+                var chosen=game.presets[source.SelectedIndex];
+                rule.preset=chosen==look ? null : chosen.name;
+                source.ToolTip=chosen.name;
             };
-            update();
-            if (manual)
+            slot.Children.Add(source);
+            var toggle=new CheckBox { IsChecked=selected.Contains(rule.id),HorizontalAlignment=HorizontalAlignment.Right,
+                Visibility=manual ? Visibility.Visible : Visibility.Collapsed };
+            AutomationProperties.SetName(toggle,detail);
+            void Refresh()
             {
-                var enabled = new CheckBox { IsChecked=selected.Contains(rule.id), Margin=new Thickness(0,6,0,0) };
-                AutomationProperties.SetName(enabled, label);
-                enabled.Click += (s,e) => {
-                    source.IsEnabled = enabled.IsChecked == true;
-                    if (source.IsEnabled) selected.Add(rule.id); else selected.Remove(rule.id);
-                };
-                left.Children.Add(enabled);
+                bool enabled=primary ? monitor.Primary : !manual || selected.Contains(rule.id);
+                bool choose=enabled && !primary;
+                source.Visibility=choose ? Visibility.Visible : Visibility.Collapsed;
+                fixedValue.Visibility=choose ? Visibility.Collapsed : Visibility.Visible;
+                fixedValue.ToolTip=fixedValue.Text=enabled ? look.name : T("Off");
+                card.Background=ColorOf(enabled ? "#1C2435" : "#121721");
+                card.BorderBrush=ColorOf(enabled ? "#384663" : "#292F40");
+                frame.Stroke=number.Foreground=ColorOf(monitor==null ? "#FFCA82" : enabled ? "#B9ACFF" : "#808CA8");
+                meta.Opacity=enabled ? 1 : .72;
             }
-            source.Click += (s,e) => {
-                var items = new StackPanel();
-                var menu = Choices(source,items,Math.Max(250,source.ActualWidth),PlacementMode.Bottom);
-                foreach (var preset in game.presets)
-                {
-                    string name = preset == look ? null : preset.name;
-                    bool chosen = String.Equals(rule.preset,name,StringComparison.OrdinalIgnoreCase);
-                    items.Children.Add(Row(name ?? T("OwnColors"),chosen ? "\uE73E" : "\uE8FD",()=>{
-                        menu.IsOpen=false;
-                        rule.preset=name;
-                        update();
-                    },active:chosen));
-                }
-                menu.IsOpen = true;
+            toggle.Click+=(s,e)=>{
+                if (toggle.IsChecked==true) selected.Add(rule.id); else selected.Remove(rule.id);
+                Refresh();
+                summary();
             };
-            Put(row, left, source);
-            return row;
+            Refresh();
+            Put(row,icon,meta,slot,toggle);
+            return card;
         }
     }
 }

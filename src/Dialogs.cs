@@ -22,7 +22,8 @@ namespace EasyVibrance
         Action<WF.Keys> capture;
         IInputElement focusBeforeDialog;
 
-        enum DialogPage { Standard, Settings, Game, Update }
+        enum DialogPage { Standard, Settings, Game, Update, Preset, Shortcut, Monitor }
+        Action commitPreset;
         DialogPage page;
 
         void Open(string title, DialogPage next=DialogPage.Standard)
@@ -30,21 +31,31 @@ namespace EasyVibrance
             if (!InDialog) focusBeforeDialog = Keyboard.FocusedElement;
             capture = null;
             recording=null;
+            changeMode=null;
+            Find<StackPanel>("MonitorRows").Children.Clear();
+            commitPreset=null;
             ClearPicker();
             page=next;
-            bool editor=page==DialogPage.Game || page==DialogPage.Update;
+            bool editor=page!=DialogPage.Standard && page!=DialogPage.Settings;
             SettingsPanel.Visibility=page==DialogPage.Settings ? Visibility.Visible : Visibility.Collapsed;
             Find<Border>("DialogPanel").Visibility=page==DialogPage.Standard ? Visibility.Visible : Visibility.Collapsed;
             Find<Border>("EditorPanel").Visibility=editor ? Visibility.Visible : Visibility.Collapsed;
             if (editor)
             {
-                bool game=page==DialogPage.Game;
-                Find<StackPanel>("GameEditor").Visibility=game ? Visibility.Visible : Visibility.Collapsed;
-                Find<StackPanel>("UpdateEditor").Visibility=game ? Visibility.Collapsed : Visibility.Visible;
-                Find<System.Windows.Shapes.Path>("EditorIcon").Data=System.Windows.Media.Geometry.Parse(game
-                    ? "M6,5 H18 Q21,5 22,12 L23,17 Q23,22 19,19 L16,16 H8 L5,19 Q1,22 1,17 L2,12 Q3,5 6,5 Z M5,11 H10 M7.5,8.5 V13.5 M15,12 H15.5 M18,9 H18.5"
-                    : "M3,10 A9.2,9.2 0 0 1 20.5,8 M21,3 V9 H15 M21,14 A9.2,9.2 0 0 1 3.5,16 M3,21 V15 H9");
-                Btn("EditorCancel").Content=T(game ? "Cancel" : "Close");
+                foreach (var panel in new[] { DialogPage.Game,DialogPage.Update,DialogPage.Preset,DialogPage.Shortcut,DialogPage.Monitor })
+                    Find<StackPanel>(panel+"Editor").Visibility=page==panel ? Visibility.Visible : Visibility.Collapsed;
+                var context=Label("EditorGame");
+                context.Visibility=page==DialogPage.Game || page==DialogPage.Update ? Visibility.Collapsed : Visibility.Visible;
+                context.ToolTip=context.Text=data.Current?.title ?? "";
+                Btn("ClearPresetKey").Visibility=page==DialogPage.Shortcut ? Visibility.Visible : Visibility.Collapsed;
+                Btn("IdentifyScreens").Visibility=page==DialogPage.Monitor ? Visibility.Visible : Visibility.Collapsed;
+                Btn("EditorCancel").Content=T(page==DialogPage.Update ? "Close" : "Cancel");
+                Btn("EditorSubmit").IsEnabled=true;
+                Btn("EditorSubmit").Content=T("Save");
+                if (page==DialogPage.Game)
+                    SetEditorIcon("M6,5 H18 Q21,5 22,12 L23,17 Q23,22 19,19 L16,16 H8 L5,19 Q1,22 1,17 L2,12 Q3,5 6,5 Z M5,11 H10 M7.5,8.5 V13.5 M15,12 H15.5 M18,9 H18.5");
+                if (page==DialogPage.Update)
+                    SetEditorIcon("M3,10 A9.2,9.2 0 0 1 20.5,8 M21,3 V9 H15 M21,14 A9.2,9.2 0 0 1 3.5,16 M3,21 V15 H9");
                 Find<ScrollViewer>("EditorBody").ScrollToTop();
             }
             Label("ModalTitle").Text = title;
@@ -55,6 +66,9 @@ namespace EasyVibrance
             Modal.Visibility = Visibility.Visible;
             Btn(editor ? "EditorClose" : page==DialogPage.Settings ? "CloseSettings" : "Cancel").Focus();
         }
+        void SetEditorIcon(string path) =>
+            Find<System.Windows.Shapes.Path>("EditorIcon").Data=System.Windows.Media.Geometry.Parse(path);
+
         void CloseDialog()
         {
             if (data.NeedsReview && !preview) { FinishMigration(false); return; }
@@ -62,6 +76,9 @@ namespace EasyVibrance
             editingMonitors = false;
             capture=null;
             recording=null;
+            changeMode=null;
+            Find<StackPanel>("MonitorRows").Children.Clear();
+            commitPreset=null;
             ClearPicker();
             Modal.Visibility=Visibility.Collapsed;
             if (focusBeforeDialog != null) Keyboard.Focus(focusBeforeDialog);
@@ -77,6 +94,8 @@ namespace EasyVibrance
                 return;
             }
             if (InDialog && capture==null && recording==null) return;
+            if (capture!=null && (e.Key==Key.Tab || !Find<Border>("KeyCapture").IsKeyboardFocusWithin &&
+                (e.Key==Key.Enter || e.Key==Key.Space))) return;
             if (InDialog) e.Handled=true;
             Key key=e.Key==Key.System ? e.SystemKey : e.Key;
             if (key == Key.LeftCtrl || key==Key.RightCtrl || key==Key.LeftShift || key==Key.RightShift ||
@@ -84,7 +103,11 @@ namespace EasyVibrance
             if ((Keyboard.Modifiers & ModifierKeys.Windows)!=0 || key==Key.LWin || key==Key.RWin)
             {
                 if (recording!=null) Label("ShortcutHint").Text=T("NoWinKey");
-                else if (InDialog) Label("Error").Text=T("NoWinKey");
+                else if (InDialog)
+                {
+                    Label("Error").Text=T("NoWinKey");
+                    Btn("EditorSubmit").IsEnabled=false;
+                }
                 return;
             }
             var chord=(WF.Keys)KeyInterop.VirtualKeyFromKey(key);
@@ -150,15 +173,6 @@ namespace EasyVibrance
             Note(T("ConfirmGame", data.Current.title));
             Submit(T("Delete"),data.RemoveCurrent,true);
         }
-        void AddLook(bool copy)
-        {
-            var game=data.Current;
-            Open(T(copy ? "DuplicatePreset" : "AddPreset"));
-            string stem=copy ? T("CopyName",game.Active.name) : T("FreshPreset");
-            var name=Field(T("PresetName"),game.SuggestedName(stem));
-            Note(copy ? T("CopyPresetHelp",game.Active.name) : T("AddPresetHelp"));
-            Submit(T(copy ? "Duplicate" : "CreatePreset"),()=>game.AddPreset(name.Text,copy));
-        }
         void RenameLook()
         {
             var game=data.Current;
@@ -187,34 +201,6 @@ namespace EasyVibrance
                 look.saturation=0;
                 look.effects=0;
             });
-        }
-        void Bind()
-        {
-            var game=data.Current;
-            var target=game.Active;
-            var candidate=target.Shortcut;
-            Open(T("Bind"));
-            Note(T("PressKey", target.name));
-            var current=Text(KeyChord.Label(candidate),23,"#BDB0FF");
-            current.HorizontalAlignment=HorizontalAlignment.Center;
-            current.Margin=new Thickness(0,18,0,18);
-            Fields.Children.Add(current);
-            if(game.presets.Count==1) Note(T("NeedTwo"));
-            ActionButton(T("Unbind"),()=>capture(WF.Keys.None));
-            var save=ActionButton(T("Save"),()=>{
-                if (!Shortcuts.Available(candidate)) throw new ArgumentException(T("KeyUsed"));
-                game.Assign(target,candidate);
-                CloseDialog();
-                DrawLooks();
-                Changed();
-            },true);
-            capture=chord=>{
-                save.IsEnabled=KeyChord.Valid(chord);
-                Label("Error").Text=save.IsEnabled ? "" : T("Reserved");
-                if(!save.IsEnabled) return;
-                candidate=chord;
-                current.Text=KeyChord.Label(chord);
-            };
         }
         void RefreshPending()
         {

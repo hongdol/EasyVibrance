@@ -78,6 +78,7 @@ jobs:
         with:
           name: game-picker-preview
           path: |
+            out/tests/preset-*.png
             out/tests/updates-*.png
             out/tests/ready-*.png
             out/tests/download-*.png

@@ -1,0 +1,128 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using Keys = System.Windows.Forms.Keys;
+using static EasyVibrance.Checks;
+using static EasyVibrance.Locale;
+
+namespace EasyVibrance
+{
+    internal sealed partial class Dashboard
+    {
+        internal void CheckPresetEditors(string code,string path,Action<string> shot)
+        {
+            Assert(preview,"display fixtures only run in preview");
+            var savedDisplays=monitors;
+            int selected=data.selectedGame;
+            data.selectedGame=0;
+            var game=data.Current;
+            var look=game.Active;
+            var original=look.monitors;
+            monitors=new[] {
+                new MonitorInfo { Number=1,Id="display-a",Device="DISPLAY1",Primary=true,Resolution="2560 × 1440" },
+                new MonitorInfo { Number=2,Id="display-b",Device="DISPLAY2",Resolution="1920 × 1080" },
+                new MonitorInfo { Number=3,Id="display-c",Device="DISPLAY3",Resolution="3840 × 2160" }
+            };
+            void Click(string name) => Btn(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            void Capture(string name)
+            {
+                shot(name+"-"+code);
+                Assert(Find<Border>("EditorPanel").IsVisible && Find<ScrollViewer>("EditorBody").ScrollableHeight==0,
+                    name+" fits "+code);
+            }
+            var list=Find<StackPanel>("MonitorRows");
+            Grid RowAt(int i) => (Grid)((Border)list.Children[i]).Child;
+            ComboBox Source(int i) => (ComboBox)((Grid)RowAt(i).Children[2]).Children[1];
+            void Toggle(int i)
+            {
+                var toggle=(CheckBox)RowAt(i).Children[3];
+                toggle.IsChecked=toggle.IsChecked!=true;
+                toggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            }
+            try
+            {
+                DrawGames();
+                var save=Btn("EditorSubmit");
+                int count=game.presets.Count;
+                Click("NewLook");
+                Capture("preset-add");
+                Assert(PresetInput.Text==T("FreshPreset") && Label("PreviewKey").Text==KeyChord.Label(game.NextPresetKey()),
+                    "new preset shows next shortcut");
+                PresetInput.Text="  ";
+                Assert(!save.IsEnabled && Label("Error").Text==T("NameRequired"),"empty preset name blocked");
+                PresetInput.Text=" "+look.name+" ";
+                Assert(!save.IsEnabled && Label("Error").Text==T("NameTaken"),"duplicate name blocked before save");
+                PresetInput.Text="Evening";
+                Assert(save.IsEnabled && Label("Error").Text=="","corrected name enables submission");
+                Click("EditorCancel");
+                Click("Duplicate");
+                Capture("preset-copy");
+                Assert(Label("PreviewName").Text.Contains(look.name) && Label("EffectCount").Text==T("ActiveCount",4),
+                    "duplicate preview matches source");
+                Click("EditorClose");
+                Assert(game.presets.Count==count && game.Active==look,"cancel leaves presets unchanged");
+
+                Click("Bind");
+                Capture("preset-key");
+                Assert(!save.IsEnabled && Find<WrapPanel>("KeyCaps").Children.Count==5,"saved chord has three keycaps");
+                capture(game.presets[0].Shortcut);
+                Assert(!save.IsEnabled && Label("Error").Text.Contains(game.presets[0].name),"conflicting preset is named");
+                if (code=="ko") shot("preset-conflict");
+                capture(Keys.Alt|Keys.F4);
+                Assert(!save.IsEnabled && Label("Error").Text==T("Reserved"),"reserved shortcut blocked");
+                Window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(Window),
+                    Environment.TickCount,Key.F7) { RoutedEvent=Keyboard.PreviewKeyDownEvent });
+                Assert(save.IsEnabled && Label("Error").Text=="","new chord accepted after correction");
+                Click("EditorCancel");
+                Assert(look.Shortcut==(Keys.Control|Keys.Shift|Keys.F8),"cancel keeps original preset shortcut");
+
+                Click("Screen");
+                Assert(list.Children.Count==3 && !Source(0).IsVisible,"primary mode shows display context");
+                Find<RadioButton>("PickDisplays").IsChecked=true;
+                Toggle(0);
+                Assert(!save.IsEnabled && Label("Error").Text==T("SelectOne"),"no targets cannot be saved");
+                Toggle(0);
+                Toggle(1);
+                var source=Source(1);
+                source.IsDropDownOpen=true;
+                Root.UpdateLayout();
+                Assert(source.IsDropDownOpen && source.Items.Count==game.presets.Count,"per-monitor preset choices open");
+                source.SelectedIndex=0;
+                source.IsDropDownOpen=false;
+                Capture("preset-monitors");
+                Assert(save.IsEnabled && !Source(2).IsVisible && Label("TargetCount").Text.Contains("2 / 3"),
+                    "two selected displays and one excluded");
+                Click("EditorCancel");
+                Assert(look.monitors==original && original.mode==MonitorPlan.Primary,"cancel leaves monitor plan untouched");
+
+                if (code=="ko")
+                {
+                    look.monitors=new MonitorPlan { mode=MonitorPlan.Selected };
+                    look.monitors.screens.Add(new MonitorRule { id="offline",label="DISPLAY4",preset=game.presets[0].name });
+                    Click("Screen");
+                    Assert(list.Children.Count==4 && save.IsEnabled,"disconnected monitor selection retained");
+                    Toggle(0);
+                    Toggle(1);
+                    Source(1).SelectedIndex=0;
+                    Click("EditorSubmit");
+                    var restored=Library.Open(path).Current;
+                    var plan=restored.Active.monitors;
+                    Assert(plan.screens.Count==3 && plan.Find("offline").preset==game.presets[0].name &&
+                        plan.Resolve(restored,monitors[0])==restored.Active && plan.Resolve(restored,monitors[1])==restored.presets[0] &&
+                        plan.Resolve(restored,monitors[2])==null,"monitor assignments and offline rule survive reload");
+                }
+            }
+            finally
+            {
+                if (InDialog) CloseDialog();
+                look.monitors=original;
+                monitors=savedDisplays;
+                data.selectedGame=selected;
+                DrawGames();
+                if (code=="ko") data.Write(path);
+            }
+        }
+    }
+}

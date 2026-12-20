@@ -115,13 +115,12 @@ namespace EasyVibrance
             active.effects=Look.ColorBit;
             active.saturation=32;
             active.monitors.mode=MonitorPlan.All;
-            var actions=view.Find<WrapPanel>("Actions");
             ClickButton(view.Find<Button>("Duplicate"));
-            ClickButton((Button)actions.Children[0]);
+            ClickButton(view.Find<Button>("EditorSubmit"));
             Assert(game.Active!=active && game.Active.Mask==Look.ColorBit && game.Active.saturation==32 &&
                 game.Active.monitors!=active.monitors && game.Active.monitors.mode==MonitorPlan.All,"copy retains independent display settings");
             ClickButton(view.Find<Button>("NewLook"));
-            ClickButton((Button)actions.Children[0]);
+            ClickButton(view.Find<Button>("EditorSubmit"));
             var fresh=Library.Open(file).Current.Active;
             Assert(fresh.Mask==0 && fresh.gamma==1 && fresh.saturation==0 && fresh.monitors.mode==MonitorPlan.Primary &&
                 active.saturation==32,"add starts neutral and leaves original intact");

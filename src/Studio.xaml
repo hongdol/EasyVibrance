@@ -428,6 +428,71 @@
           <Setter Property="StrokeEndLineCap" Value="Round"/><Setter Property="Width" Value="24"/>
           <Setter Property="Height" Value="24"/><Setter Property="VerticalAlignment" Value="Top"/>
         </Style>
+        <Geometry x:Key="KeyIcon">M1,5 H23 V19 H1 Z M5,9 H6 M9,9 H10 M13,9 H14 M17,9 H18 M5,12 H6 M9,12 H10 M13,12 H14 M17,12 H18 M8,15 H16</Geometry>
+        <Style x:Key="monitorMode" TargetType="RadioButton">
+          <Setter Property="Foreground" Value="#C0C8DA"/><Setter Property="Cursor" Value="Hand"/>
+          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+            <Border x:Name="choice" Background="Transparent" CornerRadius="8" BorderThickness="1" Height="50">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Path Style="{StaticResource settingIcon}" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,0,9,0"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="choice" Property="Background" Value="#242B3C"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="choice" Property="Background" Value="#393261"/>
+                <Setter TargetName="choice" Property="BorderBrush" Value="#8876EB"/>
+                <Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="choice" Property="BorderBrush" Value="#DED8FF"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="monitorSource" TargetType="ComboBox">
+          <Setter Property="Height" Value="38"/><Setter Property="Cursor" Value="Hand"/>
+          <Setter Property="Foreground" Value="#F3F5FF"/>
+          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton ClickMode="Press" Focusable="False"
+                            IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+                  <Border x:Name="selector" Background="#272F42" CornerRadius="8"/>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="selector" Property="Background" Value="#39435D"/></Trigger>
+                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="selector" Property="Background" Value="#393257"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate></ToggleButton.Template>
+              </ToggleButton>
+              <DockPanel IsHitTestVisible="False" Margin="12,0">
+                <Path DockPanel.Dock="Right" Data="M0,0 L4,4 8,0" Stroke="#B6ABFF" StrokeThickness="1.5" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                <TextBlock Text="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+              </DockPanel>
+              <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True"
+                     IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False">
+                <Border Width="292" Padding="6" CornerRadius="12" Background="#191F2F" BorderBrush="#46516A" BorderThickness="1">
+                  <ScrollViewer MaxHeight="252" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsPresenter/>
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+          </ControlTemplate></Setter.Value></Setter>
+          <Setter Property="ItemContainerStyle"><Setter.Value>
+            <Style TargetType="ComboBoxItem">
+              <Setter Property="Foreground" Value="#EAEFFF"/><Setter Property="ToolTip" Value="{Binding}"/>
+              <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+                <Border x:Name="option" Background="Transparent" CornerRadius="7" Height="36" Padding="10,0">
+                  <TextBlock Text="{TemplateBinding Content}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#72EBD4"/><Setter TargetName="option" Property="Background" Value="#183238"/></Trigger>
+                  <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="option" Property="Background" Value="#393257"/></Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate></Setter.Value></Setter>
+            </Style>
+          </Setter.Value></Setter>
+        </Style>
         <Style x:Key="dialogHeader" TargetType="Border">
           <Setter Property="CornerRadius" Value="19,19,0,0"/>
           <Setter Property="Padding" Value="28,23,24,22"/>
@@ -463,7 +528,10 @@
             <Border Width="40" Height="40" Background="#403970" CornerRadius="12" Margin="0,0,14,0">
               <Path x:Name="EditorIcon" Style="{StaticResource settingIcon}" VerticalAlignment="Center" Stroke="#DBD5FF"/>
             </Border>
-            <TextBlock Style="{StaticResource heading}" FontSize="22" Text="{Binding Text, ElementName=ModalTitle}"/>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+              <TextBlock Style="{StaticResource heading}" FontSize="22" Text="{Binding Text, ElementName=ModalTitle}"/>
+              <TextBlock x:Name="EditorGame" Style="{StaticResource sub}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
           </DockPanel>
         </Border>
         <ScrollViewer x:Name="EditorBody" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -523,12 +591,6 @@
                 <TextBox x:Name="GameNameInput" MaxLength="80" AutomationProperties.Name="{DynamicResource Loc.OptionalName}"/>
                 <TextBlock x:Name="TitleHint" Style="{StaticResource inputHint}" Text="{DynamicResource Loc.AutomaticName}"/>
               </Grid>
-              <TextBlock Text="{Binding Text, ElementName=Error}" TextWrapping="Wrap" Foreground="#FF9A9F" LineHeight="20">
-                <TextBlock.Style><Style TargetType="TextBlock">
-                  <Setter Property="Margin" Value="0,10,0,0"/>
-                  <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
-                </Style></TextBlock.Style>
-              </TextBlock>
             </StackPanel>
             <StackPanel x:Name="UpdateEditor" Visibility="Collapsed" Margin="0,4,0,2">
               <DockPanel>
@@ -572,13 +634,90 @@
                 </StackPanel>
               </DockPanel>
             </StackPanel>
+            <StackPanel x:Name="PresetEditor" Visibility="Collapsed">
+              <DockPanel Margin="0,1,0,9">
+                <TextBlock x:Name="NameCount" DockPanel.Dock="Right" Style="{StaticResource sub}"/>
+                <TextBlock Text="{DynamicResource Loc.PresetName}" Style="{StaticResource editorLabel}"/>
+              </DockPanel>
+              <TextBox x:Name="PresetInput" Height="44" FontSize="15" MaxLength="80" AutomationProperties.Name="{DynamicResource Loc.PresetName}"/>
+              <Border Background="#101520" BorderBrush="#30394E" BorderThickness="1" CornerRadius="14" Padding="18,15" Margin="0,20,0,0">
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock x:Name="EffectCount" DockPanel.Dock="Right" Margin="16,0,0,0" Foreground="#72EBD4" Style="{StaticResource sub}"/>
+                    <TextBlock x:Name="PreviewName" Style="{StaticResource editorLabel}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <TextBlock x:Name="PresetHint" Foreground="#ADB7D0" TextWrapping="Wrap" LineHeight="20" Margin="0,4,0,14"/>
+                  <UniformGrid x:Name="EffectPreview" Columns="4" Rows="1" Margin="-4,0"/>
+                  <Border Background="#2D3549" Height="1" Margin="0,16,0,11"/>
+                  <DockPanel>
+                    <Path Style="{StaticResource settingIcon}" Data="M2,4 H22 V17 H2 Z M12,17 V21 M7,21 H17" Margin="0,0,10,0"/>
+                    <TextBlock Style="{StaticResource sub}" Text="{DynamicResource Loc.Target}" Margin="0,0,12,0"/>
+                    <TextBlock x:Name="PreviewScreens" TextAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <DockPanel Margin="0,10,0,0">
+                    <Path Style="{StaticResource settingIcon}" Data="{StaticResource KeyIcon}" Margin="0,0,10,0"/>
+                    <TextBlock Style="{StaticResource sub}" Text="{DynamicResource Loc.PresetKey}" Margin="0,0,12,0"/>
+                    <TextBlock x:Name="PreviewKey" Foreground="#C9C0FF" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Right"/>
+                  </DockPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel x:Name="ShortcutEditor" Visibility="Collapsed">
+              <DockPanel Margin="0,2,0,14">
+                <TextBlock x:Name="SavedKey" DockPanel.Dock="Right" Style="{StaticResource sub}" Margin="14,0,0,0" MaxWidth="310" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="ShortcutPreset" Style="{StaticResource editorLabel}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              </DockPanel>
+              <Border x:Name="KeyCapture" CornerRadius="14" Background="#121628" BorderThickness="1" BorderBrush="#7766D1"
+                      Padding="18,25,18,21" Focusable="True" Cursor="Hand" AutomationProperties.Name="{DynamicResource Loc.Bind}">
+                <StackPanel>
+                  <WrapPanel x:Name="KeyCaps" HorizontalAlignment="Center" VerticalAlignment="Center" MinHeight="54"/>
+                  <TextBlock x:Name="CaptureHint" Foreground="#C2C9E0" TextAlignment="Center" TextWrapping="Wrap" LineHeight="21" Margin="0,16,0,0"/>
+                </StackPanel>
+              </Border>
+              <TextBlock x:Name="ShortcutNote" Foreground="#FFD090" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="21"/>
+            </StackPanel>
+            <StackPanel x:Name="MonitorEditor" Visibility="Collapsed">
+              <DockPanel Margin="0,0,0,14">
+                <TextBlock x:Name="TargetCount" DockPanel.Dock="Right" Style="{StaticResource sub}" Foreground="#72EBD4" Margin="14,0,0,0"/>
+                <TextBlock x:Name="MonitorPreset" Style="{StaticResource editorLabel}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              </DockPanel>
+              <Border Padding="4" CornerRadius="12" BorderThickness="1" BorderBrush="#30374A" Background="#0E121D">
+                <UniformGrid x:Name="MonitorModes" Columns="3" Rows="1">
+                  <RadioButton x:Name="PrimaryOnly" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.Primary}"
+                               Tag="M2,4 H22 V17 H2 Z M12,17 V21 M7,21 H17 M9,10 L11,12 15,8"/>
+                  <RadioButton x:Name="AllDisplays" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.AllScreens}"
+                               Tag="M1,4 H14 V14 H1 Z M6,14 V17 M3,17 H9 M17,8 H23 V18 H11 V17 M17,18 V21 M14,21 H20"/>
+                  <RadioButton x:Name="PickDisplays" Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.PickScreens}"
+                               Tag="M2,5 L4,7 8,3 M12,5 H22 M2,12 L4,14 8,10 M12,12 H22 M2,19 L4,21 8,17 M12,19 H22"/>
+                </UniformGrid>
+              </Border>
+              <TextBlock x:Name="ModeHint" TextWrapping="Wrap" Foreground="#B7C0D8" LineHeight="21" Margin="1,12,0,10"/>
+              <StackPanel x:Name="MonitorRows"/>
+            </StackPanel>
+            <TextBlock Text="{Binding Text, ElementName=Error}" TextWrapping="Wrap" Foreground="#FF9A9F" LineHeight="20">
+              <TextBlock.Style><Style TargetType="TextBlock">
+                <Setter Property="Margin" Value="0,10,0,0"/>
+                <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+              </Style></TextBlock.Style>
+            </TextBlock>
           </StackPanel>
         </ScrollViewer>
         <Border Grid.Row="2" Background="#131823" BorderBrush="#303749" BorderThickness="0,1,0,0" CornerRadius="0,0,19,19" Padding="28,17">
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button x:Name="EditorCancel" MinWidth="92" Height="40" Margin="0,0,10,0"/>
-            <Button x:Name="EditorSubmit" Style="{StaticResource primary}" MinWidth="114" Height="40"/>
-          </StackPanel>
+          <DockPanel>
+            <Button x:Name="EditorSubmit" DockPanel.Dock="Right" Style="{StaticResource primary}" MinWidth="114" Height="40"/>
+            <Button x:Name="EditorCancel" DockPanel.Dock="Right" MinWidth="92" Height="40" Margin="0,0,10,0"/>
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="ClearPresetKey" Height="40" Visibility="Collapsed" Background="#252C3E"
+                      Content="{DynamicResource Loc.Unbind}"/>
+              <Button x:Name="IdentifyScreens" Height="40" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource Loc.Identify}">
+                <StackPanel Orientation="Horizontal">
+                  <Path Data="M1,1 H19 V14 H1 Z M10,14 V18 M6,18 H14 M8,6 L10,4 V11" Stroke="#BEB4FF"
+                        StrokeThickness="1.6" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <TextBlock Text="{DynamicResource Loc.Identify}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </DockPanel>
         </Border>
       </Grid>
     </Border>

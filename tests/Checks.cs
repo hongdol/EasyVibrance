@@ -474,12 +474,13 @@ namespace EasyVibrance
                 Assert(model.selectedGame==1,"select game");
                 var looks=view.Find<System.Windows.Controls.ListBox>("Looks");
                 var actions=view.Find<System.Windows.Controls.WrapPanel>("Actions");
+                var confirm=view.Find<System.Windows.Controls.Button>("EditorSubmit");
                 Click(view.Find<System.Windows.Controls.Button>("Duplicate"));
-                Click((System.Windows.Controls.Button)actions.Children[0]);
+                Click(confirm);
                 Assert(looks.Items.Count==2 && model.Current.selected==1,"duplicate via UI");
                 Click(view.Find<System.Windows.Controls.Button>("Bind"));
-                Click((System.Windows.Controls.Button)actions.Children[0]);
-                Click((System.Windows.Controls.Button)actions.Children[1]);
+                Click(view.Find<System.Windows.Controls.Button>("ClearPresetKey"));
+                Click(confirm);
                 Assert(model.Current.Active.Shortcut==Keys.None,"remove assignment");
                 view.LoadShare(()=>Bundle.From(model.games[0],true));
                 Shot(view,"import");
@@ -501,6 +502,7 @@ namespace EasyVibrance
                     DiagnosticChecks.Tooltips(view);
                     DiagnosticChecks.GameLayout(view,code,name=>Shot(view,name));
                     view.CheckUpdateView(code,name=>Shot(view,name));
+                    view.CheckPresetEditors(code,temp,name=>Shot(view,name));
                     Click(view.Find<System.Windows.Controls.Button>("Settings"));
                     Shot(view,"settings-"+code);
                     var settingsPanel=view.Find<System.Windows.Controls.Border>("SettingsPanel");
@@ -511,17 +513,14 @@ namespace EasyVibrance
                     Click(view.Find<System.Windows.Controls.Button>("CancelSettings"));
                 }
                 var screen = view.Find<System.Windows.Controls.Button>("Screen");
-                var fields = view.Find<System.Windows.Controls.StackPanel>("Fields");
                 Click(screen);
-                var modes = (System.Windows.Controls.Primitives.UniformGrid)fields.Children[1];
-                Click((System.Windows.Controls.Button)modes.Children[1]);
+                view.Find<System.Windows.Controls.RadioButton>("AllDisplays").IsChecked=true;
                 Shot(view,"monitors");
-                Click((System.Windows.Controls.Button)actions.Children[1]);
+                Click(view.Find<System.Windows.Controls.Button>("EditorCancel"));
                 Assert(model.Current.Active.monitors.mode==MonitorPlan.Primary, "cancel monitor edits");
                 Click(screen);
-                modes = (System.Windows.Controls.Primitives.UniformGrid)fields.Children[1];
-                Click((System.Windows.Controls.Button)modes.Children[1]);
-                Click((System.Windows.Controls.Button)actions.Children[2]);
+                view.Find<System.Windows.Controls.RadioButton>("AllDisplays").IsChecked=true;
+                Click(confirm);
                 Assert(Library.Open(temp).Current.Active.monitors.mode==MonitorPlan.All, "save all monitors via UI");
                 for(int i=0;i<4;i++) model.Configure(null,"Test game "+i,"Game"+i);
                 model.selectedGame=1;

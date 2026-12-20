@@ -109,11 +109,18 @@ namespace EasyVibrance
             Click("Minimize", () => Window.WindowState = WindowState.Minimized);
             SetUpSettings();
             SetUpGameEditor();
+            SetUpPresetEditors();
             Click("EditorClose", CloseDialog);
             Click("EditorCancel", CloseDialog);
             Click("EditorSubmit", () => {
                 if (page==DialogPage.Game) TryAction(SaveGame);
                 else if (page==DialogPage.Update) UpdateAction();
+                else if (commitPreset!=null && Btn("EditorSubmit").IsEnabled) TryAction(() => {
+                    commitPreset();
+                    CloseDialog();
+                    DrawLooks();
+                    Changed();
+                });
             });
             Click("Update", Updates);
             var quickLanguage = Find<ComboBox>("Language");
