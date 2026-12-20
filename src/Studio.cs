@@ -194,7 +194,7 @@ namespace EasyVibrance
                     QueueSave();
                 };
                 box.GotKeyboardFocus+=(s,e)=>box.SelectAll();
-                box.LostKeyboardFocus+=(s,e)=>CommitValue(i);
+                box.LostKeyboardFocus+=(s,e)=>{ if (box==inputs[i]) CommitValue(i); };
                 box.PreviewKeyDown+=(s,e)=>{
                     if(e.Key==Key.Escape) DisplayValue(i);
                     else if(e.Key==Key.Enter) CommitValue(i);

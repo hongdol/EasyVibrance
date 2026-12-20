@@ -191,28 +191,32 @@ namespace EasyVibrance
             finally { Dispose(); }
         }
 
-        internal static void Watch(string[] args, Func<MonitorInfo[]> connected)
+        // The recovery path and the isolated Windows process test share the
+        // same lifetime check. A broken pipe must never count as a clean release.
+        internal static bool WaitForOwner(string[] args)
         {
-            if (args.Length != 3 || !Int32.TryParse(args[1], out int pid) ||
-                !Guid.TryParseExact(args[2], "N", out _)) return;
+            if (args.Length!=3 || !Int32.TryParse(args[1],out int pid) ||
+                !Guid.TryParseExact(args[2],"N",out _)) return false;
+            using (var owner=Process.GetProcessById(pid))
+            {
+                if (owner.Handle==IntPtr.Zero || owner.HasExited) return false;
+                using (var pipe=new NamedPipeClientStream(".",ReadyPrefix+args[2],PipeDirection.In))
+                {
+                    pipe.Connect(4000);
+                    try { if (pipe.ReadByte()==Retire) return false; }
+                    catch (IOException) { }
+                }
+                owner.WaitForExit();
+                while (!owner.HasExited) Thread.Sleep(150);
+                return true;
+            }
+        }
+
+        internal static void Watch(string[] args,Func<MonitorInfo[]> connected)
+        {
             try
             {
-                using (var owner = Process.GetProcessById(pid))
-                {
-                    if (owner.Handle == IntPtr.Zero || owner.HasExited) return;
-                    using (var pipe=new NamedPipeClientStream(".",ReadyPrefix+args[2],PipeDirection.In))
-                    {
-                        pipe.Connect(4000);
-                        // Only an explicit clean release is permission to stop.
-                        // EOF or a broken pipe still requires the normal crash recovery path.
-                        try { if (pipe.ReadByte()==Retire) return; }
-                        catch (IOException) { }
-                    }
-                    owner.WaitForExit();
-                    // Confirm termination before taking ownership of any display.
-                    while (!owner.HasExited) Thread.Sleep(150);
-                }
-                if (connected==null) return; // Wait-only test child never reads the system journal.
+                if (!WaitForOwner(args)) return;
                 // A new instance may already have taken over recovery.
                 using (var gate = Acquire(0))
                 {

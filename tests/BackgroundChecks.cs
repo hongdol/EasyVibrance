@@ -41,6 +41,30 @@ namespace EasyVibrance
         [DllImport("kernel32.dll",SetLastError=true)]
         static extern bool QueryProcessCycleTime(IntPtr handle,out ulong cycles);
 
+        [DllImport("kernel32.dll",EntryPoint="K32QueryWorkingSet")]
+        static extern bool QueryWorkingSet(IntPtr process,IntPtr buffer,int size);
+
+        // Shared DLLs can be counted twice across an app and its watcher.
+        // Count only resident pages with PSAPI_WORKING_SET_BLOCK.Shared clear.
+        static string PrivateResident(Process[] processes)
+        {
+            long pages=0;
+            foreach (var p in processes)
+            {
+                int bytes=checked((int)(p.WorkingSet64/Environment.SystemPageSize+4096)*IntPtr.Size);
+                var buffer=Marshal.AllocHGlobal(bytes);
+                try
+                {
+                    if (!QueryWorkingSet(p.Handle,buffer,bytes)) return "N/A";
+                    int count=Marshal.ReadIntPtr(buffer).ToInt32();
+                    for (int i=1;i<=count;i++)
+                        if ((Marshal.ReadIntPtr(buffer,i*IntPtr.Size).ToInt64() & 0x100)==0) pages++;
+                }
+                finally { Marshal.FreeHGlobal(buffer); }
+            }
+            return (pages*Environment.SystemPageSize/1048576d).ToString("F2",CultureInfo.InvariantCulture);
+        }
+
         static void Pump(int ms)
         {
             var frame=new DispatcherFrame();
@@ -81,6 +105,12 @@ namespace EasyVibrance
             view.HideToTray();
             view.Show();
             Assert(view.Root==tree && !view.releaseView.IsEnabled,"quick return cancels release");
+            view.inputs[2].Text="1.";
+            view.HideToTray();
+            view.ReleaseHiddenResources();
+            view.Show();
+            Assert(view.inputs[2].Text=="1.","uncommitted numeric text survives hiding");
+            view.DisplayValue(2);
             view.AddLook(false);
             view.PresetInput.Text="unsaved draft";
             view.HideToTray();
@@ -92,7 +122,7 @@ namespace EasyVibrance
             view.ReleaseHiddenResources();
         }
 
-        internal static void MeasureBackground(string file,int host)
+        internal static void MeasureBackground(string file,int host,bool windowOnly)
         {
             var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
             var model=new Library { minimizeOnStart=true,autoUpdates=false };
@@ -143,15 +173,33 @@ namespace EasyVibrance
                         cpu=Cpu()-cpu;
                         foreach (var p in processes) p.Refresh();
                         Console.WriteLine(String.Format(CultureInfo.InvariantCulture,
-                            "EV_BENCH {0} seconds={1:F2} processes={2} CPUms={3:F3} CPUpercent={4:F4} Mcycles={5:F3} WSsumMiB={6:F2} privateMiB={7:F2} timer={8} pidReads={9} guardChecks={10} driverReads={11} driverWrites={12} gen0={13}",
+                            "EV_BENCH {0} seconds={1:F2} processes={2} CPUms={3:F3} CPUpercent={4:F4} Mcycles={5:F3} WSsumMiB={6:F2} privateMiB={7:F2} timer={8} pidReads={9} guardChecks={10} driverReads={11} driverWrites={12} gen0={13} residentPrivateMiB={14}",
                             label,elapsed.Elapsed.TotalSeconds,processes.Length,cpu,100*cpu/elapsed.Elapsed.TotalMilliseconds/Environment.ProcessorCount,
                             cycles/1e6,processes.Sum(p=>p.WorkingSet64)/1048576d,processes.Sum(p=>p.PrivateMemorySize64)/1048576d,
-                            ticks,reads,checks,driver.reads+driver.colorReads-samples,driver.writes+driver.boosts-writes,GC.CollectionCount(0)-gen0));
+                            ticks,reads,checks,driver.reads+driver.colorReads-samples,driver.writes+driver.boosts-writes,GC.CollectionCount(0)-gen0,PrivateResident(processes)));
                         Assert(!view.Window.IsVisible && !view.idle.IsEnabled && view.transitions.Count==0,"no background animations "+label);
                         if (label!="switch") Assert(driver.reads+driver.colorReads==samples && driver.writes+driver.boosts==writes,
                             "no steady driver traffic "+label);
                     }
                     Pump(1600);
+                    if (windowOnly)
+                    {
+                        Sample("cold",()=>Pump(5000));
+                        view.Window.ShowActivated=false;
+                        view.Window.ShowInTaskbar=false;
+                        view.Show();
+                        Pump(1500);
+                        self.Refresh();
+                        Console.WriteLine("EV_BENCH visible WSsumMiB={0:F2} privateMiB={1:F2} residentPrivateMiB={2}",
+                            self.WorkingSet64/1048576d,self.PrivateMemorySize64/1048576d,PrivateResident(new[]{self}));
+                        view.HideToTray();
+                        Pump(7300);
+                        Assert(view.Root==null && !guard.Alive(),"window-only release without game or watcher");
+                        Sample("window-only",()=>Pump(10000));
+                        view.Quit();
+                        app.Shutdown();
+                        return;
+                    }
                     Sample("tray",()=>Pump(15000));
                     game.process=target.ProcessName;
                     view.TrackForeground();
@@ -190,10 +238,11 @@ namespace EasyVibrance
                     var released=HideAndObserve(view);
                     using (var child=Process.GetProcessById(guard.WatcherProcess.Id))
                     {
+                        Assert(child.Handle!=IntPtr.Zero,"observe watcher through exit");
                         Pump(7300);
                         Assert(view.Root==null && view.Window.Content==null && !view.releaseView.IsEnabled,
                             "tray timeout releases the visual tree");
-                        Assert(view.output.WaitIdle(3000) && !guard.Alive() && child.WaitForExit(3000),
+                        Assert(view.output.WaitIdle(3000) && !guard.Alive() && child.WaitForExit(3000) && child.ExitCode==0,
                             "idle watcher exits after verified restore");
                     }
                     Sample("hidden",()=>Pump(10000));
@@ -205,6 +254,7 @@ namespace EasyVibrance
                     self.Refresh();
                     Console.WriteLine("EV_BENCH treeAlive={0} afterGCMiB={1:F2} privateAfterGCMiB={2:F2}",
                         released.IsAlive,self.WorkingSet64/1048576d,self.PrivateMemorySize64/1048576d);
+                    Assert(!released.IsAlive,"dashboard is collectable after hiding");
                     CheckReopen(view,originalHandle);
                     game.process=target.ProcessName;
                     view.TrackForeground();

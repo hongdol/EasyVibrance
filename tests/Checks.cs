@@ -251,9 +251,22 @@ namespace EasyVibrance
         {
             if (args.Length > 0 && args[0]=="--watch")
             {
-                RecoveryGuard.Watch(args,Environment.GetEnvironmentVariable("EV_CHECKS_WAIT_ONLY")=="1"
-                    ? null : new Func<MonitorInfo[]>(MonitorInfo.Connected));
+                if (Environment.GetEnvironmentVariable("EV_CHECKS_WAIT_ONLY")=="1")
+                    return RecoveryGuard.WaitForOwner(args) ? 42 : 0;
+                RecoveryGuard.Watch(args,MonitorInfo.Connected);
                 return 0;
+            }
+            if (args.Length==1 && args[0]=="guard-owner")
+            {
+                Environment.SetEnvironmentVariable("EV_CHECKS_WAIT_ONLY","1");
+                var guard=new RecoveryGuard();
+                if (!guard.Ensure()) return 1;
+                Console.WriteLine(guard.WatcherProcess.Id);
+                Console.Out.Flush();
+                // End this isolated process without disposing its control pipe.
+                Console.ReadLine();
+                GC.KeepAlive(guard);
+                Environment.Exit(0);
             }
             string scratch = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Guid.NewGuid() + ".json");
             Application.EnableVisualStyles();
@@ -276,9 +289,9 @@ namespace EasyVibrance
                     HardwareChecks.Run(args[1]);
                     return 0;
                 }
-                if (args.Length==2 && args[0]=="background")
+                if (args.Length==2 && (args[0]=="background" || args[0]=="window-only"))
                 {
-                    Dashboard.MeasureBackground(scratch,Int32.Parse(args[1]));
+                    Dashboard.MeasureBackground(scratch,Int32.Parse(args[1]),args[0]=="window-only");
                     return 0;
                 }
                 if (args.Contains("tray-start"))
@@ -291,6 +304,7 @@ namespace EasyVibrance
                     Preview(scratch);
                     return 0;
                 }
+                RecoveryChecks.OwnerExit();
                 DiagnosticChecks.Log(scratch);
                 CheckAmd();
                 ListChecks.Placement();

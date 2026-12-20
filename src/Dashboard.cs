@@ -82,18 +82,19 @@ namespace EasyVibrance
             Window.PreviewKeyDown+=(s,e)=>{
                 if (Root==null) return;
                 KeyDown(s,e);
-                if (e.Key==Key.Escape)
+                if (e.Key==Key.Escape && (GameDrag?.Dragging==true || PresetDrag?.Dragging==true))
                 {
                     GameDrag?.Cancel();
                     PresetDrag?.Cancel();
+                    e.Handled=true;
                 }
             };
             Window.DragOver += (s,e) => {
-                e.Effects = !InDialog && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Effects = Root!=null && !InDialog && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
                 e.Handled = true;
             };
             Window.Drop += (s,e) => {
-                if (!InDialog && e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length == 1)
+                if (Root!=null && !InDialog && e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length == 1)
                     LoadShare(() => Bundle.Read(files[0]));
             };
 
@@ -118,7 +119,7 @@ namespace EasyVibrance
             games = Find<ListBox>("Games");
             looks = Find<ListBox>("Looks");
             games.SelectionChanged += (s,e) => {
-                if (updating || games.SelectedIndex < 0) return;
+                if (s!=games || updating || games.SelectedIndex < 0) return;
                 AppLog.Step("game.select");
                 data.selectedGame = games.SelectedIndex;
                 DrawLooks();
@@ -127,7 +128,7 @@ namespace EasyVibrance
             GameDrag=new RowDrag(this,games);
             PresetDrag=new RowDrag(this,looks);
             looks.SelectionChanged += (s,e) => {
-                if (!updating && looks.SelectedIndex >= 0) Choose(data.Current, looks.SelectedIndex);
+                if (s==looks && !updating && looks.SelectedIndex >= 0) Choose(data.Current, looks.SelectedIndex);
             };
             Find<Grid>("Header").MouseLeftButtonDown += (s,e) => {
                 if (e.ButtonState == MouseButtonState.Pressed) Window.DragMove();
@@ -208,7 +209,11 @@ namespace EasyVibrance
             bool wasActive=session.Active;
             string name=data.games.Count>0 && (session.Enabled || updateCheck!=null) ? front.Read() : null;
             session.Track(name,force);
-            if (wasActive && !session.Active) ScheduleRelease();
+            if (wasActive && !session.Active)
+            {
+                checkWatcher=true;
+                ScheduleRelease();
+            }
             // WinEvent is the fast path. Keep the original 250 ms fallback
             // during play, update checks and when Windows refuses the hook.
             int ms=watcher!=null && watcher.Connected && !session.Active && updateCheck==null ? 2000 : 250;

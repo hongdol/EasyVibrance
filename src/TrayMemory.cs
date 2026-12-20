@@ -16,6 +16,8 @@ namespace EasyVibrance
             Interval=TimeSpan.FromSeconds(6)
         };
 
+        bool checkWatcher;
+
         void ScheduleRelease()
         {
             releaseView.Stop();
@@ -28,7 +30,12 @@ namespace EasyVibrance
             if (disposed || Window.IsVisible || trayPanel!=null || session?.Active==true) return;
             // Don't restart the guard on every Alt+Tab. Its owner also checks
             // for pending work and journal entries before accepting this request.
-            if (!GameRunning()) output.ReleaseIdleWatcher();
+            // Opening and hiding the window alone should not enumerate processes.
+            if (checkWatcher && !GameRunning())
+            {
+                checkWatcher=false;
+                output.ReleaseIdleWatcher();
+            }
             if (Root==null || InDialog || unsaved || updating || data.NeedsReview) return;
             if (data.Current!=null)
                 for (int i=0;i<inputs.Length;i++)

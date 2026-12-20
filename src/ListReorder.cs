@@ -94,6 +94,7 @@ namespace EasyVibrance
                 };
             }
 
+            internal bool Dragging => from>=0;
             bool Valid => from>=0 && from<list.Items.Count && row==list.Items[from] &&
                 !view.InDialog && !view.disposed && list.IsVisible;
             bool Inside(Point p) => p.X>=0 && p.Y>=0 && p.X<list.ActualWidth && p.Y<list.ActualHeight;

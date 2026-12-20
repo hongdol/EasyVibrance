@@ -34,6 +34,32 @@ namespace EasyVibrance
             public void Dispose() { }
         }
 
+        internal static void OwnerExit()
+        {
+            var start=new System.Diagnostics.ProcessStartInfo {
+                FileName=typeof(RecoveryChecks).Assembly.Location,Arguments="guard-owner",
+                UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
+            };
+            using (var owner=System.Diagnostics.Process.Start(start))
+            {
+                try
+                {
+                    var ready=owner.StandardOutput.ReadLineAsync();
+                    if (!ready.Wait(10000) || !Int32.TryParse(ready.Result,out int id))
+                        throw new Exception("guard fixture startup");
+                    using (var watcher=System.Diagnostics.Process.GetProcessById(id))
+                    {
+                        Assert(watcher.Handle!=IntPtr.Zero && !watcher.HasExited,"guard attached before owner exit");
+                        owner.StandardInput.WriteLine();
+                        owner.StandardInput.Flush();
+                        Assert(owner.WaitForExit(5000) && watcher.WaitForExit(5000) && watcher.ExitCode==42,
+                            "owner exit without release reaches recovery, never the idle path");
+                    }
+                }
+                finally { owner.StandardInput.Close(); }
+            }
+        }
+
         internal static void Run(string scratch)
         {
             string file = scratch + ".recovery";
