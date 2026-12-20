@@ -27,7 +27,13 @@ jobs:
       - name: Build and test Windows x64
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME.Substring(1) } else { '1.0.0' }
+          $version = (Get-Content -LiteralPath VERSION -Raw -Encoding ASCII).Trim()
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Tag must match VERSION (v$version)"
+          }
+          if ($env:GITHUB_REF_NAME -like 'release/*' -and $env:GITHUB_REF_NAME -cne "release/$version") {
+            throw "Release branch must match VERSION (release/$version)"
+          }
           ./build.ps1 -Version $version -Test
           ./build.ps1 -Version $version -Preview
           ./tools/Measure-Game.ps1 -SelfTest

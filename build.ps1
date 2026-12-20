@@ -3,12 +3,15 @@ param(
     [switch]$Preview,
     [switch]$Staging,
     [switch]$VerifyUpdate,
-    [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')]
-    [string]$Version = '1.0.0'
+    [string]$Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw -Encoding ASCII).Trim()
 )
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
+    if ($Version -notmatch '\A(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\z') {
+        throw 'Expected a stable MAJOR.MINOR.PATCH version'
+    }
+    if ($Version.Split('.') | Where-Object { [int]$_ -gt 65534 }) { throw 'Version component exceeds 65534' }
     $destination = if ($Test -or $Preview) { 'out/tests' } elseif ($Staging) { 'out/staging' } else { 'out/EasyVibrance' }
     New-Item -ItemType Directory -Force -Path $destination,packages | Out-Null
     $dependencies = @{
@@ -37,7 +40,6 @@ try {
         '/resource:src/Studio.xaml,Studio.xaml','/resource:assets/EasyVibrance.png,EasyVibrance.png')
     $params += Get-ChildItem assets/links/*.png | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
     $assemblyVersion = "$Version.0"
-    if ($Version.Split('.') | Where-Object { [int]$_ -gt 65534 }) { throw 'Version component exceeds 65534' }
     @(
         "[assembly: System.Reflection.AssemblyVersion(`"$assemblyVersion`")]",
         "[assembly: System.Reflection.AssemblyFileVersion(`"$assemblyVersion`")]"
