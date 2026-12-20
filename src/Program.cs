@@ -19,6 +19,13 @@ namespace EasyVibrance
         {
             app.ShutdownMode=System.Windows.ShutdownMode.OnMainWindowClose;
             app.MainWindow=view.Window;
+            app.DispatcherUnhandledException+=(s,e)=>AppLog.Fatal("ui.dispatcher",e.Exception);
+            System.Windows.EventManager.RegisterClassHandler(typeof(System.Windows.FrameworkElement),
+                System.Windows.Controls.ToolTipService.ToolTipOpeningEvent,
+                new System.Windows.Controls.ToolTipEventHandler((s,e)=>{
+                    var owner=(System.Windows.FrameworkElement)s;
+                    AppLog.Step("tooltip."+owner.GetType().Name+"."+owner.Name);
+                }),true);
             if (view.StartInTray)
             {
                 // Initialize the tray and hotkey window without flashing or stealing focus.
@@ -30,6 +37,15 @@ namespace EasyVibrance
 
         [STAThread]
         static void Main(string[] args)
+        {
+            string mode=args.Length==0 ? "" : args[0];
+            AppLog.Start(mode=="--watch" ? "watch" : mode=="--install" ? "install" :
+                mode=="--update-probe" ? "probe" : "app");
+            try { Launch(args); }
+            finally { AppLog.Stop(); }
+        }
+
+        static void Launch(string[] args)
         {
             if (args.Length > 0 && args[0] == "--watch")
             {
@@ -56,10 +72,11 @@ namespace EasyVibrance
                         check.Root.Measure(new System.Windows.Size(1144,744));
                         check.Root.Arrange(new System.Windows.Rect(0,0,1144,744));
                         check.Root.UpdateLayout();
+                        check.CreateHint(T("Settings"));
                     }
                     Assembly.Load("NvAPIWrapper");
                 }
-                catch (Exception) { Environment.ExitCode=1; }
+                catch (Exception e) { AppLog.Error("update.probe",e); Environment.ExitCode=1; }
                 return;
             }
             using (var gate = RecoveryGuard.Acquire(2000))
@@ -93,7 +110,16 @@ namespace EasyVibrance
                     var app=new System.Windows.Application();
                     using (var view = new Dashboard(model, file, recovery: recovery))
                     {
-                        Run(app,view);
+                        AppLog.Step(view.StartInTray ? "startup.tray" : "startup.window");
+                        try { Run(app,view); }
+                        catch (Exception e)
+                        {
+                            // Never re-enter a failed WPF layout pass to show an error dialog.
+                            // Leaving the using block restores displays and releases the tray.
+                            AppLog.Fatal("ui.loop",e);
+                            Environment.ExitCode=1;
+                            return;
+                        }
                         if (view.PendingUpdate!=null && !File.Exists(RecoveryGuard.Journal))
                         {
                             try
@@ -101,13 +127,16 @@ namespace EasyVibrance
                                 if (!Installer.Launch(view.PendingUpdate,view.RestartNow))
                                     Dashboard.Notice(T("InstallFailed"));
                             }
-                            catch (Exception) { Dashboard.Notice(T("InstallFailed")); }
+                            catch (Exception e) { AppLog.Error("update.launch",e); Dashboard.Notice(T("InstallFailed")); }
                         }
                     }
                 }
                 catch (Exception e)
                 {
-                    Dashboard.Notice(e.Message + Environment.NewLine + source);
+                    AppLog.Fatal("startup",e);
+                    Environment.ExitCode=1;
+                    try { Dashboard.Notice(e.Message + Environment.NewLine + source); }
+                    catch (Exception notice) { AppLog.Fatal("startup.notice",notice); }
                 }
                 finally { gate.ReleaseMutex(); }
             }

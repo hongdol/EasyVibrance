@@ -42,7 +42,10 @@ namespace EasyVibrance
         Button Btn(string name) => Find<Button>(name);
         TextBlock Label(string name) => Find<TextBlock>(name);
         CheckBox Switch(string name) => Find<CheckBox>(name);
-        void Click(string name, Action action) => Btn(name).Click += (s,e) => action();
+        void Click(string name, Action action) => Btn(name).Click += (s,e) => {
+            AppLog.Step("button."+name);
+            action();
+        };
         static Stream Resource(string name) => Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
         static SolidColorBrush ColorOf(string hex)
         {
@@ -88,6 +91,7 @@ namespace EasyVibrance
             looks = Find<ListBox>("Looks");
             games.SelectionChanged += (s,e) => {
                 if (updating || games.SelectedIndex < 0) return;
+                AppLog.Step("game.select");
                 data.selectedGame = games.SelectedIndex;
                 DrawLooks();
                 Save();
@@ -159,6 +163,7 @@ namespace EasyVibrance
 
         void Show()
         {
+            AppLog.Step("window.open");
             Window.Show();
             Window.WindowState = WindowState.Normal;
             if (!preview) Window.Activate();
@@ -241,6 +246,7 @@ namespace EasyVibrance
                 var game = session.Switch(front.Read(), wp.ToInt32(), lp);
                 if (game != null)
                 {
+                    AppLog.Step("preset.hotkey");
                     if (game == data.Current) DrawLooks();
                     QueueSave();
                 }
@@ -259,6 +265,7 @@ namespace EasyVibrance
         void Choose(Game game, int index)
         {
             if (index < 0 || index == game.selected) return;
+            AppLog.Step("preset.select");
             game.selected = index;
             if (game == data.Current) DrawLooks();
             Changed();
@@ -298,18 +305,21 @@ namespace EasyVibrance
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
             {
+                AppLog.Error("profile.save",e);
                 unsaved = true;
                 Warn(T("SaveFailed", e.Message));
             }
         }
         void Quit()
         {
+            AppLog.Step("app.quit");
             quitting = true;
             Window.Close();
         }
         void HideToTray()
         {
             if (unsaved) Save();
+            AppLog.Step("window.hide");
             Window.Hide();
         }
 

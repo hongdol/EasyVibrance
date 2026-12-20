@@ -242,6 +242,7 @@ namespace EasyVibrance
                     Preview(scratch);
                     return 0;
                 }
+                DiagnosticChecks.Log(scratch);
                 CheckAmd();
                 ListChecks.Placement();
                 UpdateChecks.Run(scratch);
@@ -409,6 +410,7 @@ namespace EasyVibrance
                 view.Window.ShowActivated=false;
                 view.Window.Show();
                 Shot(view,"preview");
+                DiagnosticChecks.Tooltips(view);
                 var sliders=view.Find<System.Windows.Controls.Primitives.UniformGrid>("Sliders");
                 var gamma=(System.Windows.Controls.CheckBox)((System.Windows.Controls.Grid)sliders.Children[2]).Children[4];
                 gamma.IsChecked=false;
@@ -453,6 +455,7 @@ namespace EasyVibrance
                     Assert((string)save.Content == Locale.ForLanguage("Save",i), "save in chosen language");
                     Click(save);
                     Shot(view,"preview-" + Locale.Codes[i]);
+                    DiagnosticChecks.Tooltips(view);
                     Assert(Library.Open(temp).language == Locale.Codes[i] && model.Current.Active.name == saveName &&
                         (string)view.Find<System.Windows.Controls.Button>("Reset").Content == Locale.T("Reset") &&
                         view.Find<System.Windows.Controls.TextBlock>("Chord").Text == Locale.T("Unbound"), "live language switch");
@@ -507,12 +510,7 @@ namespace EasyVibrance
                 Assert(actions.Children.Count==2 && !actions.Children[1].IsVisible,"updater does not offer unverified installs");
                 Click(view.Find<System.Windows.Controls.Button>("Cancel"));
                 view.Import();
-                view.PickFile(".evpreset",null,_=>{});
-                var frame=new System.Windows.Threading.DispatcherFrame();
-                var timer=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(150) };
-                timer.Tick+=(s,e)=>{ timer.Stop(); frame.Continue=false; };
-                timer.Start();
-                System.Windows.Threading.Dispatcher.PushFrame(frame);
+                DiagnosticChecks.Picker(view,temp);
                 Shot(view,"picker");
                 ListChecks.Lifetime(view);
             }

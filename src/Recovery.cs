@@ -84,7 +84,7 @@ namespace EasyVibrance
                 return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
-                e is InvalidOperationException || e is System.Security.SecurityException) { return false; }
+                e is InvalidOperationException || e is System.Security.SecurityException) { AppLog.Error("recovery.save",e); return false; }
         }
 
         internal void RestoreConnected(IEnumerable<MonitorInfo> monitors)
@@ -98,7 +98,7 @@ namespace EasyVibrance
                     using (var output = new Output(monitor.Id, new DisplayDriver(monitor.Device), this, _ => { }))
                         output.Reset();
                 }
-                catch (Exception) { } // Preserve this entry and try the remaining panels.
+                catch (Exception e) { AppLog.Error("recovery.restore",e); } // Preserve this entry and try the remaining panels.
             }
         }
     }
@@ -198,7 +198,7 @@ namespace EasyVibrance
                     finally { gate.ReleaseMutex(); }
                 }
             }
-            catch (Exception) { } // Leave unfinished work for the next launch.
+            catch (Exception e) { AppLog.Error("recovery.watch",e); } // Leave unfinished work for the next launch.
         }
 
         public void Dispose() => watcher?.Dispose();

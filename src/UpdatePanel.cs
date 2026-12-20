@@ -104,8 +104,9 @@ namespace EasyVibrance
                 {
                     if (!disposed && !source.IsCancellationRequested) UpdateStatus(T("Unpublished"));
                 }
-                catch (Exception)
+                catch (Exception e)
                 {
+                    if (!source.IsCancellationRequested) AppLog.Error("update.check",e);
                     if (!disposed && !source.IsCancellationRequested) UpdateStatus(T("UpdateFailed"));
                     delay=60;
                 }

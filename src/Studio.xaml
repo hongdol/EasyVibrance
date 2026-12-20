@@ -8,7 +8,8 @@
       <Setter Property="Foreground" Value="#E8EAFB"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip">
         <Border Background="#232A3A" BorderBrush="#454E6B" BorderThickness="1" CornerRadius="8" Padding="12,8" MaxWidth="480">
-          <ContentPresenter TextBlock.TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
+                     Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="300"/>
         </Border>
       </ControlTemplate></Setter.Value></Setter>
     </Style>

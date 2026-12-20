@@ -152,7 +152,7 @@ namespace EasyVibrance
                     Assert(view.Window.IsVisible && !exited,"open from tray menu");
                     Lifetime(view);
                 }));
-                Program.Run(app,view);
+                DiagnosticChecks.RunWithDispatcherFault(app,view,file);
                 Assert(exited && timeout.IsEnabled,"tray exit stops the message loop");
                 timeout.Stop();
             }

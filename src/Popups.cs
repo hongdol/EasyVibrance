@@ -30,6 +30,16 @@ namespace EasyVibrance
             };
         }
 
+        // Tooltips are separate popups. Measuring the dashboard alone never
+        // expands their XAML, so validate the template during update probes too.
+        internal ToolTip CreateHint(string text)
+        {
+            var tip=new ToolTip { Style=(Style)Root.Resources[typeof(ToolTip)], Content=text };
+            tip.ApplyTemplate();
+            tip.Measure(new Size(480,Double.PositiveInfinity));
+            return tip;
+        }
+
         internal static bool Notice(string message, bool confirm=false)
         {
             var stack = new StackPanel { Margin=new Thickness(10) };
@@ -176,6 +186,7 @@ namespace EasyVibrance
 
         void OpenTray(System.Drawing.Point click)
         {
+            AppLog.Step("tray.open");
             var work=WF.Screen.FromPoint(click).WorkingArea;
             trayPanel?.Close();
             var panel=trayPanel=Floating(Root.Resources,new StackPanel(),350);

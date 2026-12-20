@@ -35,6 +35,7 @@ namespace EasyVibrance
 
             // Reuse the row and its icon. A reorder never activates a new
             // profile, binds keys or requests any display writes.
+            AppLog.Step(list==games ? "game.reorder" : "preset.reorder");
             var row=list.Items[from];
             updating=true;
             try

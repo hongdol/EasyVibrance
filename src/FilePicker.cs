@@ -102,26 +102,36 @@ namespace EasyVibrance
                 overwrite=null;
                 accept.Content=caption;
                 error.Text="";
+                // A tray callback or a test host may not install a WPF synchronization
+                // context. Return to the owning dispatcher for both success and failure.
+                var dispatcher=overlay.Dispatcher;
+                string folder=null, failure=null;
+                FileItem[] entries=null;
                 try
                 {
-                    string folder=Path.GetFullPath(Environment.ExpandEnvironmentVariables(path.Trim().Trim('"')));
-                    var entries=await Task.Run(()=>Directory.EnumerateDirectories(folder)
+                    folder=Path.GetFullPath(Environment.ExpandEnvironmentVariables(path.Trim().Trim('"')));
+                    entries=await Task.Run(()=>Directory.EnumerateDirectories(folder)
                         .OrderBy(x=>x,StringComparer.CurrentCultureIgnoreCase)
                         .Select(x=>new FileItem { File=x, Folder=true })
                         .Concat(Directory.EnumerateFiles(folder,"*"+extension)
                             .Where(x=>x.EndsWith(extension,StringComparison.OrdinalIgnoreCase))
                             .OrderBy(x=>x,StringComparer.CurrentCultureIgnoreCase)
-                            .Select(x=>new FileItem { File=x, Folder=false })).ToArray());
+                            .Select(x=>new FileItem { File=x, Folder=false })).ToArray()).ConfigureAwait(false);
+                }
+                catch(Exception ex)
+                {
+                    failure=ex.Message;
+                    AppLog.Error("picker.enumerate",ex);
+                }
+                if (dispatcher.HasShutdownStarted) return;
+                _=dispatcher.BeginInvoke(new Action(()=>{
                     if (generation!=request || overlay.Parent==null) return;
+                    if (failure!=null) { error.Text=failure; return; }
                     here=directory.Text=folder;
                     if (!save) name.Text="";
                     list.ItemsSource=entries;
                     accept.IsEnabled=true;
-                }
-                catch(Exception ex)
-                {
-                    if (generation==request) error.Text=ex.Message;
-                }
+                }));
             };
             Action<string,string> shortcut=(title,path)=>{
                 var button=new Button { Content=title, Height=30,Margin=new Thickness(0,0,5,0), Padding=new Thickness(9,0,9,0) };

@@ -152,7 +152,9 @@ namespace EasyVibrance
                     }
                     try
                     {
-                        if (devices != null) Rebuild(devices, epoch);
+                        if (devices != null) { AppLog.Step("display.reconnect"); Rebuild(devices, epoch); }
+                        if (restore) AppLog.Step("display.restore");
+                        if (request != null) AppLog.Step("display.apply");
                         if (restore && epoch == topology) group.Reset();
                         if (running == generation)
                         {
@@ -160,8 +162,9 @@ namespace EasyVibrance
                             else if (maintain && !restore) group.Maintain();
                         }
                     }
-                    catch (Exception)
+                    catch (Exception e)
                     {
+                        AppLog.Error("display.worker",e);
                         if (epoch == topology) group.Reset();
                         report(null, Locale.T("DisplayError"), true);
                     }

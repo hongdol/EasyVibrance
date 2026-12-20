@@ -282,6 +282,7 @@ namespace EasyVibrance
             }
             catch(Exception e)
             {
+                AppLog.Error("update.install",e);
                 if (root!=null)
                 {
                     try { File.WriteAllText(Failure(root),e.GetType().Name); }

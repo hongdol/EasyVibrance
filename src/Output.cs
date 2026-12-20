@@ -56,10 +56,14 @@ namespace EasyVibrance
             return ramp;
         }
 
-        void Report(string key)
+        void Report(string key,Exception error=null)
         {
             failed = true;
-            if (key != lastWarning) warn(T(key));
+            if (key != lastWarning)
+            {
+                AppLog.Error("display."+key,error);
+                warn(T(key));
+            }
             lastWarning = key;
         }
 
@@ -128,7 +132,7 @@ namespace EasyVibrance
                 }
                 if (Valid) Report("GammaMismatch");
             }
-            catch (Exception) { Report("GammaFailed"); }
+            catch (Exception e) { Report("GammaFailed",e); }
         }
 
         void ApplyColor(int boost)
@@ -161,7 +165,7 @@ namespace EasyVibrance
                 }
                 if (Valid) Report("ColorMismatch");
             }
-            catch (Exception) { Report("SaturationFailed"); }
+            catch (Exception e) { Report("SaturationFailed",e); }
         }
 
         public void Set(Look preset)
