@@ -119,14 +119,17 @@
           <Border x:Name="rail" Width="38" Height="22" CornerRadius="12" Background="#424B61">
             <Grid>
               <Border x:Name="accent" Background="#58E2C5" CornerRadius="12" Opacity="0"/>
-              <Ellipse x:Name="knob" Width="16" Height="16" Fill="#DBE1ED" Margin="3" HorizontalAlignment="Left"/>
+              <Grid x:Name="knob" Width="16" Height="16" Margin="3" HorizontalAlignment="Left">
+                <Ellipse Fill="#DBE1ED"/>
+                <Ellipse x:Name="ink" Fill="#112925" Opacity="0"/>
+              </Grid>
             </Grid>
           </Border>
         </StackPanel>
         <ControlTemplate.Triggers>
           <Trigger Property="IsChecked" Value="True">
             <Setter TargetName="accent" Property="Opacity" Value="1"/>
-            <Setter TargetName="knob" Property="Fill" Value="#112925"/><Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
+            <Setter TargetName="ink" Property="Opacity" Value="1"/><Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
           </Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
@@ -755,7 +758,10 @@
                         Background="#505871" CornerRadius="12" Width="44" Height="24">
                   <Grid>
                     <Border x:Name="accent" Background="#65E6CC" CornerRadius="12" Opacity="0"/>
-                    <Ellipse x:Name="knob" Width="16" Height="16" HorizontalAlignment="Left" Fill="#EDF0FA" Margin="4,0"/>
+                    <Grid x:Name="knob" Width="16" Height="16" HorizontalAlignment="Left" Margin="4,0">
+                      <Ellipse Fill="#EDF0FA"/>
+                      <Ellipse x:Name="ink" Fill="#123132" Opacity="0"/>
+                    </Grid>
                   </Grid>
                 </Border>
                 <ContentPresenter/>
@@ -764,7 +770,7 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="accent" Property="Opacity" Value="1"/>
-                <Setter TargetName="knob" Property="Fill" Value="#123132"/>
+                <Setter TargetName="ink" Property="Opacity" Value="1"/>
                 <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
               </Trigger>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="#202638"/></Trigger>

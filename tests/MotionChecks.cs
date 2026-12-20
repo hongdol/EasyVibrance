@@ -65,6 +65,15 @@ namespace EasyVibrance
                 toggle(1);
                 Assert(transitions.Keys.Any(k=>k.Item2==TranslateTransform.XProperty),"monitor knob slides");
                 Frames("switch",6);
+                toggle(1);
+                toggle(1);
+                DiagnosticChecks.WaitFor(()=>transitions.Count==0,"rapid switch reversals settle");
+                var row=(Grid)((Border)Find<StackPanel>("MonitorRows").Children[1]).Child;
+                var box=(CheckBox)row.Children[3];
+                var knob=(Grid)box.Template.FindName("knob",box);
+                Assert(box.IsChecked==true && knob.HorizontalAlignment==HorizontalAlignment.Right &&
+                    ((TranslateTransform)knob.RenderTransform).X==0 && ((UIElement)box.Template.FindName("ink",box)).Opacity==1,
+                    "settled knob position and contrast match the last input");
                 CloseDialog();
                 Assert(!InDialog && !editingMonitors && !shade.IsHitTestVisible,"closing releases input immediately");
                 Frames("close",5);

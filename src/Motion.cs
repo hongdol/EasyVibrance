@@ -116,7 +116,11 @@ namespace EasyVibrance
             var offset=item.RenderTransform as TranslateTransform;
             if (offset==null || offset.IsFrozen) item.RenderTransform=offset=new TranslateTransform();
             var axis=horizontal ? TranslateTransform.XProperty : TranslateTransform.YProperty;
-            Settle(offset,axis,delta+(double)offset.GetValue(axis),ms);
+            // Long moves across the monitor selector need a gentler start.
+            Play(offset,axis,new DoubleAnimation {
+                From=delta+(double)offset.GetValue(axis),Duration=Ms(ms),
+                EasingFunction=Math.Abs(delta)>60 ? new SineEase { EasingMode=EasingMode.EaseInOut } : Ease()
+            });
         }
 
         void DialogMotion(Border panel)
@@ -125,11 +129,11 @@ namespace EasyVibrance
             double start=shade.Opacity;
             StopMotion();
             shade.Opacity=panel==null ? 0 : 1;
-            if (panel==null) ScheduleIdle(); else idle.Stop();
+            if (panel==null) ScheduleIdle();
             if (!MotionAllowed) return;
             Fade(shade,start,panel==null ? 100 : 150);
             if (panel==null) return;
-            Fade(panel,.45,140);
+            Fade(panel,.88,125);
             Slide(panel,7,170);
         }
 
@@ -144,24 +148,32 @@ namespace EasyVibrance
             var box=args.OriginalSource as CheckBox;
             if (box==null || !box.IsVisible || !box.IsLoaded || !MotionAllowed) return;
             var rail=box.Template?.FindName("rail",box) as Border;
-            var knob=box.Template?.FindName("knob",box) as Ellipse;
+            var knob=box.Template?.FindName("knob",box) as Grid;
             if (rail==null || knob==null) return;
             bool on=box.IsChecked==true;
             double travel=rail.Width-rail.Height;
             Slide(knob,on ? -travel : travel,150,true);
             var accent=(Border)box.Template.FindName("accent",box);
-            Fade(accent,on ? 0 : 1,120);
+            var ink=(Ellipse)box.Template.FindName("ink",box);
+            // Keep the knob legible at both ends, including a mid-slide reversal.
+            double start=accent.HasAnimatedProperties ? accent.Opacity : on ? 0 : 1;
+            Fade(accent,start,120);
+            Fade(ink,start,120);
         }
 
         void WatchMenu(ComboBox menu)
         {
             menu.DropDownOpened+=(s,e)=>{
+                idle.Stop();
                 TurnArrow(menu,-1);
                 if (!MotionAllowed) return;
                 var popup=menu.Template.FindName("PART_Popup",menu) as Popup;
                 if (popup?.Child!=null) Fade(popup.Child,.45,110);
             };
-            menu.DropDownClosed+=(s,e)=>TurnArrow(menu,1);
+            menu.DropDownClosed+=(s,e)=>{
+                TurnArrow(menu,1);
+                ScheduleIdle();
+            };
         }
 
         void TurnArrow(ComboBox menu,int direction)
@@ -206,7 +218,7 @@ namespace EasyVibrance
         void ScheduleIdle()
         {
             idle.Stop();
-            if (!MotionAllowed || InDialog) return;
+            if (!MotionAllowed || InDialog || Find<ComboBox>("Language").IsDropDownOpen) return;
             lastInput=Environment.TickCount;
             idle.Start();
         }
