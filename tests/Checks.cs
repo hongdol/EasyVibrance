@@ -486,20 +486,33 @@ namespace EasyVibrance
                 Click((System.Windows.Controls.Button)actions.Children[1]);
                 Assert(model.Current.presets.Count==4 && looks.Items.Count==4 && Library.Open(temp).Current.presets.Count==4,"UI import and save");
                 var languages = view.Find<System.Windows.Controls.ListBox>("Languages");
-                var languageButton = view.Find<System.Windows.Controls.Button>("Language");
+                var settings = view.Find<System.Windows.Controls.Button>("Settings");
+                var language = view.Find<System.Windows.Controls.ComboBox>("Language");
                 var saveName = model.Current.Active.name;
-                Click(languageButton);
+                DiagnosticChecks.LanguageMenu(view,element=>Shot(element,"language-menu"));
+                foreach (int i in new[] { 1, 2, 3, 0 })
+                {
+                    language.SelectedIndex = i;
+                    Assert(model.language == Locale.Codes[i] && Library.Open(temp).language == Locale.Codes[i] &&
+                        (string)view.Find<System.Windows.Controls.Button>("Reset").Content == Locale.ForLanguage("Reset",i) &&
+                        model.Current.Active.name == saveName, "quick language applies and persists " + Locale.Codes[i]);
+                    Click(settings);
+                    Assert(languages.SelectedIndex == i, "settings reflects quick language");
+                    Click(view.Find<System.Windows.Controls.Button>("Cancel"));
+                }
+                Click(settings);
                 languages.SelectedIndex = 1;
                 Click(view.Find<System.Windows.Controls.Button>("Cancel"));
                 Assert(model.language == "ko" && Library.Open(temp).language == "ko", "cancel language change");
                 foreach (int i in new[] { 1, 2, 3, 0 })
                 {
-                    Click(languageButton);
+                    Click(settings);
                     languages.SelectedIndex = i;
                     Assert(actions.Children.Count==1,"settings has no quit action");
                     var save = (System.Windows.Controls.Button)actions.Children[0];
                     Assert((string)save.Content == Locale.ForLanguage("Save",i), "save in chosen language");
                     Click(save);
+                    Assert(language.SelectedIndex == i, "header reflects settings language");
                     Shot(view,"preview-" + Locale.Codes[i]);
                     DiagnosticChecks.Tooltips(view);
                     Click(view.Find<System.Windows.Controls.Button>("NewGame"));

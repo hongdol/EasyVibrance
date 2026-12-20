@@ -2,6 +2,7 @@
   "en": [
     "**Add games from running processes.** Search by executable name or window title, or browse for the game in the Windows file dialog.",
     "",
+    "- Choose a language from the globe menu. Your choice takes effect immediately and is saved automatically.",
     "- New installations start with an empty library. Existing games and presets are kept. You can remove the last game.",
     "- Identify games by their icons in the running process list and after adding them.",
     "- Leave the game name blank to fill it in automatically. Use This PC to find games on other drives.",
@@ -12,6 +13,7 @@
   "ko": [
     "**실행 중인 게임을 바로 추가할 수 있습니다.** 실행 파일 이름이나 창 제목으로 검색하세요. Windows 파일 선택 창에서 직접 찾아도 됩니다.",
     "",
+    "- 상단 지구본 메뉴에서 언어를 선택하면 바로 적용되고 자동으로 저장됩니다.",
     "- 처음 설치하면 빈 목록으로 시작합니다. 기존 게임과 프리셋은 유지되며 마지막 게임도 삭제할 수 있습니다.",
     "- 실행 중인 프로세스와 등록한 게임 목록에서 각 프로그램의 아이콘을 확인할 수 있습니다.",
     "- 게임 이름을 비우면 자동으로 정해집니다. 다른 드라이브에 설치한 게임은 ‘내 PC’에서 찾으세요.",
@@ -22,6 +24,7 @@
   "ja": [
     "**起動中のゲームを追加できます。** 実行ファイル名やウィンドウ名で検索するか、Windows のファイル選択画面から選んでください。",
     "",
+    "- 画面上部の地球アイコンのメニューで言語を選ぶと、すぐに反映され、自動で保存されます。",
     "- 初回は空の一覧から始まります。登録済みのゲームとプリセットは保持され、最後のゲームも削除できます。",
     "- 実行中のプロセスと登録したゲームの一覧に、各アプリのアイコンが表示されます。",
     "- ゲーム名は空欄にすると自動で設定されます。他のドライブは「PC」から開けます。",
@@ -32,6 +35,7 @@
   "ru": [
     "**Добавляйте запущенные игры.** Ищите их по имени файла или заголовку окна либо выберите файл в стандартном окне Windows.",
     "",
+    "- Выберите язык в меню со значком глобуса. Изменение вступит в силу сразу и сохранится автоматически.",
     "- При первом запуске список игр пуст. Существующие игры и пресеты сохраняются. Можно удалить и последнюю игру.",
     "- В списках запущенных процессов и добавленных игр теперь видны значки приложений.",
     "- Если оставить название игры пустым, оно заполнится автоматически. Другие диски доступны в разделе «Этот компьютер».",

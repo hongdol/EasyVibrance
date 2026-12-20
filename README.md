@@ -19,7 +19,7 @@
 
 ## Quick start
 
-EasyVibrance starts in Korean. Click **한국어** next to the globe, choose **English**, then click **Save**.
+EasyVibrance starts in Korean. Click **한국어** next to the globe, then choose **English**. Your choice is applied and saved immediately.
 
 1. Extract the entire [latest ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip) to a writable folder and run `EasyVibrance.exe`.
 2. Click **Add game**. Search **Running processes** or use **Browse for executable** to select the game’s `.exe`. Leave the name blank to use the automatic name.

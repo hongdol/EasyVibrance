@@ -251,15 +251,20 @@ namespace EasyVibrance
                 ScheduleCheck(1);
                 int selected = languages.SelectedIndex;
                 CloseDialog();
-                if (selected >= 0 && data.language != Locale.Codes[selected])
-                {
-                    data.language = Locale.Codes[selected];
-                    ApplyLanguage();
-                    DrawGames();
-                }
-                RefreshUpdateLanguage();
-                Save();
+                SavePreferences(selected);
             }, true);
+        }
+
+        void SavePreferences(int selected)
+        {
+            if (selected >= 0 && data.language != Locale.Codes[selected])
+            {
+                data.language = Locale.Codes[selected];
+                ApplyLanguage();
+                DrawGames();
+            }
+            RefreshUpdateLanguage();
+            Save();
         }
     }
 }

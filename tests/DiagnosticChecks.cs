@@ -106,6 +106,24 @@ namespace EasyVibrance
             Assert(ready(),message);
         }
 
+        internal static void LanguageMenu(Dashboard view, Action<FrameworkElement> shot)
+        {
+            var menu=view.Find<ComboBox>("Language");
+            Assert(menu.ItemsSource==Locale.Names && menu.SelectedIndex==0,
+                "header lists all native language names and starts in Korean");
+            var popup=(Popup)menu.Template.FindName("PART_Popup",menu);
+            var toggle=(ToggleButton)menu.Template.FindName("languageToggle",menu);
+            menu.IsDropDownOpen=true;
+            WaitFor(()=>toggle.IsChecked==true && popup.IsOpen && popup.Child.IsVisible && popup.Child.RenderSize.Height>0,
+                "globe opens the language dropdown");
+            Assert(view.Find<Grid>("Modal").Visibility==Visibility.Collapsed,
+                "language menu does not open settings");
+            shot((FrameworkElement)popup.Child);
+            menu.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(view.Window),
+                Environment.TickCount,Key.Escape) { RoutedEvent=Keyboard.KeyDownEvent });
+            Assert(!menu.IsDropDownOpen && menu.SelectedIndex==0,"escape dismisses without changing language");
+        }
+
         internal static void ProcessIcons(Dashboard view, string scratch, Action<string> shot)
         {
             using (var self=System.Diagnostics.Process.GetCurrentProcess())

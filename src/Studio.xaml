@@ -204,12 +204,67 @@
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <CheckBox x:Name="Enabled" Content="{DynamicResource Loc.AutoApply}" IsChecked="True"/>
       <Border Width="1" Height="22" Background="#353948" Margin="22,0,12,0"/>
-      <Button x:Name="Language" Height="34" Padding="12,0" Margin="0,0,8,0" ToolTip="{DynamicResource Loc.Language}">
-        <StackPanel Orientation="Horizontal">
-          <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE774;" VerticalAlignment="Center" Foreground="#B6A6FE" Margin="0,0,8,0"/>
-          <TextBlock x:Name="LanguageName" VerticalAlignment="Center"/>
-        </StackPanel>
-      </Button>
+      <ComboBox x:Name="Language" Height="34" Margin="0,0,8,0" IsSynchronizedWithCurrentItem="False"
+                ToolTip="{DynamicResource Loc.Language}" AutomationProperties.Name="{DynamicResource Loc.Language}"
+                Foreground="#E4E7F2" FontWeight="SemiBold" Cursor="Hand">
+        <ComboBox.Template>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton x:Name="languageToggle" Focusable="False" ClickMode="Press"
+                            IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="face" Background="#242A38" CornerRadius="8"/>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="face" Property="Background" Value="#424A65"/></Trigger>
+                      <Trigger Property="IsChecked" Value="True"><Setter TargetName="face" Property="Background" Value="#393257"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0" IsHitTestVisible="False">
+                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE774;" VerticalAlignment="Center" Foreground="#B6A6FE" Margin="0,0,8,0"/>
+                <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" VerticalAlignment="Center"/>
+                <Path x:Name="arrow" Data="M0,0 L4,4 8,0" Stroke="#C6CBE1" StrokeThickness="1.5"
+                      VerticalAlignment="Center" Margin="10,0,0,0" RenderTransformOrigin="0.5,0.5"/>
+              </StackPanel>
+              <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="5" AllowsTransparency="True"
+                     IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False">
+                <Border Width="158" Padding="6" CornerRadius="12" Background="#191F2F" BorderBrush="#46516A" BorderThickness="1">
+                  <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsDropDownOpen" Value="True">
+                <Setter TargetName="arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </ComboBox.Template>
+        <ComboBox.ItemContainerStyle>
+          <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#EBEEFF"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+              <Border x:Name="row" Background="Transparent" CornerRadius="8" Height="36" Padding="12,0">
+                <DockPanel>
+                  <Path x:Name="check" DockPanel.Dock="Right" Data="M0,5 L4,9 12,1" Stroke="#72EBD4" StrokeThickness="2"
+                        VerticalAlignment="Center" Visibility="Hidden"/>
+                  <ContentPresenter VerticalAlignment="Center"/>
+                </DockPanel>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                  <Setter TargetName="row" Property="Background" Value="#183238"/>
+                  <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+                  <Setter Property="Foreground" Value="#72EBD4"/>
+                </Trigger>
+                <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="row" Property="Background" Value="#393257"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+          </Style>
+        </ComboBox.ItemContainerStyle>
+      </ComboBox>
       <Button x:Name="Settings" ToolTip="{DynamicResource Loc.Settings}" Content="&#xE713;" Style="{StaticResource glyph}" Margin="0,0,12,0"/>
       <Button x:Name="Minimize" ToolTip="{DynamicResource Loc.Minimize}" Content="&#xE921;" Style="{StaticResource glyph}"/>
       <Button x:Name="Hide" ToolTip="{DynamicResource Loc.Hide}" Content="&#xE8BB;" Style="{StaticResource glyph}"/>

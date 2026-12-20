@@ -72,12 +72,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Save process picker screenshots with fixed examples
+      - name: Save UI screenshots with fixed examples
         if: github.ref_type == 'branch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: game-picker-preview
           path: |
+            out/tests/language-menu.png
+            out/tests/preview-ko.png
             out/tests/process-picker.png
             out/tests/registered-game.png
           if-no-files-found: error

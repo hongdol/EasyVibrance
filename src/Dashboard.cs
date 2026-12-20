@@ -108,7 +108,14 @@ namespace EasyVibrance
             Click("Minimize", () => Window.WindowState = WindowState.Minimized);
             Click("Settings", Settings);
             Click("Update", Updates);
-            Click("Language", Settings);
+            var quickLanguage = Find<ComboBox>("Language");
+            quickLanguage.ItemsSource = Locale.Names;
+            quickLanguage.PreviewMouseWheel += (s,e) => { if (!quickLanguage.IsDropDownOpen) e.Handled = true; };
+            quickLanguage.SelectionChanged += (s,e) => {
+                int selected = quickLanguage.SelectedIndex;
+                if (selected >= 0 && Locale.Codes[selected] != data.language)
+                    SavePreferences(selected);
+            };
             var languages = Find<ListBox>("Languages");
             languages.ItemsSource = Locale.Names;
             languages.SelectionChanged += (s,e) => {
@@ -155,7 +162,7 @@ namespace EasyVibrance
             Locale.Select(data.language);
             Root.Language = XmlLanguage.GetLanguage(Locale.Culture.Name);
             foreach (var key in Locale.ResourceKeys) Root.Resources["Loc." + key] = T(key);
-            Label("LanguageName").Text = Locale.NativeName;
+            Find<ComboBox>("Language").SelectedIndex = Array.IndexOf(Locale.Codes, data.language);
             foreach (var key in ColorKeys) Root.Resources["Input." + key] = T("ValueInput", T(key));
             looks.Tag = null; // Refresh cached shortcut labels without changing the selected preset.
         }
