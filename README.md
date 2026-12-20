@@ -1,6 +1,6 @@
 <h1 align="center">EasyVibrance</h1>
 
-<p align="center"><strong>English</strong> &nbsp;·&nbsp; <a href="README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a></p>
+<p align="center"><strong>English</strong> &nbsp;&nbsp; <a href="https://github.com/hongdol/EasyVibrance/blob/main/README.ko.md">한국어</a> &nbsp;&nbsp; <a href="https://github.com/hongdol/EasyVibrance/blob/main/README.ja.md">日本語</a> &nbsp;&nbsp; <a href="https://github.com/hongdol/EasyVibrance/blob/main/README.ru.md">Русский</a></p>
 
 <p align="center">
   <strong>Every game, your colors.</strong><br>
@@ -10,40 +10,56 @@
 <p align="center">
   <a href="https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-Download_ZIP-7258E8?style=for-the-badge&amp;labelColor=202639" alt="Download the latest ZIP for Windows x64"></a>
   <a href="https://github.com/hongdol/EasyVibrance/releases/latest"><img src="https://img.shields.io/github/v/release/hongdol/EasyVibrance?style=for-the-badge&amp;color=57E0C3&amp;labelColor=202639&amp;label=Release" alt="Latest release and changelog"></a>
+  <a href="https://github.com/hongdol/EasyVibrance/releases"><img src="https://img.shields.io/github/downloads/hongdol/EasyVibrance/total?style=for-the-badge&amp;color=78B9FF&amp;labelColor=202639&amp;label=Downloads" alt="Total downloads across all releases"></a>
 </p>
 
 <p align="center">
-  <img src="assets/dashboard-en.png" width="840" alt="Night preset and shortcut for Escape from Tarkov in EasyVibrance">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-en.png" width="840" alt="Night preset and shortcut for Escape from Tarkov in EasyVibrance">
 </p>
 
 ## Quick start
 
-1. Extract the [latest ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip) to a writable folder and run `EasyVibrance.exe`.
-2. Select a game or choose **Add game** and locate its executable.
-3. Click **＋ Add preset** and adjust only what you need. Changes are saved automatically.
+EasyVibrance starts in Korean. Click **한국어** next to the globe, choose **English**, then click **Save**.
+
+1. Extract the entire [latest ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip) to a writable folder and run `EasyVibrance.exe`.
+2. Select a game. If it’s missing, click **Add game** and choose the `.exe` that opens the game window. Avoid selecting the launcher.
+3. Adjust the default preset or click **＋ Add preset**. New presets start with all effects off. Moving a slider enables that effect and saves the change automatically.
+4. Switch to the game to see your colors. Switch to the desktop or an unregistered app to restore the original colors.
 
 > [!TIP]
-> Select your daytime preset and click **Duplicate** to make a night version. Give each a shortcut in the top right to switch while you play.
+> Click **Duplicate** to make a night version of your daytime preset. With at least two presets for the same game, you can switch during play. The default shortcuts run from `Ctrl + Alt + 1` to `Ctrl + Alt + 9`. You can change them in the top right.
 
 ## Everyday controls
 
 | Action | How to do it |
 | --- | --- |
-| Change language | Click the language next to the globe, choose **English**, then click **Save**. |
+| Compare with the original | Add a preset with all effects off and switch to it by shortcut. Turning an effect off keeps its saved value. |
+| Pause | Turn off **Auto-apply per game** to pause both color adjustments and shortcuts. |
 | Reorder | Drag a game or preset to its new position. |
-| Use different colors per display | Go to **Target monitor → Select monitors** and choose a preset for each display. |
-| Share presets | Use **Export** to share a code or `.evpreset` file. Drop a file onto the app to import it. |
+| Set colors per display | The primary monitor is the default. Click the monitor button under **Color settings**, then **Select monitors**. Pick a preset for each display and click **Save**. One shortcut switches the whole combination. |
+| Share presets | Use **Export** to share a code or `.evpreset` file. Drop a received file onto the app. |
+| Use a code | Click **Import**, paste the code, click **Check code** and select the destination game. |
 | Hide in the tray | Click <kbd>×</kbd> or <kbd>Alt</kbd> + <kbd>F4</kbd>. Click the tray icon to reopen. |
 | Quit | Right-click the tray icon and choose **Quit**. |
 
 ## Good to know
 
 <details>
+<summary><strong>Why aren’t my colors changing in game?</strong></summary>
+
+- Check that the registered `.exe` opens the game window, then bring that window to the foreground.
+- Turn on **Auto-apply per game** and the effects you want. To switch presets with the keyboard, enable **In-game shortcuts** too.
+- Check the target monitor. Windows treats mirrored displays as one. Use **Extend** to adjust them separately.
+- Close other color tools. Brightness, contrast and gamma adjustments are unavailable in HDR.
+
+</details>
+
+<details>
 <summary><strong>GPU and HDR compatibility</strong></summary>
 
 Requires Windows x64 and .NET Framework 4.7.2 or later. Saturation depends on NVIDIA or AMD Radeon driver support for your display. Brightness, contrast and gamma adjustments require confirmed SDR mode.
 
-Enable **Saturation** alone to preserve your gamma calibration. Close other color tools first. Testing covered mirrored NVIDIA SDR displays. AMD hardware, extended displays and HDR switching remain unverified.
+Enable **Saturation** alone to preserve your gamma calibration. Testing covered mirrored NVIDIA SDR displays. AMD hardware, extended displays and HDR switching remain unverified.
 
 </details>
 
@@ -52,14 +68,14 @@ Enable **Saturation** alone to preserve your gamma calibration. Close other colo
 
 Settings are saved in `profiles.json` next to the executable. Copy it when moving to a new PC. Shared presets omit shortcuts and monitor assignments.
 
-Click the version at the top to check for and install updates. With automatic updates enabled, verified updates install when you choose **Quit** from the tray. The executable is unsigned.
+Click the version at the top to check for and install updates. Automatic updates are on by default. Verified updates install when you choose **Quit** from the tray. The executable is unsigned.
 
 </details>
 
 <details>
 <summary><strong>Display recovery and logs</strong></summary>
 
-A second EasyVibrance process in Task Manager handles display recovery. If colors persist, restore your previous display connections and SDR mode, then reopen the app. Keep `recovery-v1.json` until recovery finishes.
+A second EasyVibrance process in Task Manager restores the original display settings after a crash. Saved presets stay intact. If colors persist, check the original display connections and SDR mode. Recovery retries on the next launch. Keep `recovery-v1.json` until recovery finishes.
 
 Press <kbd>Win</kbd> + <kbd>R</kbd> and enter the path below to find `app.log`. Logs stay on your PC.
 
@@ -72,7 +88,7 @@ Press <kbd>Win</kbd> + <kbd>R</kbd> and enter the path below to find `app.log`. 
 <details>
 <summary><strong>Build from source</strong></summary>
 
-Run these commands in PowerShell from the repository root. The test build goes to `out/staging`.
+Run these commands in Windows PowerShell from the repository root. `-Test` and `-Preview` write to `out/tests`. `-Staging` builds the app in `out/staging`.
 
 ```powershell
 .\build.ps1 -Test
@@ -85,13 +101,13 @@ Run these commands in PowerShell from the repository root. The test build goes t
 ---
 
 <p align="center">
-  <a href="https://github.com/hongdol/EasyVibrance/issues">Report an issue</a> ·
+  <a href="https://github.com/hongdol/EasyVibrance/issues">Report an issue</a> &nbsp;&nbsp;
   <a href="notices/Components.md">Third-party notices</a>
 </p>
 
 <p align="center">
-  <a href="https://chzzk.naver.com/bdae4b7ed2d04ed4b56da6789f0d4fb1">CHZZK</a> ·
-  <a href="https://www.youtube.com/@%ED%99%8D%EB%8F%8C_Hongdol">YouTube</a> ·
-  <a href="https://discord.com/invite/AJQpqnF7Qp">Discord</a> ·
+  <a href="https://chzzk.naver.com/bdae4b7ed2d04ed4b56da6789f0d4fb1">CHZZK</a> &nbsp;&nbsp;
+  <a href="https://www.youtube.com/@%ED%99%8D%EB%8F%8C_Hongdol">YouTube</a> &nbsp;&nbsp;
+  <a href="https://discord.com/invite/AJQpqnF7Qp">Discord</a> &nbsp;&nbsp;
   <a href="https://github.com/hongdol">Hongdol GitHub</a>
 </p>
