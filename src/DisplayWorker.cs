@@ -92,6 +92,16 @@ namespace EasyVibrance
             }
         }
 
+        internal bool CanReturnPages
+        {
+            get
+            {
+                lock (gate)
+                    return !stop && !suspended && worker!=null && !busy && !tick && !reset && !releaseRequested &&
+                        pending==null && reconnect==null && store!=null && store.Empty;
+            }
+        }
+
         internal void ReleaseIdleWatcher()
         {
             lock (gate)

@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,6 +20,28 @@ namespace EasyVibrance
 
         bool checkWatcher;
 
+        // WPF and the CLR retain mapped code and caches after the controls are
+        // detached. Return resident pages only after a real dashboard teardown.
+        // This does not reduce committed memory or change working set limits.
+        [DllImport("kernel32.dll")]
+        static extern IntPtr GetCurrentProcess();
+        [DllImport("kernel32.dll")]
+        static extern bool K32EmptyWorkingSet(IntPtr process);
+
+        readonly DispatcherTimer returnPages=new DispatcherTimer(DispatcherPriority.ApplicationIdle);
+        readonly Stopwatch lastReturn=new Stopwatch();
+
+        void ReturnIdlePages()
+        {
+            returnPages.Stop();
+            if (disposed || quitting || Root!=null || Window.IsVisible || trayPanel!=null || toast!=null ||
+                unsaved || updateCheck!=null || session?.Active==true || !output.CanReturnPages || GameRunning()) return;
+            // A failed request leaves page management entirely to Windows.
+            // Never force a GC, retry on a pulse or touch another process.
+            try { if (K32EmptyWorkingSet(GetCurrentProcess())) lastReturn.Restart(); }
+            catch (EntryPointNotFoundException) { }
+        }
+
         void ScheduleRelease()
         {
             releaseView.Stop();
@@ -30,7 +54,6 @@ namespace EasyVibrance
             if (disposed || Window.IsVisible || trayPanel!=null || session?.Active==true) return;
             // Don't restart the guard on every Alt+Tab. Its owner also checks
             // for pending work and journal entries before accepting this request.
-            // Opening and hiding the window alone should not enumerate processes.
             if (checkWatcher && !GameRunning())
             {
                 checkWatcher=false;
@@ -65,6 +88,12 @@ namespace EasyVibrance
                 Root=null;
             }
             finally { updating=false; }
+
+            // Give WPF time to finish unloading. Coalesce rapid reopen cycles
+            // so the next interaction does not repeatedly fault the UI back in.
+            returnPages.Interval=TimeSpan.FromMilliseconds(lastReturn.IsRunning
+                ? Math.Max(4000,60000-lastReturn.ElapsedMilliseconds) : 4000);
+            returnPages.Start();
         }
 
         // A right-click in the tray needs only shared styles, not a dashboard.

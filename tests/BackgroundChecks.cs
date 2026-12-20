@@ -116,7 +116,7 @@ namespace EasyVibrance
             view.HideToTray();
             view.ReleaseHiddenResources();
             view.Show();
-            Assert(view.InDialog && view.PresetInput.Text=="unsaved draft","tray hide preserves the editor draft");
+            Assert(view.InDialog && view.PresetInput.Text=="unsaved draft" && !view.returnPages.IsEnabled,"tray hide preserves the editor draft");
             view.CloseDialog();
             view.HideToTray();
             view.ReleaseHiddenResources();
@@ -181,13 +181,30 @@ namespace EasyVibrance
                         if (label!="switch") Assert(driver.reads+driver.colorReads==samples && driver.writes+driver.boosts==writes,
                             "no steady driver traffic "+label);
                     }
+                    void TimeOpen(string scenario)
+                    {
+                        var elapsed=Stopwatch.StartNew();
+                        view.Show();
+                        view.Window.UpdateLayout();
+                        view.Window.Dispatcher.Invoke(DispatcherPriority.ContextIdle,new Action(()=>{}));
+                        Console.WriteLine("EV_BENCH {0} showLayoutMs={1:F2}",scenario,elapsed.Elapsed.TotalMilliseconds);
+                    }
+                    void TimeGame(string scenario)
+                    {
+                        game.process=target.ProcessName;
+                        var elapsed=Stopwatch.StartNew();
+                        view.TrackForeground();
+                        bool ready=view.output.WaitIdle(8000);
+                        Console.WriteLine("EV_BENCH {0} applyMs={1:F2}",scenario,elapsed.Elapsed.TotalMilliseconds);
+                        Assert(ready && guard.Alive() && driver.saturation==40,"fixture applies under a live watcher");
+                    }
                     Pump(1600);
                     if (windowOnly)
                     {
                         Sample("cold",()=>Pump(5000));
                         view.Window.ShowActivated=false;
                         view.Window.ShowInTaskbar=false;
-                        view.Show();
+                        TimeOpen("first");
                         Pump(1500);
                         self.Refresh();
                         Console.WriteLine("EV_BENCH visible WSsumMiB={0:F2} privateMiB={1:F2} residentPrivateMiB={2}",
@@ -195,15 +212,23 @@ namespace EasyVibrance
                         view.HideToTray();
                         Pump(7300);
                         Assert(view.Root==null && !guard.Alive(),"window-only release without game or watcher");
-                        Sample("window-only",()=>Pump(10000));
+                        Assert(view.returnPages.IsEnabled && !view.lastReturn.IsRunning,"pages deferred until idle");
+                        Pump(4300);
+                        Assert(!view.returnPages.IsEnabled && view.lastReturn.IsRunning,"idle release runs once");
+                        Sample("window-only",()=>Pump(15000));
+                        Sample("still-hidden",()=>Pump(45000));
+                        TimeOpen("after-idle");
+                        view.HideToTray();
+                        view.ReleaseHiddenResources();
+                        Assert(view.returnPages.Interval.TotalSeconds>4,"rate limit repeated page returns");
+                        TimeOpen("without-page-return");
+                        Assert(!view.returnPages.IsEnabled,"show cancels deferred page return");
                         view.Quit();
                         app.Shutdown();
                         return;
                     }
                     Sample("tray",()=>Pump(15000));
-                    game.process=target.ProcessName;
-                    view.TrackForeground();
-                    Assert(view.output.WaitIdle(8000) && guard.Alive() && driver.saturation==40,"fixture applies under a live watcher");
+                    TimeGame("first-game");
                     Pump(2500);
                     for (int i=1;i<=3;i++) Sample("game"+i,()=>Pump(20000));
                     Assert(checks>0 && view.pulse.Interval.TotalMilliseconds==250,"guard remains monitored while active");
@@ -245,15 +270,19 @@ namespace EasyVibrance
                         Assert(view.output.WaitIdle(3000) && !guard.Alive() && child.WaitForExit(3000) && child.ExitCode==0,
                             "idle watcher exits after verified restore");
                     }
+                    Pump(4300);
                     Sample("hidden",()=>Pump(10000));
+                    TimeGame("game-after-idle");
+                    Assert(!view.output.CanReturnPages && !view.returnPages.IsEnabled,
+                        "active session blocks working set release");
+                    game.process="Fixture";
+                    view.TrackForeground();
+                    Assert(view.output.WaitIdle(4000) && store.Empty && driver.saturation==11,"post-idle game restores");
                     // Collection is diagnostic only, after the timing and memory samples.
                     GC.Collect();
                     GC.WaitForPendingFinalizers();
                     Pump(250);
                     GC.Collect();
-                    self.Refresh();
-                    Console.WriteLine("EV_BENCH treeAlive={0} afterGCMiB={1:F2} privateAfterGCMiB={2:F2}",
-                        released.IsAlive,self.WorkingSet64/1048576d,self.PrivateMemorySize64/1048576d);
                     Assert(!released.IsAlive,"dashboard is collectable after hiding");
                     CheckReopen(view,originalHandle);
                     game.process=target.ProcessName;

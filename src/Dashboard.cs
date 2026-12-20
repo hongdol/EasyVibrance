@@ -77,6 +77,7 @@ namespace EasyVibrance
             pulse.Tick += (s,e) => TrackForeground();
             SetUpTray();
             releaseView.Tick+=(s,e)=>ReleaseHiddenResources();
+            returnPages.Tick+=(s,e)=>ReturnIdlePages();
             SetUpWindowMotion();
             Window.Deactivated+=(s,e)=>{ GameDrag?.Cancel(); PresetDrag?.Cancel(); };
             Window.PreviewKeyDown+=(s,e)=>{
@@ -209,6 +210,7 @@ namespace EasyVibrance
             bool wasActive=session.Active;
             string name=data.games.Count>0 && (session.Enabled || updateCheck!=null) ? front.Read() : null;
             session.Track(name,force);
+            if (!wasActive && session.Active) returnPages.Stop();
             if (wasActive && !session.Active)
             {
                 checkWatcher=true;
@@ -238,6 +240,7 @@ namespace EasyVibrance
         void Show()
         {
             releaseView.Stop();
+            returnPages.Stop();
             AppLog.Step("window.open");
             EnsureInterface();
             Window.Show();
@@ -438,6 +441,7 @@ namespace EasyVibrance
             if (disposed) return;
             disposed = true;
             releaseView.Stop();
+            returnPages.Stop();
             SystemParameters.StaticPropertyChanged-=MotionSettingsChanged;
             StopMotion();
             updateTimer.Stop();
