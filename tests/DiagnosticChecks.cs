@@ -170,7 +170,7 @@ namespace EasyVibrance
                 "native preset dialogs check files and confirm overwrites");
         }
 
-        static void WaitFor(Func<bool> ready, string message)
+        internal static void WaitFor(Func<bool> ready, string message)
         {
             var clock=System.Diagnostics.Stopwatch.StartNew();
             var frame=new DispatcherFrame();

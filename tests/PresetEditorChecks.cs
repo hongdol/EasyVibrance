@@ -86,9 +86,13 @@ namespace EasyVibrance
                 Toggle(0);
                 Toggle(1);
                 var source=Source(1);
+                // Switching modes creates new WPF rows. Wait for Loaded before asking a ComboBox to open.
+                DiagnosticChecks.WaitFor(()=>source.IsLoaded && source.IsVisible && source.ActualWidth>0,
+                    "monitor preset selector is ready");
+                var popup=(Popup)source.Template.FindName("PART_Popup",source);
                 source.IsDropDownOpen=true;
-                Root.UpdateLayout();
-                Assert(source.IsDropDownOpen && source.Items.Count==game.presets.Count,"per-monitor preset choices open");
+                DiagnosticChecks.WaitFor(()=>source.IsDropDownOpen && popup.IsOpen && popup.Child.IsVisible &&
+                    popup.Child.RenderSize.Height>0 && source.Items.Count==game.presets.Count,"per-monitor preset choices open");
                 source.SelectedIndex=0;
                 source.IsDropDownOpen=false;
                 Capture("preset-monitors");
