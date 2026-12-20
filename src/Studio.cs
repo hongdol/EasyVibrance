@@ -106,6 +106,7 @@ namespace EasyVibrance
             Label("GameTitle").Text=game.title;
             Label("Chord").Text=KeyChord.Label(game.Active.Shortcut);
             Btn("RemoveLook").IsEnabled=game.presets.Count>1;
+            ScreenLabel();
             Look item=game.Active;
             double[] values={ item.brightness*100,item.contrast*100,item.gamma*100,item.saturation };
             for (int i=0;i<4;i++)

@@ -15,7 +15,7 @@ namespace EasyVibrance
             public Look shown;
             public void Bind(Game next) => target = next;
             public Look Resolve(int id, IntPtr code) => target?.presets.FirstOrDefault(p => p.binding == id);
-            public void Set(Look preset) => shown = preset;
+            public void Set(Game game) => shown = game.Active;
             public void Maintain() { }
             public void Reset() => shown = null;
         }
@@ -43,6 +43,109 @@ namespace EasyVibrance
             Assert(display.Matches(3) && !display.Matches(1), "AMD logical adapter");
             display.Flags = 1;
             Assert(!display.Matches(3), "AMD unmapped display");
+        }
+
+        sealed class TestOutput : IMonitorOutput
+        {
+            public bool Vibrance { get; set; }
+            public Look shown;
+            public int resets, maintenance;
+            public bool disconnected, disposed;
+            public void Set(Look colors) => shown = colors;
+            public void Maintain() { if (shown != null) maintenance++; }
+            public void Reset() { if (shown != null) resets++; shown = null; }
+            public void Disconnect() { disconnected = true; shown = null; }
+            public void Dispose() { Reset(); disposed = true; }
+        }
+
+        internal static void CheckMonitors(string file)
+        {
+            try
+            {
+                File.WriteAllText(file, @"{""display"":""B"",""games"":[{""process"":""TestGame"",""presets"":[{""name"":""One""},{""name"":""Two""}]}]}");
+                var db = Library.Open(file);
+                var game = db.Current;
+                var one = game.Active;
+                var two = game.presets[1];
+                var a = new MonitorInfo { Id="A", Device="D1", Primary=true };
+                var b = new MonitorInfo { Id="B", Device="D2" };
+                var c = new MonitorInfo { Id="C", Device="D3" };
+                Assert(one.monitors.Resolve(game,a)==null && one.monitors.Resolve(game,b)==one &&
+                    two.monitors.Find("B") != null && db.display==null, "migrate global display to every preset");
+                one.monitors = new MonitorPlan();
+                Assert(one.monitors.Resolve(game,a)==one && one.monitors.Resolve(game,b)==null, "primary by default");
+                one.monitors.mode = MonitorPlan.All;
+                Assert(one.monitors.Resolve(game,c)==one, "all includes new displays");
+                one.monitors.SetSource(b,two.name);
+                two.monitors.SetSource(b,one.name);
+                Assert(one.monitors.Resolve(game,b)==two && one.monitors.Resolve(game,a)==one, "colors only, no recursive layouts");
+                Assert(one.monitors.Resolve(game,new MonitorInfo { Id="b", Device="D5" })==two, "stable monitor identity");
+                var first = new TestOutput { Vibrance=true };
+                var second = new TestOutput();
+                var third = new TestOutput();
+                var keys = new Sim();
+                using (var outputs = new MonitorGroup())
+                using (var session = new Session(db, keys, outputs))
+                {
+                    outputs.Connect(a,first);
+                    outputs.Connect(b,second);
+                    outputs.Connect(c,third);
+                    session.Track(game.process);
+                    Assert(first.shown==one && second.shown==two && third.shown==one, "simultaneous independent colors");
+                    session.Track(game.process);
+                    Assert(first.maintenance==1 && second.maintenance==1 && third.maintenance==1, "maintain active monitors");
+                    session.Switch(game.process,(int)two.Shortcut,IntPtr.Zero);
+                    Assert(game.Active==two && first.resets==1 && second.shown==one && third.resets==1,
+                        "hotkey changes layout and restores excluded monitors");
+                    two.monitors.screens.Add(new MonitorRule { id="C" });
+                    session.Track(game.process,true);
+                    Assert(first.shown==null && second.shown==one && third.shown==two, "subset of three");
+                    session.Track(null);
+                    Assert(second.shown==null && third.shown==null && second.resets==1, "restore on focus loss");
+                    two.monitors.screens.Clear();
+                    two.monitors.screens.Add(new MonitorRule { id="missing" });
+                    session.Track(game.process);
+                    Assert(first.shown==null && second.shown==null && third.shown==null, "offline target does not redirect to primary");
+                    session.Switch(game.process,(int)one.Shortcut,IntPtr.Zero);
+                    outputs.Suspended = true;
+                    session.Track(null);
+                    Assert(first.shown==one && second.shown==two, "avoid writes during topology changes");
+                    outputs.Close(new[] { a, new MonitorInfo { Id="replacement", Device=b.Device } });
+                    Assert(first.disposed && !first.disconnected && first.shown==null && second.disconnected &&
+                        second.resets==1 && third.disconnected, "do not restore onto a different panel");
+                    outputs.Connect(b, new TestOutput());
+                    session.Track(game.process,true);
+                    Assert(!outputs.Suspended, "resume after reconnect");
+                }
+                game.selected=1;
+                game.NamePreset("Night",false);
+                Assert(one.monitors.Find("B").preset=="Night", "renaming a color source");
+                game.selected=0;
+                game.NamePreset("Copy",true);
+                game.Active.monitors.SetSource(b,null);
+                Assert(one.monitors.Find("B")!=null && game.Active.monitors.Find("B")==null, "independent duplicated plans");
+                game.selected=0;
+                db.Write(file);
+                var restored = Library.Open(file).Current;
+                Assert(restored.Active.monitors.Resolve(restored,b)==restored.presets[1] &&
+                    restored.presets[1].monitors.Find("missing")!=null, "persist layouts and disconnected assignments");
+                var share = Bundle.From(restored,true);
+                string json = System.Text.Encoding.UTF8.GetString(share.Serialize());
+                Assert(!json.Contains("monitors") && !json.Contains("missing") &&
+                    share.Preview(restored)[0].monitors.mode==MonitorPlan.Primary, "monitor mappings stay local");
+                restored.selected=1;
+                restored.DeletePreset();
+                restored.selected=0;
+                Assert(restored.Active.monitors.Resolve(restored,b)==restored.Active, "deleted source falls back to own colors");
+                restored.Active.monitors.screens.Add(new MonitorRule { id="b" });
+                try { restored.Initialize(); throw new Exception("duplicate monitors accepted"); }
+                catch (InvalidDataException) { Assert(true,"reject duplicate display identities"); }
+            }
+            finally
+            {
+                File.Delete(file);
+                File.Delete(file + ".bak");
+            }
         }
 
         internal static void CheckLanguages(string file)
@@ -111,6 +214,7 @@ namespace EasyVibrance
                 }
                 CheckAmd();
                 CheckLanguages(scratch);
+                CheckMonitors(scratch);
                 var db = Library.Open(scratch);
                 Assert(db.games.Count == 2 && db.Current.title == "Escape from Tarkov", "built-in games");
                 db.Configure(null, "New title", "Foo.Game.exe");
@@ -306,6 +410,19 @@ namespace EasyVibrance
                     Shot(view,"settings-" + Locale.Codes[i]);
                     Click(view.Find<System.Windows.Controls.Button>("Cancel"));
                 }
+                var screen = view.Find<System.Windows.Controls.Button>("Screen");
+                var fields = view.Find<System.Windows.Controls.StackPanel>("Fields");
+                Click(screen);
+                var modes = (System.Windows.Controls.Primitives.UniformGrid)fields.Children[1];
+                Click((System.Windows.Controls.Button)modes.Children[1]);
+                Shot(view,"monitors");
+                Click((System.Windows.Controls.Button)actions.Children[1]);
+                Assert(model.Current.Active.monitors.mode==MonitorPlan.Primary, "cancel monitor edits");
+                Click(screen);
+                modes = (System.Windows.Controls.Primitives.UniformGrid)fields.Children[1];
+                Click((System.Windows.Controls.Button)modes.Children[1]);
+                Click((System.Windows.Controls.Button)actions.Children[2]);
+                Assert(Library.Open(temp).Current.Active.monitors.mode==MonitorPlan.All, "save all monitors via UI");
                 view.Window.Close();
             }
         }

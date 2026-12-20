@@ -6,7 +6,7 @@ namespace EasyVibrance
 {
     internal interface IScreen
     {
-        void Set(Look preset);
+        void Set(Game game);
         void Maintain();
         void Reset();
     }
@@ -39,7 +39,7 @@ namespace EasyVibrance
             if (target == null) screen.Reset();
             else
             {
-                screen.Set(target.Active);
+                screen.Set(target);
                 if (data.hotkeys) keys.Bind(target);
             }
             focused = target;
@@ -52,7 +52,7 @@ namespace EasyVibrance
             int index = focused.presets.IndexOf(match);
             if (index < 0) return null;
             focused.selected = index;
-            screen.Set(match);
+            screen.Set(focused);
             return focused;
         }
 

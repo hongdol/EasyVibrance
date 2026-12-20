@@ -204,16 +204,19 @@
       <Border Grid.Row="2" Style="{StaticResource panel}" Padding="24,14,24,12">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="46"/><RowDefinition Height="*"/><RowDefinition Height="54"/></Grid.RowDefinitions>
-          <TextBlock Text="{DynamicResource Loc.Adjust}" Style="{StaticResource heading}"/>
-          <Button x:Name="Reset" Content="{DynamicResource Loc.Reset}" HorizontalAlignment="Right" Height="32"/>
+          <DockPanel>
+            <TextBlock Text="{DynamicResource Loc.Adjust}" Style="{StaticResource heading}" DockPanel.Dock="Left"/>
+            <Button x:Name="Reset" Content="{DynamicResource Loc.Reset}" DockPanel.Dock="Right" Height="32"/>
+            <TextBlock x:Name="ScreenSummary" Style="{StaticResource sub}" TextTrimming="CharacterEllipsis" Margin="16,0"/>
+          </DockPanel>
           <UniformGrid x:Name="Sliders" Grid.IsSharedSizeScope="True" Grid.Row="1" Rows="4" Columns="1"/>
           <Border Grid.Row="2" BorderBrush="#303747" BorderThickness="0,1,0,0" Margin="0,4,0,0" Padding="0,5,0,0">
             <Grid>
               <CheckBox x:Name="KeysOn" Content="{DynamicResource Loc.KeysOn}"/>
-              <Button x:Name="Screen" HorizontalAlignment="Right" Background="Transparent" Padding="5,0">
+              <Button x:Name="Screen" HorizontalAlignment="Right" Background="#282843" Padding="12,0" AutomationProperties.Name="{DynamicResource Loc.Target}">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE7F4;" VerticalAlignment="Center" FontFamily="Segoe MDL2 Assets" Margin="0,0,9,0"/>
-                  <TextBlock x:Name="ScreenName"/><TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="11"/>
+                  <TextBlock x:Name="ScreenName" MaxWidth="200" TextTrimming="CharacterEllipsis"/><TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="11"/>
                 </StackPanel>
               </Button>
             </Grid>

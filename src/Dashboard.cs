@@ -34,7 +34,9 @@ namespace EasyVibrance
         internal readonly Grid Root;
         readonly ListBox games, looks;
         Session session;
-        Output output;
+        readonly MonitorGroup output = new MonitorGroup();
+        MonitorInfo[] monitors;
+        readonly DispatcherTimer displayChange = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         HwndSource source;
         Foreground.Watcher watcher;
         bool updating, unsaved, quitting, conflictShown, disposed;
@@ -57,6 +59,9 @@ namespace EasyVibrance
             Locale.Select(data.language);
             path = file;
             this.preview = preview;
+            badgeTimer.Tick += (s,e) => HideBadges();
+            monitors = MonitorInfo.Connected();
+            ResolveLegacyDisplays();
             using (var markup = Resource("Studio.xaml")) Root = (Grid)XamlReader.Load(markup);
             double scale = Math.Min(1, Math.Min((SystemParameters.WorkArea.Width-12)/Root.Width,
                 (SystemParameters.WorkArea.Height-12)/Root.Height));
@@ -160,9 +165,37 @@ namespace EasyVibrance
                         item.Click += (sender,args) => Choose(game, game.presets.IndexOf(p));
                         group.DropDownItems.Add(item);
                     }
+                    AddMonitorMenu(group, game);
                 }
             };
             menu.Items.Add("Quit", null, (s,e) => Quit()).Name = "Quit";
+        }
+
+        void AddMonitorMenu(WF.ToolStripMenuItem group, Game game)
+        {
+            var active = game.Active;
+            var plan = active.monitors;
+            if (plan.mode == MonitorPlan.Primary || game.presets.Count < 2) return;
+            var targets = monitors.Where(m => plan.Resolve(game,m) != null).ToArray();
+            if (targets.Length == 0) return;
+            group.DropDownItems.Add(new WF.ToolStripSeparator());
+            foreach (var monitor in targets)
+            {
+                var submenu = new WF.ToolStripMenuItem(monitor.Title);
+                group.DropDownItems.Add(submenu);
+                var current = plan.Resolve(game, monitor);
+                foreach (var preset in game.presets)
+                {
+                    var choice = new WF.ToolStripMenuItem(preset.name.Replace("&", "&&")) { Checked=preset == current };
+                    choice.Click += (s,e) => {
+                        if (game.Active != active || InDialog || output.Suspended) return;
+                        plan.SetSource(monitor, preset == active ? null : preset.name);
+                        if (game == data.Current) ScreenLabel();
+                        Changed();
+                    };
+                    submenu.DropDownItems.Add(choice);
+                }
+            }
         }
 
         void ApplyLanguage()
@@ -176,8 +209,6 @@ namespace EasyVibrance
             groups.Text = T("ByGame");
             menu.Items["Quit"].Text = T("Quit");
             foreach (var key in ColorKeys) Root.Resources["Input." + key] = T("ValueInput", T(key));
-            if (output != null) UpdateSaturation();
-            ScreenLabel();
             looks.Tag = null; // Refresh cached shortcut labels without changing the selected preset.
         }
 
@@ -207,8 +238,8 @@ namespace EasyVibrance
             source = HwndSource.FromHwnd(hwnd);
             source.AddHook(Message);
             tray.Visible = true;
-            output = new Output(Warn);
-            ConfigureScreen();
+            ConnectMonitors();
+            displayChange.Tick += RefreshMonitors;
             var keys = new Shortcuts(hwnd, reason => {
                 if (!conflictShown) Warn(T("ShortcutFailed", reason));
                 conflictShown = true;
@@ -227,6 +258,12 @@ namespace EasyVibrance
 
         IntPtr Message(IntPtr hwnd, int msg, IntPtr wp, IntPtr lp, ref bool handled)
         {
+            if (msg == 0x007E && !disposed) // WM_DISPLAYCHANGE: let WinForms invalidate Screen.AllScreens.
+            {
+                output.Suspended = true;
+                displayChange.Stop();
+                displayChange.Start();
+            }
             if (msg == 0x0312 && session != null && !disposed)
             {
                 var game = session.Switch(front.Read(), wp.ToInt32(), lp);
@@ -240,29 +277,6 @@ namespace EasyVibrance
             return IntPtr.Zero;
         }
 
-        void ConfigureScreen()
-        {
-            var monitor = Monitor();
-            output.Choose(monitor.DeviceName);
-            UpdateSaturation();
-            ScreenLabel();
-        }
-
-        void UpdateSaturation()
-        {
-            rows[3].IsEnabled = output.Vibrance;
-            rows[3].Opacity = output.Vibrance ? 1 : .5;
-            rows[3].ToolTip = output.Vibrance ? null : T("Unsupported");
-            ToolTipService.SetShowOnDisabled(rows[3], true);
-        }
-
-        WF.Screen Monitor() => WF.Screen.AllScreens.FirstOrDefault(m => m.DeviceName == data.display) ?? WF.Screen.PrimaryScreen;
-        void ScreenLabel()
-        {
-            var display = Monitor();
-            Label("ScreenName").Text = T("Monitor", Array.IndexOf(WF.Screen.AllScreens,display)+1) +
-                "   ·   " + display.Bounds.Width + " × " + display.Bounds.Height;
-        }
         void Choose(Game game, int index)
         {
             game.selected = index;
@@ -335,6 +349,9 @@ namespace EasyVibrance
         {
             if (disposed) return;
             disposed = true;
+            HideBadges();
+            displayChange.Stop();
+            if (output.Suspended) output.Close(MonitorInfo.Connected());
             pulse.Stop();
             pending.Stop();
             watcher?.Dispose();

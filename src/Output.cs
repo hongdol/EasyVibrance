@@ -6,7 +6,7 @@ using NvAPIWrapper.Native.Display.Structures;
 
 namespace EasyVibrance
 {
-    internal sealed class Output : IScreen, IDisposable
+    internal sealed class Output : IMonitorOutput
     {
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
         static extern IntPtr CreateDC(string driver, string device, string output, IntPtr init);
@@ -139,6 +139,12 @@ namespace EasyVibrance
                 else if (!amd.Write(savedVibrance)) warn(T("RestoreAmd"));
             }
             catch (Exception) { warn(T("RestoreSaturation")); }
+            changed = false;
+        }
+
+        public void Disconnect()
+        {
+            active = saved = null;
             changed = false;
         }
 

@@ -15,12 +15,13 @@ namespace EasyVibrance
         public double brightness = .5, contrast = .5, gamma = 1;
         public int saturation = 0;
         public int? binding;
+        public MonitorPlan monitors = new MonitorPlan();
 
         [ScriptIgnore] public Keys Shortcut => (Keys)(binding ?? 0);
 
         public Look Duplicate(string title, Keys key) => new Look {
             name = title, brightness = brightness, contrast = contrast, gamma = gamma,
-            saturation = saturation, binding = (int)key
+            saturation = saturation, binding = (int)key, monitors = monitors.Copy()
         };
     }
 
@@ -80,13 +81,31 @@ namespace EasyVibrance
             target.binding = (int)key;
         }
 
+        void UpdateSources(string oldName, string newName)
+        {
+            foreach (var rule in presets.SelectMany(p => p.monitors.screens))
+                if (String.Equals(rule.preset, oldName, StringComparison.OrdinalIgnoreCase)) rule.preset = newName;
+        }
+
+        internal void DeletePreset()
+        {
+            if (presets.Count <= 1) return;
+            UpdateSources(Active.name, null);
+            presets.RemoveAt(selected);
+            selected = Math.Min(selected, presets.Count - 1);
+        }
+
         public void NamePreset(string title, bool duplicate)
         {
             var label = (title ?? "").Trim();
             if (label.Length == 0 || presets.Any(x => (duplicate || x != Active) &&
                     String.Equals(label, x.name, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException(T("BadName"));
-            if (!duplicate) Active.name = label;
+            if (!duplicate)
+            {
+                UpdateSources(Active.name, label);
+                Active.name = label;
+            }
             else
             {
                 var key = KeyChord.Default(presets.Count);
@@ -96,7 +115,7 @@ namespace EasyVibrance
             }
         }
 
-        public void Initialize()
+        public void Initialize(string legacyDisplay = null)
         {
             process = Identify(process);
             FillDetails();
@@ -114,6 +133,12 @@ namespace EasyVibrance
                 p.brightness = Math.Max(0, p.brightness);
                 p.contrast = Math.Max(0, p.contrast);
                 Assign(p, p.binding.HasValue ? p.Shortcut : KeyChord.Default(i));
+            }
+            foreach (var p in presets)
+            {
+                if (!String.IsNullOrEmpty(legacyDisplay)) p.monitors = MonitorPlan.Legacy(legacyDisplay);
+                if (p.monitors == null) throw new InvalidDataException(T("BadPlan"));
+                p.monitors.Validate(names);
             }
         }
     }
@@ -170,7 +195,8 @@ namespace EasyVibrance
             if (data?.games == null || data.selectedGame < 0 || data.selectedGame >= data.games.Count || data.games.Contains(null))
                 throw new InvalidDataException(T("BadGames"));
             data.language = Locale.Normalize(data.language);
-            foreach (Game g in data.games) g.Initialize();
+            foreach (Game g in data.games) g.Initialize(data.display);
+            data.display = null; // Old profiles used one global display for all presets.
             if (data.games.GroupBy(g => g.process, StringComparer.OrdinalIgnoreCase).Any(x => x.Count() > 1))
                 throw new InvalidDataException(T("DuplicateProcess"));
             return data;
