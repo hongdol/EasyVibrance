@@ -72,7 +72,7 @@ namespace EasyVibrance
                     c.BezierTo(new Point(515,165-n*2),new Point(526,12-n*2),new Point(596,10+n*3),true,true);
                 }
                 shape.Freeze();
-                Find<Canvas>("Waves").Children.Add(new Path { Data=shape, Stroke=ink,
+                Find<Canvas>("Waves").Children.Add(new Path { Data=shape, Stroke=ink, RenderTransform=new ScaleTransform(1,.56),
                     StrokeThickness=1.25, Opacity=.85 - n*.018, IsHitTestVisible=false });
             }
         }

@@ -1,0 +1,230 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using WF = System.Windows.Forms;
+using static EasyVibrance.Locale;
+
+namespace EasyVibrance
+{
+    internal sealed partial class Dashboard
+    {
+        Window trayPanel, toast;
+        readonly DispatcherTimer dismiss = new DispatcherTimer { Interval=TimeSpan.FromSeconds(5) };
+
+        internal static Window Floating(ResourceDictionary resources, UIElement content, double width)
+        {
+            return new Window {
+                Title="EasyVibrance", Width=width, SizeToContent=SizeToContent.Height,
+                WindowStyle=WindowStyle.None, ResizeMode=ResizeMode.NoResize, ShowInTaskbar=false,
+                Background=Brushes.Transparent, AllowsTransparency=true, Topmost=true,
+                Content=new Border {
+                    Resources=resources, Child=content, Background=ColorOf("#171C29"),
+                    CornerRadius=new CornerRadius(15), BorderBrush=ColorOf("#404863"),
+                    BorderThickness=new Thickness(1), Padding=new Thickness(12)
+                }
+            };
+        }
+
+        internal static bool Notice(string message, bool confirm=false)
+        {
+            var stack = new StackPanel { Margin=new Thickness(10) };
+            stack.Children.Add(Text("EasyVibrance",18,"#BCAFFF"));
+            var body=Text(message,15);
+            body.TextWrapping=TextWrapping.Wrap;
+            body.Margin=new Thickness(0,16,0,20);
+            stack.Children.Add(body);
+            var actions=new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Right };
+            stack.Children.Add(actions);
+            ResourceDictionary theme;
+            using(var stream=Resource("Studio.xaml"))
+                theme=((Grid)System.Windows.Markup.XamlReader.Load(stream)).Resources;
+            var dialog=Floating(theme,stack,470);
+            dialog.WindowStartupLocation=WindowStartupLocation.CenterScreen;
+            var cancel=new Button { Content=T(confirm ? "Cancel" : "Close"), IsCancel=true };
+            actions.Children.Add(cancel);
+            if (confirm)
+            {
+                var accept=new Button { Content=T("Quit"), Margin=new Thickness(10,0,0,0), Background=ColorOf("#953E56") };
+                accept.Click+=(s,e)=>dialog.DialogResult=true;
+                actions.Children.Add(accept);
+            }
+            return dialog.ShowDialog()==true;
+        }
+
+        void Toast(string message)
+        {
+            if (preview || disposed || !tray.Visible || Window.IsActive) return;
+            dismiss.Stop();
+            toast?.Close();
+            var stack=new StackPanel();
+            stack.Children.Add(Text("EasyVibrance",15,"#B9A9FF"));
+            var body=Text(message);
+            body.Margin=new Thickness(0,8,0,0);
+            body.TextWrapping=TextWrapping.Wrap;
+            stack.Children.Add(body);
+            toast=Floating(Root.Resources,stack,365);
+            toast.ShowActivated=false;
+            toast.MouseLeftButtonDown+=(s,e)=>{ toast?.Close(); toast=null; Show(); };
+            toast.SourceInitialized+=(s,e)=>{
+                stack.Measure(new Size(339,Double.PositiveInfinity));
+                toast.Left=SystemParameters.WorkArea.Right-385;
+                toast.Top=SystemParameters.WorkArea.Bottom-stack.DesiredSize.Height-46;
+            };
+            toast.Show();
+            dismiss.Start();
+        }
+
+        void SetUpTray()
+        {
+            tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(WF.Application.ExecutablePath);
+            tray.DoubleClick += (s,e) => Show();
+            tray.MouseUp += (s,e) => {
+                if (e.Button == WF.MouseButtons.Right && !disposed) OpenTray();
+            };
+            dismiss.Tick+=(s,e)=>{ dismiss.Stop(); toast?.Close(); toast=null; };
+            Root.AddHandler(ContextMenuService.ContextMenuOpeningEvent,
+                new ContextMenuEventHandler(EditMenu),true);
+        }
+
+        Button Row(string title, string icon, Action click, string hint=null, bool active=false)
+        {
+            var row=Columns(32,29,0,hint==null ? 1 : Math.Min(154, 14+hint.Length*8));
+            var glyph=Text(icon,15, active ? "#5DE1C4" : "#BBAAFF");
+            glyph.FontFamily=new FontFamily("Segoe MDL2 Assets");
+            var right=Text(hint,12,"#AAB4CF");
+            right.HorizontalAlignment=HorizontalAlignment.Right;
+            Put(row,glyph,Text(title,14,active ? "#72EBD4" : "#EBEEFF"),right);
+            var button=new Button { Height=36, Content=row, Padding=new Thickness(10,0,10,0),
+                HorizontalContentAlignment=HorizontalAlignment.Stretch, ToolTip=title,
+                Background=active ? ColorOf("#183238") : Brushes.Transparent };
+            button.Click+=(s,e)=>click();
+            return button;
+        }
+
+        internal StackPanel TrayItems(Window panel, Game game=null, MonitorInfo monitor=null, bool library=false)
+        {
+            var items=new StackPanel();
+            Action<Action> run=work=>{ panel.Close(); work(); };
+            Action<Game,MonitorInfo,bool> next=(g,m,lib)=>FillTray(panel,g,m,lib);
+            if (game == null && !library)
+            {
+                items.Children.Add(Row(T("OpenApp"),"\uE8A7",()=>run(Show)));
+                items.Children.Add(Row(T("Auto"), data.autoApply ? "\uE73E" : "\uECCA",
+                    ()=>run(()=>Enable(!data.autoApply)),active:data.autoApply));
+                var gamesButton=Row(T("ByGame"),"\uE7FC",()=>next(null,null,true),"›");
+                gamesButton.IsEnabled=!InDialog;
+                items.Children.Add(gamesButton);
+                items.Children.Add(new Border { Height=1, Background=ColorOf("#343E53"),Margin=new Thickness(6,6,6,6) });
+                items.Children.Add(Row(T("Quit"),"\uE7E8",()=>run(Quit)));
+            }
+            else if (game == null)
+            {
+                foreach (var g in data.games)
+                    items.Children.Add(Row(g.title,"\uE7FC",()=>next(g,null,false),"›"));
+            }
+            else
+            {
+                var active=game.Active;
+                var plan=active.monitors;
+                var current=monitor==null ? active : plan.Resolve(game,monitor);
+                foreach (var p in game.presets)
+                {
+                    items.Children.Add(Row(p.name,p==current ? "\uE73E" : "\uE8FD",()=>run(()=>{
+                        if (game.Active!=active || InDialog || output.Suspended || !data.games.Contains(game)) return;
+                        if (monitor==null) Choose(game,game.presets.IndexOf(p));
+                        else if (monitors.Contains(monitor))
+                        {
+                            plan.SetSource(monitor,p==active ? null : p.name);
+                            if (game==data.Current) ScreenLabel();
+                            Changed();
+                        }
+                    }), monitor==null ? KeyChord.Label(p.Shortcut) : null,p==current));
+                }
+                if (monitor==null && plan.mode!=MonitorPlan.Primary && game.presets.Count>1)
+                    foreach (var m in monitors.Where(m=>plan.Resolve(game,m)!=null))
+                        items.Children.Add(Row(m.Title,"\uE7F4",()=>next(game,m,false),"›"));
+            }
+            return items;
+        }
+
+        internal void FillTray(Window panel, Game game, MonitorInfo monitor, bool library)
+        {
+            var body=(StackPanel)((Border)panel.Content).Child;
+            body.Children.Clear();
+            bool home=game==null && !library;
+            string title=monitor?.Title ?? game?.title ?? (library ? T("ByGame") : "EasyVibrance");
+            var head=Row(title,home ? "\uE790" : "\uE72B",()=>{
+                if (home) { panel.Close(); Show(); }
+                else FillTray(panel,monitor!=null ? game : null,null,monitor==null && game!=null);
+            },home ? Label("Version").Text : null);
+            head.Background=ColorOf("#302B50");
+            head.Margin=new Thickness(0,0,0,6);
+            body.Children.Add(head);
+            body.Children.Add(new ScrollViewer { Content=TrayItems(panel,game,monitor,library),
+                MaxHeight=Math.Min(390,SystemParameters.WorkArea.Height-100),
+                VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
+            panel.UpdateLayout();
+        }
+
+        void OpenTray()
+        {
+            trayPanel?.Close();
+            var panel=trayPanel=Floating(Root.Resources,new StackPanel(),350);
+            FillTray(panel,null,null,false);
+            var cursor=WF.Cursor.Position;
+            var bounds=WF.Screen.FromPoint(cursor).WorkingArea;
+            panel.SourceInitialized+=(s,e)=>{
+                var transform=PresentationSource.FromVisual(panel).CompositionTarget.TransformFromDevice;
+                var pt=transform.Transform(new Point(cursor.X,cursor.Y));
+                var a=transform.Transform(new Point(bounds.Left,bounds.Top));
+                var b=transform.Transform(new Point(bounds.Right,bounds.Bottom));
+                panel.Left=Math.Max(a.X,Math.Min(pt.X-25,b.X-panel.Width-6));
+                panel.SizeChanged+=(owner,change)=>panel.Top=Math.Max(a.Y,
+                    Math.Min(pt.Y-8-panel.ActualHeight,b.Y-panel.ActualHeight-6));
+            };
+            panel.PreviewKeyDown+=(s,e)=>{ if (e.Key==Key.Escape) panel.Close(); };
+            panel.Deactivated+=(s,e)=>{ if (panel.IsVisible) panel.Close(); };
+            panel.Closed+=(s,e)=>trayPanel=null;
+            panel.Show();
+            panel.Activate();
+        }
+
+        Popup Choices(FrameworkElement target, StackPanel items, double width, PlacementMode placement)
+        {
+            var menu=new Popup { PlacementTarget=target, Placement=placement,
+                AllowsTransparency=true, StaysOpen=false, Child=new Border {
+                    Resources=Root.Resources, Padding=new Thickness(6), CornerRadius=new CornerRadius(12),
+                    BorderThickness=new Thickness(1), BorderBrush=ColorOf("#46516A"), Background=ColorOf("#191F2F"),
+                    Width=width, Child=new ScrollViewer { VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+                        MaxHeight=310, Content=items }
+                }
+            };
+            items.PreviewKeyDown+=(s,e)=>{ if (e.Key==Key.Escape) menu.IsOpen=false; };
+            return menu;
+        }
+
+        void EditMenu(object sender, ContextMenuEventArgs e)
+        {
+            var box=e.Source as TextBox ?? Keyboard.FocusedElement as TextBox;
+            e.Handled=true;
+            if (box==null || !box.IsMouseOver && e.CursorLeft>=0) return;
+            var items=new StackPanel();
+            var menu=Choices(box,items,185,PlacementMode.MousePoint);
+            Action<string,string,Action> command=(key,icon,work)=>items.Children.Add(Row(T(key),icon,()=>{
+                menu.IsOpen=false;
+                box.Focus();
+                TryAction(work);
+            }));
+            command("CutText","\uE8C6",box.Cut);
+            command("CopyText","\uE8C8",box.Copy);
+            command("PasteText","\uE77F",box.Paste);
+            command("SelectText","\uE8B3",box.SelectAll);
+            menu.IsOpen=true;
+        }
+    }
+}

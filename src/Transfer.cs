@@ -4,13 +4,11 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using Microsoft.Win32;
 
 namespace EasyVibrance
 {
     internal sealed partial class Dashboard
     {
-        static string Filter => T("PresetFile")+"|*.evpreset";
         void Export()
         {
             var game=data.Current;
@@ -25,14 +23,12 @@ namespace EasyVibrance
                 var bundle=Bundle.From(game,all.IsChecked==true);
                 var raw=bundle.Serialize();
                 string title=all.IsChecked==true ? game.title : game.Active.name;
-                var dialog=new SaveFileDialog { Filter=Filter,DefaultExt=".evpreset", AddExtension=true,
-                    FileName="EasyVibrance - "+String.Join("_",title.Split(Path.GetInvalidFileNameChars())) };
-                if (dialog.ShowDialog(Window)!=true) return;
-                if (!dialog.FileName.EndsWith(".evpreset",StringComparison.OrdinalIgnoreCase))
-                    throw new ArgumentException(T("Extension"));
-                File.WriteAllBytes(dialog.FileName,raw);
-                CloseDialog();
-                Report(T("FileSaved"));
+                var suggested="EasyVibrance - "+String.Join("_",title.Split(Path.GetInvalidFileNameChars()));
+                PickFile(".evpreset",suggested,file=>{
+                    File.WriteAllBytes(file,raw);
+                    CloseDialog();
+                    Report(T("FileSaved"));
+                });
             });
             ActionButton(T("CopyCode"),()=>{
                 string code=Bundle.From(game,all.IsChecked==true).Code();
@@ -47,10 +43,7 @@ namespace EasyVibrance
             Open(T("ImportTitle"));
             var code=Field(T("Paste"),"",131072);
             Note(T("Drop"));
-            ActionButton(T("OpenFile"),()=>{
-                var dialog=new OpenFileDialog { Filter=Filter,CheckFileExists=true };
-                if (dialog.ShowDialog(Window)==true) LoadShare(()=>Bundle.Read(dialog.FileName));
-            });
+            ActionButton(T("OpenFile"),()=>PickFile(".evpreset",null,file=>LoadShare(()=>Bundle.Read(file))));
             ActionButton(T("CheckCode"),()=>LoadShare(()=>Bundle.Decode(code.Text)),true);
         }
 

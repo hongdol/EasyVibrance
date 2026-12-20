@@ -27,9 +27,6 @@ namespace EasyVibrance
         readonly DispatcherTimer pending = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         readonly DispatcherTimer pulse = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         readonly WF.NotifyIcon tray = new WF.NotifyIcon();
-        readonly WF.ContextMenuStrip menu = new WF.ContextMenuStrip();
-        readonly WF.ToolStripMenuItem toggle = new WF.ToolStripMenuItem();
-        readonly WF.ToolStripMenuItem groups = new WF.ToolStripMenuItem();
         internal readonly Window Window;
         internal readonly Grid Root;
         readonly ListBox games, looks;
@@ -140,75 +137,12 @@ namespace EasyVibrance
             Report(data.autoApply ? T("AutoSave") : T("Paused"));
         }
 
-        void SetUpTray()
-        {
-            tray.Text = "EasyVibrance";
-            tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(WF.Application.ExecutablePath);
-            tray.ContextMenuStrip = menu;
-            tray.DoubleClick += (s,e) => Show();
-            menu.Items.Add("Open", null, (s,e) => Show()).Name = "Open";
-            toggle.Checked = data.autoApply;
-            toggle.Click += (s,e) => Enable(!toggle.Checked);
-            menu.Items.Add(toggle);
-            menu.Items.Add(groups);
-            menu.Opening += (s,e) => {
-                while (groups.DropDownItems.Count > 0) groups.DropDownItems[0].Dispose();
-                groups.Enabled = !InDialog;
-                foreach (Game game in data.games)
-                {
-                    var group = new WF.ToolStripMenuItem(game.title.Replace("&","&&"));
-                    groups.DropDownItems.Add(group);
-                    foreach (var p in game.presets)
-                    {
-                        var item = new WF.ToolStripMenuItem(p.name.Replace("&","&&")) {
-                            Checked = p == game.Active, ShortcutKeyDisplayString = KeyChord.Label(p.Shortcut)
-                        };
-                        item.Click += (sender,args) => Choose(game, game.presets.IndexOf(p));
-                        group.DropDownItems.Add(item);
-                    }
-                    AddMonitorMenu(group, game);
-                }
-            };
-            menu.Items.Add("Quit", null, (s,e) => Quit()).Name = "Quit";
-        }
-
-        void AddMonitorMenu(WF.ToolStripMenuItem group, Game game)
-        {
-            var active = game.Active;
-            var plan = active.monitors;
-            if (plan.mode == MonitorPlan.Primary || game.presets.Count < 2) return;
-            var targets = monitors.Where(m => plan.Resolve(game,m) != null).ToArray();
-            if (targets.Length == 0) return;
-            group.DropDownItems.Add(new WF.ToolStripSeparator());
-            foreach (var monitor in targets)
-            {
-                var submenu = new WF.ToolStripMenuItem(monitor.Title);
-                group.DropDownItems.Add(submenu);
-                var current = plan.Resolve(game, monitor);
-                foreach (var preset in game.presets)
-                {
-                    var choice = new WF.ToolStripMenuItem(preset.name.Replace("&", "&&")) { Checked=preset == current };
-                    choice.Click += (s,e) => {
-                        if (game.Active != active || InDialog || output.Suspended) return;
-                        plan.SetSource(monitor, preset == active ? null : preset.name);
-                        if (game == data.Current) ScreenLabel();
-                        Changed();
-                    };
-                    submenu.DropDownItems.Add(choice);
-                }
-            }
-        }
-
         void ApplyLanguage()
         {
             Locale.Select(data.language);
             Root.Language = XmlLanguage.GetLanguage(Locale.Culture.Name);
             foreach (var key in Locale.ResourceKeys) Root.Resources["Loc." + key] = T(key);
             Label("LanguageName").Text = Locale.NativeName;
-            menu.Items["Open"].Text = T("OpenApp");
-            toggle.Text = T("Auto");
-            groups.Text = T("ByGame");
-            menu.Items["Quit"].Text = T("Quit");
             foreach (var key in ColorKeys) Root.Resources["Input." + key] = T("ValueInput", T(key));
             looks.Tag = null; // Refresh cached shortcut labels without changing the selected preset.
         }
@@ -221,7 +155,6 @@ namespace EasyVibrance
         }
         void Enable(bool enabled)
         {
-            toggle.Checked = enabled;
             Switch("Enabled").IsChecked = enabled;
             data.autoApply = enabled;
             if (session != null)
@@ -336,7 +269,7 @@ namespace EasyVibrance
         void Warn(string reason)
         {
             Report(reason, true);
-            if (tray.Visible) tray.ShowBalloonTip(3200, "EasyVibrance", reason, WF.ToolTipIcon.Warning);
+            Toast(reason);
         }
         void QueueSave()
         {
@@ -374,8 +307,7 @@ namespace EasyVibrance
                 args.Cancel = true;
                 Window.Hide();
             }
-            else if (unsaved && MessageBox.Show(T("Unsaved"),
-                "EasyVibrance",MessageBoxButton.YesNo,MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            else if (unsaved && !Notice(T("Unsaved"),true))
             {
                 quitting = false;
                 args.Cancel = true;
@@ -399,7 +331,9 @@ namespace EasyVibrance
             tray.Visible = false;
             tray.Icon?.Dispose();
             tray.Dispose();
-            menu.Dispose();
+            dismiss.Stop();
+            toast?.Close();
+            trayPanel?.Close();
         }
     }
 }

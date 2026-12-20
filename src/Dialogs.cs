@@ -7,7 +7,6 @@ using System.Runtime.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using Microsoft.Win32;
 using WF = System.Windows.Forms;
 
 namespace EasyVibrance
@@ -48,6 +47,11 @@ namespace EasyVibrance
         }
         void KeyDown(object sender, KeyEventArgs e)
         {
+            if (dismissPicker!=null)
+            {
+                if (e.Key==Key.Escape) { dismissPicker(); e.Handled=true; }
+                return;
+            }
             if (!InDialog) return;
             if (e.Key == Key.Escape) { CloseDialog(); e.Handled=true; return; }
             if (capture == null) return;
@@ -119,12 +123,10 @@ namespace EasyVibrance
             var name=Field(T("GameName"),game?.title);
             var file=Field(T("GameSource"),game?.executable ?? game?.process,1024);
             Note(T("GameHint"));
-            ActionButton(T("Browse"),()=>{
-                var dialog=new OpenFileDialog { Filter=T("Exe")+"|*.exe", CheckFileExists=true };
-                if(dialog.ShowDialog(Window)!=true) return;
-                file.Text=dialog.FileName;
+            ActionButton(T("Browse"),()=>PickFile(".exe",null,chosen=>{
+                file.Text=chosen;
                 if(String.IsNullOrWhiteSpace(name.Text)) name.Text=Game.Product(file.Text) ?? Game.Identify(file.Text);
-            });
+            }));
             Submit(T("Save"),()=>data.Configure(game,name.Text,file.Text),true);
         }
         void RemoveGame()

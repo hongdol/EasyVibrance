@@ -353,9 +353,13 @@ namespace EasyVibrance
 
         static void Shot(Dashboard app,string name)
         {
-            app.Root.UpdateLayout();
-            var target=new System.Windows.Media.Imaging.RenderTargetBitmap(1144,744,96,96,System.Windows.Media.PixelFormats.Pbgra32);
-            target.Render(app.Root);
+            Shot(app.Root,name);
+        }
+        static void Shot(System.Windows.FrameworkElement element, string name)
+        {
+            element.UpdateLayout();
+            var target=new System.Windows.Media.Imaging.RenderTargetBitmap((int)element.ActualWidth,(int)element.ActualHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+            target.Render(element);
             var png=new System.Windows.Media.Imaging.PngBitmapEncoder();
             png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(target));
             using(var stream=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name+".png"))) png.Save(stream);
@@ -376,6 +380,8 @@ namespace EasyVibrance
             model.Current.Active.contrast=.66;
             model.Current.Active.saturation=55;
             var app = new System.Windows.Application();
+            System.Threading.SynchronizationContext.SetSynchronizationContext(
+                new System.Windows.Threading.DispatcherSynchronizationContext(app.Dispatcher));
             using(var view=new Dashboard(model,temp,true))
             {
                 view.Window.WindowStartupLocation=System.Windows.WindowStartupLocation.Manual;
@@ -441,6 +447,42 @@ namespace EasyVibrance
                 Click((System.Windows.Controls.Button)modes.Children[1]);
                 Click((System.Windows.Controls.Button)actions.Children[2]);
                 Assert(Library.Open(temp).Current.Active.monitors.mode==MonitorPlan.All, "save all monitors via UI");
+                for(int i=0;i<4;i++) model.Configure(null,"Test game "+i,"Game"+i);
+                model.selectedGame=1;
+                model.Current.NamePreset("Contrast",true);
+                model.Current.NamePreset("Saturation",true);
+                var draw=typeof(Dashboard).GetMethod("DrawGames",BindingFlags.Instance|BindingFlags.NonPublic);
+                draw.Invoke(view,null);
+                Shot(view,"six");
+                Func<System.Windows.Controls.ListBox,System.Windows.Controls.ScrollViewer> scroll=
+                    box=>(System.Windows.Controls.ScrollViewer)System.Windows.Media.VisualTreeHelper.GetChild(box,0);
+                Assert(scroll(list).ScrollableHeight==0 && scroll(looks).ScrollableHeight==0, "six games and six presets without scrolling");
+                for(int i=0;i<9;i++) model.Configure(null,"Sample "+i,"Sample"+i);
+                model.selectedGame=1;
+                for(int i=0;i<9;i++) model.Current.NamePreset("Preset "+i,true);
+                draw.Invoke(view,null);
+                Shot(view,"overflow");
+                Assert(scroll(list).ScrollableHeight>0 && scroll(looks).ScrollableHeight>0,"overflow uses custom scrollbars");
+                var body=new System.Windows.Controls.StackPanel();
+                var panel=Dashboard.Floating(view.Root.Resources,body,350);
+                view.FillTray(panel,null,null,false);
+                panel.Left=-6400;
+                panel.Top=-6500;
+                panel.ShowActivated=false;
+                panel.Show();
+                Shot((System.Windows.Controls.Border)panel.Content,"tray");
+                Assert(body.Children.Count==2,"custom tray menu");
+                view.FillTray(panel,model.Current,null,false);
+                Shot((System.Windows.Controls.Border)panel.Content,"tray-presets");
+                panel.Close();
+                view.Import();
+                view.PickFile(".evpreset",null,_=>{});
+                var frame=new System.Windows.Threading.DispatcherFrame();
+                var timer=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(150) };
+                timer.Tick+=(s,e)=>{ timer.Stop(); frame.Continue=false; };
+                timer.Start();
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+                Shot(view,"picker");
                 view.Window.Close();
             }
         }

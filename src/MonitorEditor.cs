@@ -14,36 +14,10 @@ namespace EasyVibrance
     internal sealed partial class Dashboard
     {
         bool editingMonitors, outputsReady;
-        readonly List<MonitorBadge> badges = new List<MonitorBadge>();
+        readonly List<Window> badges = new List<Window>();
         readonly DispatcherTimer badgeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
 
         // Use the same Windows screen coordinates as the picker, without activating another window.
-        sealed class MonitorBadge : WF.Form
-        {
-            protected override bool ShowWithoutActivation => true;
-            internal MonitorBadge(MonitorInfo monitor, System.Drawing.Rectangle bounds)
-            {
-                FormBorderStyle = WF.FormBorderStyle.None;
-                ShowInTaskbar = false;
-                TopMost = true;
-                StartPosition = WF.FormStartPosition.Manual;
-                ClientSize = new System.Drawing.Size(210, 112);
-                Location = new System.Drawing.Point(bounds.Left + (bounds.Width - Width)/2,
-                    bounds.Top + (bounds.Height - Height)/2);
-                BackColor = System.Drawing.Color.FromArgb(40, 40, 67);
-                ForeColor = System.Drawing.Color.White;
-                Text = monitor.Title;
-            }
-
-            protected override void OnPaint(WF.PaintEventArgs e)
-            {
-                base.OnPaint(e);
-                using (var font = new System.Drawing.Font("Segoe UI", 23, System.Drawing.FontStyle.Bold))
-                    WF.TextRenderer.DrawText(e.Graphics, Text, font, ClientRectangle, ForeColor,
-                        WF.TextFormatFlags.HorizontalCenter | WF.TextFormatFlags.VerticalCenter);
-            }
-        }
-
         void Identify()
         {
             HideBadges();
@@ -51,7 +25,19 @@ namespace EasyVibrance
             {
                 var monitor = monitors.FirstOrDefault(m => m.Device == screen.DeviceName);
                 if (monitor == null) continue;
-                var badge = new MonitorBadge(monitor, screen.Bounds);
+                var caption = Text(monitor.Title,24,"#A9F7E9");
+                caption.HorizontalAlignment=HorizontalAlignment.Center;
+                caption.Margin=new Thickness(4,24,4,24);
+                var badge = Floating(Root.Resources,caption,220);
+                badge.ShowActivated=false;
+                badge.IsHitTestVisible=false;
+                badge.SourceInitialized+=(s,e)=>{
+                    var bounds = screen.Bounds;
+                    var matrix=PresentationSource.FromVisual(badge).CompositionTarget.TransformFromDevice;
+                    var point=matrix.Transform(new Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2));
+                    badge.Left=point.X-110;
+                    badge.Top=point.Y-50;
+                };
                 badges.Add(badge);
                 badge.Show();
             }
@@ -61,7 +47,7 @@ namespace EasyVibrance
         void HideBadges()
         {
             badgeTimer.Stop();
-            foreach (var badge in badges) badge.Dispose();
+            foreach (var badge in badges) badge.Close();
             badges.Clear();
         }
 
@@ -120,8 +106,7 @@ namespace EasyVibrance
                 }
                 else label.ToolTip = label.Text = line;
                 label.Foreground = ColorOf(warning || warnings.Count > 0 ? "#FF969D" : "#5DE1C4");
-                if (warning && tray.Visible)
-                    tray.ShowBalloonTip(3200, "EasyVibrance", line, WF.ToolTipIcon.Warning);
+                if (warning) Toast(line);
             }));
         }
 
@@ -174,6 +159,9 @@ namespace EasyVibrance
             summary.Text = targets.Any(m => plan.Resolve(game,m) != game.Active)
                 ? String.Join("   ·   ", targets.Select(m => m.Number + " → " + plan.Resolve(game,m).name)) : "";
             summary.ToolTip = Btn("Screen").ToolTip;
+            Label("DeviceDetail").Text = targets.Length == 0 ? T("Offline") :
+                String.Join("    /    ", targets.Select(m => Detail(m).Replace(m.Title+"   ·   ","")));
+            Label("DeviceDetail").ToolTip = Btn("Screen").ToolTip;
             if (!outputsReady) return;
             // A preset can supply colors to other layouts even when its own screen is offline.
             bool supported = monitors.Any(m => vendors[m] != null);
@@ -278,16 +266,17 @@ namespace EasyVibrance
                 left.Children.Add(enabled);
             }
             source.Click += (s,e) => {
-                var menu = new ContextMenu { PlacementTarget=source, Placement=PlacementMode.Bottom,
-                    MinWidth=source.ActualWidth, MaxHeight=330 };
+                var items = new StackPanel();
+                var menu = Choices(source,items,Math.Max(250,source.ActualWidth),PlacementMode.Bottom);
                 foreach (var preset in game.presets)
                 {
                     string name = preset == look ? null : preset.name;
-                    var item = new MenuItem { Header=new TextBlock { Text=name ?? T("OwnColors"),
-                        MaxWidth=350, TextTrimming=TextTrimming.CharacterEllipsis }, ToolTip=preset.name,
-                        IsChecked=String.Equals(rule.preset, name, StringComparison.OrdinalIgnoreCase) };
-                    item.Click += (sender,args) => { rule.preset=name; update(); };
-                    menu.Items.Add(item);
+                    bool chosen = String.Equals(rule.preset,name,StringComparison.OrdinalIgnoreCase);
+                    items.Children.Add(Row(name ?? T("OwnColors"),chosen ? "\uE73E" : "\uE8FD",()=>{
+                        menu.IsOpen=false;
+                        rule.preset=name;
+                        update();
+                    },active:chosen));
                 }
                 menu.IsOpen = true;
             };

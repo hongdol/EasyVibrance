@@ -32,6 +32,18 @@ namespace EasyVibrance
         // Columns follow Codes. Keep complete sentences together so word order can vary.
         static readonly Dictionary<string, string[]> translations = new Dictionary<string, string[]>
         {
+            { "Desktop", new[] { "바탕 화면", "Desktop", "デスクトップ", "Рабочий стол" } },
+            { "Documents", new[] { "문서", "Documents", "ドキュメント", "Документы" } },
+            { "Downloads", new[] { "다운로드", "Downloads", "ダウンロード", "Загрузки" } },
+            { "ParentFolder", new[] { "상위 폴더", "Parent folder", "親フォルダー", "Родительская папка" } },
+            { "Exists", new[] { "같은 이름의 파일이 있습니다. 덮어쓸까요?", "Replace the existing file?", "既存のファイルを上書きしますか？", "Заменить существующий файл?" } },
+            { "Overwrite", new[] { "덮어쓰기", "Replace", "上書き", "Заменить" } },
+            { "BadFile", new[] { "경로와 확장자를 확인하세요.", "Check the file path and extension.", "パスと拡張子を確認してください。", "Проверьте путь и расширение." } },
+            { "CutText", new[] { "잘라내기", "Cut", "切り取り", "Вырезать" } },
+            { "CopyText", new[] { "복사", "Copy", "コピー", "Копировать" } },
+            { "PasteText", new[] { "붙여넣기", "Paste", "貼り付け", "Вставить" } },
+            { "SelectText", new[] { "전체 선택", "Select all", "すべて選択", "Выделить всё" } },
+            { "ActiveCount", new[] { "적용 항목  {0} / 4", "Enabled  {0} / 4", "有効  {0} / 4", "Активно  {0} / 4" } },
             { "DisplayError", new[] { "화면 연결 오류 · 원본 복구를 시도합니다.", "Display error. Attempting recovery.", "画面エラー。復元を試行します。", "Ошибка экрана. Попытка восстановления." } },
             { "ColorRead", new[] { "원래 채도를 읽지 못해 변경을 건너뛰었습니다.", "Cannot read saturation. Skipped.", "彩度を取得できないためスキップしました。", "Не удалось прочитать насыщенность. Изменение пропущено." } },
             { "VerifyRead", new[] { "적용 후 값을 읽지 못했습니다.", "Could not verify the applied value.", "適用結果を読み取れません。", "Не удалось проверить результат." } },

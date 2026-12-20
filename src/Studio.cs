@@ -45,7 +45,8 @@ namespace EasyVibrance
             catch (Exception e) when (e is IOException || e is ArgumentException || e is System.ComponentModel.Win32Exception) { }
             using (icon)
             {
-                var bmp = Imaging.CreateBitmapSourceFromHIcon((icon ?? System.Drawing.SystemIcons.Application).Handle,
+                if (icon==null) return ImageOf("EasyVibrance.png",48);
+                var bmp = Imaging.CreateBitmapSourceFromHIcon(icon.Handle,
                     Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
                 bmp.Freeze();
                 return bmp;
@@ -58,8 +59,8 @@ namespace EasyVibrance
             games.Items.Clear();
             foreach (Game g in data.games)
             {
-                Grid row = Columns(54,56,204,0);
-                var picture = new Image { Source=AppIcon(g), Width=32, Height=32, HorizontalAlignment=HorizontalAlignment.Left };
+                Grid row = Columns(30,48,200,0);
+                var picture = new Image { Source=AppIcon(g), Width=23, Height=23, HorizontalAlignment=HorizontalAlignment.Left };
                 RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
                 Put(row,picture,Text(g.title),Text(g.process,13,"#B6BFD6"));
                 row.ToolTip = g.title + "\n" + (g.executable ?? g.process);
@@ -84,7 +85,7 @@ namespace EasyVibrance
                 looks.Items.Clear();
                 foreach (Look p in game.presets)
                 {
-                    Grid row=Columns(48,30,0,175);
+                    Grid row=Columns(27,30,0,175);
                     row.Tag=p.name+"|"+p.binding;
                     var mark=new System.Windows.Shapes.Path {
                         Data=Geometry.Parse("M1,6 L9,2 17,6 9,10 Z M1,10 L9,14 17,10 M1,14 L9,18 17,14"),
@@ -93,7 +94,7 @@ namespace EasyVibrance
                     };
                     var key=Text(KeyChord.Label(p.Shortcut),13,"#C9CFE4");
                     key.HorizontalAlignment=HorizontalAlignment.Right;
-                    Put(row,mark,Text(p.name,15),key);
+                    Put(row,mark,Text(p.name,14),key);
                     AutomationProperties.SetName(row,p.name+" "+key.Text);
                     row.ToolTip=p.name+"    "+key.Text;
                     looks.Items.Add(row);
@@ -122,6 +123,7 @@ namespace EasyVibrance
         readonly CheckBox[] switches=new CheckBox[4];
         void PaintEffect(int i)
         {
+            Label("ChannelCount").Text = T("ActiveCount", switches.Count(x => x?.IsChecked == true));
             double opacity=switches[i].IsChecked==true ? 1 : .55;
             bars[i].Opacity=inputs[i].Opacity=opacity;
         }

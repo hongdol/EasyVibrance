@@ -33,7 +33,7 @@ namespace EasyVibrance
                 {
                     try { Locale.Select(Library.Open(file).language); }
                     catch (Exception) { } // A missing or unreadable profile uses Korean.
-                    MessageBox.Show(T("AlreadyRunning"), "EasyVibrance");
+                    Dashboard.Notice(T("AlreadyRunning"));
                     return;
                 }
                 string source = RecoveryGuard.Journal;
@@ -57,7 +57,7 @@ namespace EasyVibrance
                 }
                 catch (Exception e)
                 {
-                    MessageBox.Show(e.Message + Environment.NewLine + source, "EasyVibrance", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Dashboard.Notice(e.Message + Environment.NewLine + source);
                 }
                 finally { gate.ReleaseMutex(); }
             }
