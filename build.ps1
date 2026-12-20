@@ -56,6 +56,8 @@ try {
             if ($env:GITHUB_ACTIONS -eq 'true') {
                 Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { "EV_BENCH adapter=$($_.Name)" }
                 ./tools/Measure-Background.ps1 -SelfTest
+                & "$destination/Checks.exe" commit-probe $PID
+                if ($LASTEXITCODE) { throw "Commit probe failed" }
                 & "$destination/Checks.exe" window-only $PID
                 if ($LASTEXITCODE) { throw "Window memory checks failed" }
                 & "$destination/Checks.exe" background $PID | ForEach-Object {

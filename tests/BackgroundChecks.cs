@@ -122,7 +122,7 @@ namespace EasyVibrance
             view.ReleaseHiddenResources();
         }
 
-        internal static void MeasureBackground(string file,int host,bool windowOnly)
+        internal static void MeasureBackground(string file,int host,string scenario)
         {
             var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
             var model=new Library { minimizeOnStart=true,autoUpdates=false };
@@ -199,7 +199,13 @@ namespace EasyVibrance
                         Assert(ready && guard.Alive() && driver.saturation==40,"fixture applies under a live watcher");
                     }
                     Pump(1600);
-                    if (windowOnly)
+                    if (scenario=="commit-probe")
+                    {
+                        view.ProbeCommit(self);
+                        app.Shutdown();
+                        return;
+                    }
+                    if (scenario=="window-only")
                     {
                         Sample("cold",()=>Pump(5000));
                         view.Window.ShowActivated=false;

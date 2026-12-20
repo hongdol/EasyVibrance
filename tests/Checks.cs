@@ -289,9 +289,9 @@ namespace EasyVibrance
                     HardwareChecks.Run(args[1]);
                     return 0;
                 }
-                if (args.Length==2 && (args[0]=="background" || args[0]=="window-only"))
+                if (args.Length==2 && (args[0]=="background" || args[0]=="window-only" || args[0]=="commit-probe"))
                 {
-                    Dashboard.MeasureBackground(scratch,Int32.Parse(args[1]),args[0]=="window-only");
+                    Dashboard.MeasureBackground(scratch,Int32.Parse(args[1]),args[0]);
                     return 0;
                 }
                 if (args.Contains("tray-start"))
