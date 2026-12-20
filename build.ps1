@@ -50,7 +50,7 @@ try {
     if (!$logo) { throw 'Missing 96px PNG icon frame' }
     [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot 'out/Logo.png'),$logo)
     $params = @('/nologo', '/optimize+', '/deterministic', '/platform:x64', '/codepage:65001',
-        '/win32icon:assets/EasyVibrance.ico', '/r:System.Web.Extensions.dll', "/r:$nv")
+        '/win32icon:assets/EasyVibrance.ico', '/win32manifest:src/EasyVibrance.manifest', '/r:System.Web.Extensions.dll', "/r:$nv")
     $wpf = "$env:WinDir/Microsoft.NET/Framework64/v4.0.30319/WPF"
     $params += @('/r:System.Net.Http.dll','/r:System.Xaml.dll','/r:System.Runtime.Serialization.dll','/r:System.IO.Compression.dll',
         "/r:$wpf/WindowsBase.dll","/r:$wpf/PresentationCore.dll","/r:$wpf/PresentationFramework.dll",

@@ -57,6 +57,12 @@ namespace EasyVibrance
                     returnPages.Interval.TotalSeconds>4,"repeated teardown respects idle cooldown");
                 Snapshot("cycle-"+i);
             }
+            // Exercise the pending cleanup without waiting another minute.
+            // The normal real-time cooldown is covered by the window-only test.
+            lastReturn.Reset();
+            ReturnIdlePages();
+            Pump(2000);
+            Snapshot("cycles-idle");
             Quit();
         }
     }
