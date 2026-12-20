@@ -59,9 +59,7 @@ namespace EasyVibrance
                                 gamma.SequenceEqual(actual) && color == look.saturation, "saturation only");
                         if (action == "watcher")
                         {
-                            var field = typeof(RecoveryGuard).GetField("watcher",
-                                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                            var helper = (Process)field.GetValue(guard);
+                            var helper=guard.WatcherProcess;
                             if (helper == null || helper.HasExited ||
                                 !String.Equals(helper.MainModule.FileName,typeof(HardwareChecks).Assembly.Location,
                                 StringComparison.OrdinalIgnoreCase)) throw new Exception("Unexpected watcher");

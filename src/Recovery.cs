@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -126,9 +127,14 @@ namespace EasyVibrance
 
         // A maintenance tick must never wait up to five seconds for a replacement
         // while the desktop is unprotected. Only a new request starts a watcher.
+        // Reuse the handle owned by our own child. WAIT_TIMEOUT is the
+        // only result that guarantees it is still running.
+        [DllImport("kernel32.dll")]
+        static extern uint WaitForSingleObject(Microsoft.Win32.SafeHandles.SafeProcessHandle process,uint timeout);
+
         internal bool Alive()
         {
-            try { return watcher != null && !watcher.HasExited; }
+            try { return watcher!=null && WaitForSingleObject(watcher.SafeHandle,0)==258; }
             catch (Exception) { return false; }
         }
 

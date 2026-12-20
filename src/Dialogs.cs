@@ -17,7 +17,7 @@ namespace EasyVibrance
         Grid Modal => Find<Grid>("Modal");
         StackPanel Fields => Find<StackPanel>("Fields");
         WrapPanel Actions => Find<WrapPanel>("Actions");
-        bool InDialog => Modal.Visibility == Visibility.Visible;
+        bool InDialog => Root!=null && Modal.Visibility == Visibility.Visible;
         Border SettingsPanel => Find<Border>("SettingsPanel");
         Action<WF.Keys> capture;
         IInputElement focusBeforeDialog;

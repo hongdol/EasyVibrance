@@ -28,9 +28,9 @@ namespace EasyVibrance
         readonly DispatcherTimer pulse = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         readonly WF.NotifyIcon tray = new WF.NotifyIcon();
         internal readonly Window Window;
-        internal readonly Grid Root;
-        readonly ListBox games, looks;
-        internal readonly RowDrag GameDrag, PresetDrag;
+        internal Grid Root { get; private set; }
+        ListBox games, looks;
+        internal RowDrag GameDrag, PresetDrag;
         Session session;
         readonly DisplayWorker output;
         MonitorInfo[] monitors;
@@ -65,20 +65,35 @@ namespace EasyVibrance
             badgeTimer.Tick += (s,e) => HideBadges();
             monitors = MonitorInfo.Connected();
             ResolveLegacyDisplays();
-            using (var markup = Resource("Studio.xaml")) Root = (Grid)XamlReader.Load(markup);
-            double scale = Math.Min(1, Math.Min((SystemParameters.WorkArea.Width-12)/Root.Width,
-                (SystemParameters.WorkArea.Height-12)/Root.Height));
             Window = new Window {
-                Title = "EasyVibrance", Width=Root.Width*scale, Height=Root.Height*scale,
-                WindowStyle=WindowStyle.None, ResizeMode=ResizeMode.NoResize,
-                WindowStartupLocation=WindowStartupLocation.CenterScreen,
-                Background=Root.Background, UseLayoutRounding=true,
-                Content=new Viewbox { Child=new System.Windows.Documents.AdornerDecorator { Child=Root } }, AllowDrop=true
+                Title="EasyVibrance", WindowStyle=WindowStyle.None, ResizeMode=ResizeMode.NoResize,
+                WindowStartupLocation=WindowStartupLocation.CenterScreen, UseLayoutRounding=true, AllowDrop=true
             };
-            TextOptions.SetTextFormattingMode(Root, TextFormattingMode.Display);
-            Root.SetValue(TextOptions.TextRenderingModeProperty, TextRenderingMode.ClearType);
             Window.SourceInitialized += Start;
             Window.Closing += Closing;
+            Window.StateChanged += (s,e) => RefreshDeferredView();
+            Window.IsVisibleChanged += (s,e) => RefreshDeferredView();
+            pending.Tick += (s,e) => Save();
+            pulse.Tick += (s,e) => TrackForeground();
+            SetUpTray();
+            if (!StartInTray) EnsureInterface();
+        }
+
+        // A tray launch only needs a message window, the foreground hook and the
+        // display worker. Materialize the dashboard on the first UI request.
+        internal void EnsureInterface()
+        {
+            if (Root!=null) return;
+            using (var markup=Resource("Studio.xaml")) Root=(Grid)XamlReader.Load(markup);
+            double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Width-12)/Root.Width,
+                (SystemParameters.WorkArea.Height-12)/Root.Height));
+            Window.Width=Root.Width*scale;
+            Window.Height=Root.Height*scale;
+            Window.Background=Root.Background;
+            Window.Content=new Viewbox { Child=new System.Windows.Documents.AdornerDecorator { Child=Root } };
+            TextOptions.SetTextFormattingMode(Root, TextFormattingMode.Display);
+            Root.SetValue(TextOptions.TextRenderingModeProperty, TextRenderingMode.ClearType);
+            Root.AddHandler(ContextMenuService.ContextMenuOpeningEvent,new ContextMenuEventHandler(EditMenu),true);
             Window.PreviewKeyDown += KeyDown;
             Window.DragOver += (s,e) => {
                 e.Effects = !InDialog && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
@@ -154,21 +169,36 @@ namespace EasyVibrance
             Switch("KeysOn").Click += (s,e) => { data.hotkeys = Switch("KeysOn").IsChecked == true; Changed(); };
             Switch("Enabled").IsChecked = data.autoApply;
             Switch("Enabled").Click += (s,e) => Enable(Switch("Enabled").IsChecked == true);
-            pending.Tick += (s,e) => Save();
-            pulse.Tick += (s,e) => TrackForeground();
-            SetUpTray();
             Artwork();
             SetUpMotion();
             BuildSliders();
             ApplyLanguage();
             DrawGames();
-            Report(data.autoApply ? T("AutoSave") : T("Paused"));
+            Report(lastStatus ?? T(data.autoApply ? "AutoSave" : "Paused"),lastWarning);
+            RenderDisplayStatus();
+            deferredLook=false;
         }
 
-        void TrackForeground()
+        bool deferredLook;
+        bool CanDraw => Root!=null && Window.IsVisible && Window.WindowState!=WindowState.Minimized;
+        void RefreshDeferredView()
         {
-            string name=session.Enabled || updateCheck!=null ? front.Read() : null;
-            session.Track(name);
+            if (disposed || !CanDraw) return;
+            if (deferredLook) DrawLooks();
+            deferredLook=false;
+            RenderDisplayStatus();
+            if (lastStatus!=null) Report(lastStatus,lastWarning);
+        }
+
+        void TrackForeground() => TrackForeground(false);
+        void TrackForeground(bool force)
+        {
+            string name=data.games.Count>0 && (session.Enabled || updateCheck!=null) ? front.Read() : null;
+            session.Track(name,force);
+            // WinEvent is the fast path. Keep the original 250 ms fallback
+            // during play, update checks and when Windows refuses the hook.
+            int ms=watcher!=null && watcher.Connected && !session.Active && updateCheck==null ? 2000 : 250;
+            if (pulse.Interval.TotalMilliseconds!=ms) pulse.Interval=TimeSpan.FromMilliseconds(ms);
             if (session.Active && (idle.IsEnabled || transitions.Count>0)) StopMotion();
             if (updateCheck!=null && (session.Active || data.Match(name)!=null)) updateCheck.Cancel();
         }
@@ -189,6 +219,7 @@ namespace EasyVibrance
         void Show()
         {
             AppLog.Step("window.open");
+            EnsureInterface();
             Window.Show();
             Window.WindowState = WindowState.Normal;
             if (!preview) Window.Activate();
@@ -200,7 +231,7 @@ namespace EasyVibrance
             if (session != null)
             {
                 session.Enabled = enabled;
-                session.Track(enabled ? front.Read() : null, true);
+                TrackForeground(true);
             }
             Save();
             if (!unsaved) Report(enabled ? T("Enabled") : T("Paused"));
@@ -225,7 +256,7 @@ namespace EasyVibrance
             });
             pulse.Start();
             session.Enabled = data.autoApply && !data.NeedsReview;
-            session.Track(front.Read(), true);
+            TrackForeground(true);
             bool first = !File.Exists(path);
             if (data.NeedsReview)
             {
@@ -272,7 +303,10 @@ namespace EasyVibrance
                 if (game != null)
                 {
                     AppLog.Step("preset.hotkey");
-                    if (game == data.Current) DrawLooks();
+                    if (game==data.Current)
+                    {
+                        if (CanDraw) DrawLooks(); else deferredLook=true;
+                    }
                     QueueSave();
                 }
                 handled = true;
@@ -299,10 +333,15 @@ namespace EasyVibrance
         {
             conflictShown = false;
             Save();
-            session?.Track(front.Read(), true);
+            if (session!=null) TrackForeground(true);
         }
+        string lastStatus;
+        bool lastWarning;
         void Report(string text, bool warning=false)
         {
+            lastStatus=text;
+            lastWarning=warning;
+            if (!CanDraw) return;
             if (Label("Status").Text!=text && !InDialog) Fade(Label("Status"),.65,130);
             Label("Status").Text = text;
             Label("Status").ToolTip = text;

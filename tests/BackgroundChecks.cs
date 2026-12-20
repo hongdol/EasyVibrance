@@ -115,6 +115,7 @@ namespace EasyVibrance
                     Assert(view.output.WaitIdle(8000) && guard.Alive() && driver.saturation==40,"fixture applies under a live watcher");
                     Pump(2500);
                     Sample("game",()=>Pump(20000));
+                    Assert(checks>0 && view.pulse.Interval.TotalMilliseconds==250,"guard remains monitored while active");
                     Sample("switch",()=>{
                         for (int i=0;i<40;i++)
                         {
@@ -125,6 +126,7 @@ namespace EasyVibrance
                         Pump(600);
                     });
                     Assert(driver.boosts==41 && Library.Open(file).Current.selected==1,"forty hidden switches persist the last preset");
+                    Assert(view.Root==null && view.Window.Content==null,"hidden switching never creates the dashboard");
                     game.process="Fixture";
                     view.TrackForeground();
                     Assert(view.output.WaitIdle(4000) && store.Empty && driver.saturation==11,"fixture restores on focus loss");

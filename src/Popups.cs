@@ -77,7 +77,7 @@ namespace EasyVibrance
             body.Margin=new Thickness(0,8,0,0);
             body.TextWrapping=TextWrapping.Wrap;
             stack.Children.Add(body);
-            toast=Floating(Root.Resources,stack,365);
+            toast=Floating(Root?.Resources ?? new ResourceDictionary(),stack,365);
             toast.ShowActivated=false;
             toast.MouseLeftButtonDown+=(s,e)=>{ toast?.Close(); toast=null; Show(); };
             toast.SourceInitialized+=(s,e)=>{
@@ -100,8 +100,6 @@ namespace EasyVibrance
                 if (e.Button == WF.MouseButtons.Right && !disposed) OpenTray(WF.Cursor.Position);
             };
             dismiss.Tick+=(s,e)=>{ dismiss.Stop(); toast?.Close(); toast=null; };
-            Root.AddHandler(ContextMenuService.ContextMenuOpeningEvent,
-                new ContextMenuEventHandler(EditMenu),true);
         }
 
         Button Row(string title, string icon, Action click, string hint=null, bool active=false)
@@ -187,6 +185,7 @@ namespace EasyVibrance
         void OpenTray(System.Drawing.Point click)
         {
             AppLog.Step("tray.open");
+            EnsureInterface();
             var work=WF.Screen.FromPoint(click).WorkingArea;
             trayPanel?.Close();
             var panel=trayPanel=Floating(Root.Resources,new StackPanel(),350);

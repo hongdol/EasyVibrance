@@ -26,6 +26,8 @@ namespace EasyVibrance
 
         bool GameRunning()
         {
+            if (session?.Active==true) return true;
+            if (data.games.Count==0) return false;
             try
             {
                 var running=Process.GetProcesses();
@@ -49,17 +51,21 @@ namespace EasyVibrance
             if (File.Exists(Installer.Failure(Installer.Root)))
             {
                 UpdateStatus(UpdateState.InstallFailed);
-                Label("Version").Text="v"+ReleaseFeed.Installed.ToString(3)+"  !";
-                Btn("Update").ToolTip=WithKey("Update",T("InstallFailed"));
+                RefreshUpdateLanguage();
             }
             else ScheduleCheck(1);
         }
 
         internal void RefreshUpdateLanguage()
         {
+            if (Root==null) return;
             if (staged==null)
             {
-                if (updateState==UpdateState.InstallFailed) Btn("Update").ToolTip=WithKey("Update",T("InstallFailed"));
+                if (updateState==UpdateState.InstallFailed)
+                {
+                    Label("Version").Text="v"+ReleaseFeed.Installed.ToString(3)+"  !";
+                    Btn("Update").ToolTip=WithKey("Update",T("InstallFailed"));
+                }
                 return;
             }
             string v=staged.Version.ToString(3);
@@ -141,11 +147,15 @@ namespace EasyVibrance
                 return;
             }
             int delay=360;
-            Label("Version").Text="v"+ReleaseFeed.Installed.ToString(3);
-            Btn("Update").ToolTip=WithKey("Update",T("CheckUpdates"));
+            if (Root!=null)
+            {
+                Label("Version").Text="v"+ReleaseFeed.Installed.ToString(3);
+                Btn("Update").ToolTip=WithKey("Update",T("CheckUpdates"));
+            }
             UpdateStatus(UpdateState.Checking);
             using(var source=updateCheck=new CancellationTokenSource())
             {
+                pulse.Interval=TimeSpan.FromMilliseconds(250);
                 var progress=new Progress<int>(n=>{
                     if (updateCheck==source && !disposed) UpdateStatus(UpdateState.Downloading,n);
                 });

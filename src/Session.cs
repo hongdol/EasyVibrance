@@ -75,10 +75,19 @@ namespace EasyVibrance
             [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
             readonly Callback callback;
             readonly IntPtr hook;
+            internal bool Connected => hook!=IntPtr.Zero;
             public Watcher(Action refresh)
             {
                 var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
-                callback=(h,evt,win,obj,child,thread,time)=>dispatcher.BeginInvoke(refresh);
+                // The hook runs on this dispatcher. A queued read already resolves
+                // the current foreground window, even during a burst of events.
+                bool queued=false;
+                Action run=()=>{ queued=false; refresh(); };
+                callback=(h,evt,win,obj,child,thread,time)=>{
+                    if (queued) return;
+                    queued=true;
+                    dispatcher.BeginInvoke(run);
+                };
                 hook=SetWinEventHook(3,3,IntPtr.Zero,callback,0,0,0);
             }
             public void Dispose() { if(hook!=IntPtr.Zero) UnhookWinEvent(hook); }

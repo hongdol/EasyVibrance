@@ -93,20 +93,27 @@ namespace EasyVibrance
             Window.Dispatcher.BeginInvoke(new Action(() => {
                 if (disposed || (m != null && !monitors.Contains(m))) return;
                 string line = m == null ? text : m.Title + " / " + text;
-                var label = Label("DisplayStatus");
-                if (m != null)
+                if (m!=null)
                 {
-                    states[m] = line;
-                    if (warning) warnings.Add(m);
-                    else warnings.Remove(m);
-                    var all = states.OrderByDescending(p => warnings.Contains(p.Key)).Select(p => p.Value);
-                    label.Text = String.Join("   /   ", all);
-                    label.ToolTip = String.Join("\n", all);
+                    if (states.TryGetValue(m,out string previous) && previous==line && warnings.Contains(m)==warning &&
+                        globalDisplayError==null && !warning) return;
+                    states[m]=line;
+                    if (warning) warnings.Add(m); else warnings.Remove(m);
                 }
-                else label.ToolTip = label.Text = line;
-                label.Foreground = ColorOf(warning || warnings.Count > 0 ? "#FF969D" : "#5DE1C4");
+                globalDisplayError=m==null ? line : null;
+                if (CanDraw) RenderDisplayStatus();
                 if (warning) Toast(line);
             }));
+        }
+
+        string globalDisplayError;
+        void RenderDisplayStatus()
+        {
+            var label=Label("DisplayStatus");
+            var all=states.OrderByDescending(p=>warnings.Contains(p.Key)).Select(p=>p.Value).ToArray();
+            label.Text=globalDisplayError ?? String.Join("   /   ",all);
+            label.ToolTip=globalDisplayError ?? String.Join("\n",all);
+            label.Foreground=ColorOf(globalDisplayError!=null || warnings.Count>0 ? "#FF969D" : "#5DE1C4");
         }
 
         void ConnectMonitors()
@@ -116,8 +123,8 @@ namespace EasyVibrance
             modes.Clear();
             warnings.Clear();
             states.Clear();
-            Label("DisplayStatus").Text = "";
-            Label("DisplayStatus").ToolTip = null;
+            globalDisplayError=null;
+            if (CanDraw) RenderDisplayStatus();
             output.Connect(monitors);
             ScreenLabel();
         }
@@ -130,7 +137,7 @@ namespace EasyVibrance
             monitors = connected;
             ResolveLegacyDisplays();
             ConnectMonitors();
-            session.Track(front.Read(), true);
+            TrackForeground(true);
             if (editingMonitors)
             {
                 CloseDialog();
@@ -140,6 +147,7 @@ namespace EasyVibrance
 
         void ScreenLabel()
         {
+            if (Root==null) return;
             Game game = data.Current;
             if (game == null) return;
             var plan = game.Active.monitors;

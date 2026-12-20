@@ -200,7 +200,13 @@ namespace EasyVibrance
         public Dictionary<string,int> appKeys;
         [ScriptIgnore] public Game Current => games.Count == 0 ? null : games[selectedGame];
 
-        public Game Match(string id) => games.Find(g => string.Equals(id, g.process, StringComparison.OrdinalIgnoreCase));
+        public Game Match(string id)
+        {
+            if (id!=null)
+                foreach (var game in games)
+                    if (String.Equals(id,game.process,StringComparison.OrdinalIgnoreCase)) return game;
+            return null;
+        }
 
         public void Configure(Game game, string title, string source)
         {
