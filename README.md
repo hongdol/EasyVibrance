@@ -17,6 +17,10 @@
   <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-en.png?v=1.1.1" width="840" alt="EasyVibrance 1.1.1 showing the Night preset for Escape from Tarkov and its Ctrl + Shift + F8 shortcut">
 </p>
 
+<p align="center">
+  <a href="TRANSPARENCY.md">Technical transparency and anti-cheat considerations</a>
+</p>
+
 ## Quick start
 
 EasyVibrance starts in Korean. Click **한국어** next to the globe, then choose **English**. Your choice is applied and saved immediately.

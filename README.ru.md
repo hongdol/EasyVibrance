@@ -17,6 +17,10 @@
   <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-ru.png?v=1.1.1" width="840" alt="Пресет «Ночь» для Escape from Tarkov и сочетание клавиш Ctrl + Shift + F8 в EasyVibrance 1.1.1">
 </p>
 
+<p align="center">
+  <a href="TRANSPARENCY.ru.md">Технические сведения и совместимость с античитом</a>
+</p>
+
 ## Быстрый старт
 
 При первом запуске интерфейс на корейском. Нажмите **한국어** рядом с глобусом, затем выберите **Русский**. Язык изменится сразу, а выбор сохранится автоматически.
