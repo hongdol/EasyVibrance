@@ -15,6 +15,21 @@ namespace EasyVibrance
     {
         TextBox PresetInput => Find<TextBox>("PresetInput");
 
+        // Reuse the game list's live image source, including asynchronous icon loads.
+        sealed class CopyOption
+        {
+            internal Game Game;
+            public Image Icon { get; set; }
+            public string Title => Game.title;
+            public string Process => Game.process;
+            public override string ToString() => Title+"  /  "+Process;
+        }
+
+        ComboBox CopyGame => Find<ComboBox>("CopyGame");
+        Game PresetTarget => (CopyGame.SelectedItem as CopyOption)?.Game ?? data.Current;
+        Look copyOriginal;
+        string suggestedName;
+
         void SetUpPresetEditors()
         {
             Click("IdentifyScreens",Identify);
@@ -26,6 +41,11 @@ namespace EasyVibrance
                 Find<Border>("KeyCapture").Focus();
             });
             Find<Border>("KeyCapture").MouseLeftButtonDown+=(s,e)=>Find<Border>("KeyCapture").Focus();
+            WatchMenu(CopyGame);
+            CopyGame.PreviewMouseWheel+=(s,e)=>{ if (!CopyGame.IsDropDownOpen) e.Handled=true; };
+            CopyGame.SelectionChanged+=(s,e)=>{
+                if (copyOriginal!=null && CopyGame.SelectedItem!=null) RefreshDestination();
+            };
             PresetInput.TextChanged+=(s,e)=>ValidatePresetName();
             PresetInput.KeyDown+=(s,e)=>{
                 if (e.Key!=Key.Enter || e.IsRepeat || !Btn("EditorSubmit").IsEnabled) return;
@@ -39,9 +59,34 @@ namespace EasyVibrance
             if (page!=DialogPage.Preset || !InDialog) return;
             string name=PresetInput.Text.Trim();
             Label("NameCount").Text=PresetInput.Text.Length+" / "+PresetInput.MaxLength;
-            string issue=name.Length==0 ? T("NameRequired") : data.Current.HasPresetName(name) ? T("NameTaken") : "";
+            string issue=name.Length==0 ? T("NameRequired") : PresetTarget.HasPresetName(name) ? T("NameTaken") : "";
             Label("Error").Text=issue;
             Btn("EditorSubmit").IsEnabled=issue.Length==0;
+        }
+
+        void RefreshDestination()
+        {
+            var target=PresetTarget;
+            bool other=target!=data.Current;
+            string stem=other ? copyOriginal.name.Trim() : T("CopyName",copyOriginal.name);
+            var next=target.SuggestedName(stem,PresetInput.MaxLength);
+            if (suggestedName==null || PresetInput.Text==suggestedName) PresetInput.Text=next;
+            suggestedName=next;
+            CopyGame.ToolTip=CopyGame.SelectedItem?.ToString();
+            Btn("EditorSubmit").Content=T(other ? "CopyText" : "Duplicate");
+            Label("PreviewKey").Text=KeyChord.Label(target.NextPresetKey());
+            int extras=other ? target.PlanCopy(data.Current,copyOriginal,next).Count-1 : 0;
+            Label("PresetHint").Text=!other ? T("CopyPresetHelp") :
+                extras==0 ? T("CopyGameHelp") : T("CopyLinked",extras);
+            ValidatePresetName();
+        }
+
+        void ClearCopyDestination()
+        {
+            copyOriginal=null;
+            suggestedName=null;
+            CopyGame.ItemsSource=null;
+            CopyGame.ToolTip=null;
         }
 
         void AddLook(bool copy)
@@ -51,13 +96,27 @@ namespace EasyVibrance
             Open(T(copy ? "DuplicatePreset" : "AddPreset"),DialogPage.Preset);
             SetEditorIcon(copy ? "M9,8 H21 V21 H9 Z M5,16 H3 V3 H15 V5" :
                 "M2,7 L12,2 22,7 12,12 Z M2,12 L12,17 15,15.5 M2,17 L12,22 14,21 M19,14 V22 M15,18 H23");
-            string stem=copy ? T("CopyName",original.name) : T("FreshPreset");
-            PresetInput.Text=game.SuggestedName(stem,PresetInput.MaxLength);
-            Btn("EditorSubmit").Content=T(copy ? "Duplicate" : "CreatePreset");
-            ValidatePresetName();
             var name=Label("PreviewName");
             name.ToolTip=name.Text=copy ? T("CopySource",original.name) : T("InitialSettings");
-            Label("PresetHint").Text=T(copy ? "CopyPresetHelp" : "AddPresetHelp");
+            bool choose=copy && data.games.Count>1;
+            Find<DockPanel>("CopyDestination").Visibility=choose ? Visibility.Visible : Visibility.Collapsed;
+            copyOriginal=original;
+            if (choose)
+            {
+                CopyGame.ItemsSource=data.games.Select((g,i)=>new CopyOption {
+                    Game=g, Icon=(Image)((Grid)games.Items[i]).Children[0]
+                }).ToArray();
+                CopyGame.SelectedIndex=data.selectedGame;
+            }
+            else if (copy) RefreshDestination();
+            else
+            {
+                PresetInput.Text=game.SuggestedName(T("FreshPreset"),PresetInput.MaxLength);
+                Btn("EditorSubmit").Content=T("CreatePreset");
+                Label("PresetHint").Text=T("AddPresetHelp");
+                Label("PreviewKey").Text=KeyChord.Label(game.NextPresetKey());
+                ValidatePresetName();
+            }
             var look=original ?? new Look { effects=0 };
             var plan=look.monitors;
             var summary=Label("PreviewScreens");
@@ -66,7 +125,6 @@ namespace EasyVibrance
             summary.ToolTip=plan.mode==MonitorPlan.Selected
                 ? String.Join("\n",plan.screens.Select(r=>(r.label ?? r.id)+"  →  "+(r.preset ?? T("OwnColors"))))
                 : summary.Text;
-            Label("PreviewKey").Text=KeyChord.Label(game.NextPresetKey());
             var effects=Find<UniformGrid>("EffectPreview");
             effects.Children.Clear();
             Label("EffectCount").Text=T("ActiveCount",Enumerable.Range(0,4).Count(look.Uses));
@@ -90,7 +148,11 @@ namespace EasyVibrance
                     Background=ColorOf("#1F2637"),CornerRadius=new CornerRadius(9) });
             }
             // A game hotkey can change the active look while this editor is open.
-            commitPreset=()=>game.AddPreset(PresetInput.Text,original);
+            commitPreset=()=>{
+                var target=PresetTarget;
+                if (target==game) game.AddPreset(PresetInput.Text,original);
+                else target.presets.AddRange(target.PlanCopy(game,original,PresetInput.Text));
+            };
             PresetInput.Focus();
             PresetInput.SelectAll();
         }

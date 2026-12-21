@@ -34,10 +34,12 @@ namespace EasyVibrance
                 if (page==DialogPage.Game) TryAction(SaveGame);
                 else if (page==DialogPage.Update) UpdateAction();
                 else if (commitPreset!=null && Btn("EditorSubmit").IsEnabled) TryAction(() => {
+                    var copiedTo=page==DialogPage.Preset && PresetTarget!=data.Current ? PresetTarget : null;
                     commitPreset();
                     CloseDialog();
                     DrawLooks();
                     Changed();
+                    if (copiedTo!=null && !unsaved) Report(T("CopyDone",copiedTo.title));
                 });
             });
             Click("Cancel", CloseDialog);
@@ -112,6 +114,7 @@ namespace EasyVibrance
         {
             if (data.NeedsReview && !preview) { FinishMigration(false); return; }
             HideBadges();
+            if (page==DialogPage.Preset) ClearCopyDestination();
             editingMonitors = false;
             capture=null;
             recording=null;
@@ -129,6 +132,7 @@ namespace EasyVibrance
         {
             if (InDialog && e.Key==Key.Escape)
             {
+                if (page==DialogPage.Preset && CopyGame.IsDropDownOpen) return;
                 if (recording!=null) EndRecording(); else CloseDialog();
                 e.Handled=true;
                 return;

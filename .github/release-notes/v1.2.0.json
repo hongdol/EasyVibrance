@@ -1,0 +1,22 @@
+{
+  "en": [
+    "Copy a preset to another game from the Duplicate dialog. Colors and monitor settings are copied without switching either game’s active preset.",
+    "",
+    "Windows x64 only. The executable is unsigned. Anti-cheat compatibility depends on the game."
+  ],
+  "ko": [
+    "프리셋 복제 창에서 다른 게임을 선택할 수 있습니다. 색상과 모니터 설정을 복사하고 두 게임의 현재 프리셋은 그대로 유지합니다.",
+    "",
+    "Windows x64 전용입니다. 실행 파일은 미서명이며 안티치트 호환성은 게임마다 다릅니다."
+  ],
+  "ja": [
+    "複製画面で別のゲームを選択できます。色とモニター設定をコピーしても、両方のゲームで選択中のプリセットは変わりません。",
+    "",
+    "Windows x64 専用です。実行ファイルは未署名です。アンチチートとの互換性はゲームによって異なります。"
+  ],
+  "ru": [
+    "В окне создания копии теперь можно выбрать другую игру. Цвета и настройки мониторов копируются без смены активных пресетов обеих игр.",
+    "",
+    "Только для Windows x64. Исполняемый файл не подписан. Совместимость с античитом зависит от игры."
+  ]
+}
