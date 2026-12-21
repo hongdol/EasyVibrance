@@ -62,8 +62,41 @@ namespace EasyVibrance
                 Capture("preset-copy");
                 Assert(Label("PreviewName").Text.Contains(look.name) && Label("EffectCount").Text==T("ActiveCount",4),
                     "duplicate preview matches source");
+                var destination=data.games[1];
+                var previous=destination.Active;
+                int before=destination.presets.Count;
+                Assert(CopyGame.IsVisible && PresetTarget==game,"copy starts in the current game");
+                DiagnosticChecks.WaitFor(()=>CopyGame.IsLoaded && CopyGame.ActualWidth>0,"game selector loaded");
+                CopyGame.IsDropDownOpen=true;
+                var choices=(Popup)CopyGame.Template.FindName("PART_Popup",CopyGame);
+                DiagnosticChecks.WaitFor(()=>choices.IsOpen && choices.Child.IsVisible &&
+                    choices.Child.RenderSize.Height>0 && CopyGame.Items.Count==data.games.Count,"game choices open");
+                CopyGame.SelectedIndex=1;
+                CopyGame.IsDropDownOpen=false;
+                var suggestion=destination.SuggestedName(look.name,80);
+                Assert(save.IsEnabled && PresetInput.Text==suggestion &&
+                    Label("PreviewKey").Text==KeyChord.Label(destination.NextPresetKey()),"preview uses destination names and keys");
+                Capture("preset-to-game");
+                PresetInput.Text=" "+previous.name+" ";
+                Assert(!save.IsEnabled && Label("Error").Text==T("NameTaken"),"destination collision blocks copy");
+                PresetInput.Text="Custom copy";
+                CopyGame.SelectedIndex=0;
+                CopyGame.SelectedIndex=1;
+                Assert(PresetInput.Text=="Custom copy" && save.IsEnabled,"target change preserves typed name");
                 Click("EditorClose");
-                Assert(game.presets.Count==count && game.Active==look,"cancel leaves presets unchanged");
+                Assert(game.presets.Count==count && game.Active==look && destination.presets.Count==before &&
+                    CopyGame.Items.Count==0,"cancel leaves both games unchanged and releases game rows");
+                Click("Duplicate");
+                Assert(PresetTarget==game,"reopen defaults to the current game");
+                CopyGame.SelectedIndex=1;
+                Click("EditorSubmit");
+                var saved=Library.Open(path);
+                Assert(!InDialog && data.Current==game && game.Active==look && destination.Active==previous &&
+                    destination.presets.Count==before+1 && saved.games[1].presets[before].name==suggestion &&
+                    saved.games[1].presets[before].gamma==look.gamma && Label("Status").Text==T("CopyDone",destination.title),
+                    "copy to another game saves without changing active presets "+code);
+                destination.presets.RemoveAt(before);
+                data.Write(path);
 
                 Click("Bind");
                 Capture("preset-key");

@@ -98,6 +98,7 @@ namespace EasyVibrance
             {
                 var target=CommandTarget(command.Id);
                 string description=T(command.Caption);
+                if (command.Id=="Duplicate") description=T("DuplicateHint");
                 if (command.Id=="NewLook") description=T("AddPresetHelp");
                 if (Array.IndexOf(ColorKeys,command.Id)>=0) description+="\n"+T("EffectHelp");
                 target.ToolTip=WithKey(command.Id,description);

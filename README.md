@@ -43,6 +43,7 @@ Press **F1** to open Settings and customize app shortcuts. Hover over a control 
 | Pause | Turn off **Auto-apply per game** to pause both color adjustments and shortcuts. |
 | Reorder | Drag a game or preset to its new position. |
 | Set colors per display | The primary monitor is the default. Click the monitor button under **Color settings**, then **Select monitors**. Pick a preset for each display and click **Save**. One shortcut switches the whole combination. |
+| Copy to another game | Select a preset, click **Duplicate**, choose a **Destination game**, then click **Copy**. Linked monitor color presets are copied too. |
 | Share presets | Use **Export** to share a code or `.evpreset` file. Drop a received file onto the app. |
 | Use a code | Click **Import**, paste the code, click **Check code** and select the destination game. |
 | Hide in the tray | Click <kbd>×</kbd> or <kbd>Alt</kbd> + <kbd>F4</kbd>. Click the tray icon to reopen. |

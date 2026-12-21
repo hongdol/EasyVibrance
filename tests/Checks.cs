@@ -195,6 +195,66 @@ namespace EasyVibrance
             finally { File.Delete(file); File.Delete(file+".bak"); }
         }
 
+        internal static void CheckGameCopy(string file)
+        {
+            var library=new Library();
+            library.Configure(null,"Same title","gameA");
+            var source=library.Current;
+            source.NamePreset("Night",false);
+            var root=source.Active;
+            root.brightness=.19;
+            root.contrast=.45;
+            root.gamma=1.7;
+            root.saturation=42;
+            root.effects=Look.ColorBit;
+            source.AddPreset("Day");
+            source.Active.saturation=18;
+            source.Active.effects=Look.ColorBit;
+            source.Active.monitors=MonitorPlan.Legacy("A");
+            source.Active.monitors.Find("A").preset="Night";
+            root.monitors=new MonitorPlan { mode=MonitorPlan.Selected, screens={
+                new MonitorRule { id="A",preset="DAY" }, new MonitorRule { id="offline",preset="Day" },
+                new MonitorRule { id="C",preset="Night" }
+            }};
+            library.Configure(null,"Same title","gameB");
+            var target=library.Current;
+            target.NamePreset("day",false);
+            var previous=target.Active;
+            target.Assign(previous,KeyChord.Default(1));
+            try
+            {
+                try { target.PlanCopy(source,root," DAY "); throw new Exception("duplicate accepted"); }
+                catch (ArgumentException) { Assert(target.presets.Count==1,"copy never replaces a destination preset"); }
+                var copies=target.PlanCopy(source,root," Night ");
+                Assert(copies.Count==2 && target.presets.Count==1 && copies[1].name=="Day (2)" &&
+                    copies[1].Shortcut==Keys.None && copies[0].Shortcut==Keys.None,
+                    "copy deduplicates shared colors and leaves a conflicting shortcut unassigned");
+                target.presets.AddRange(copies);
+                library.selectedGame=0;
+                library.Write(file);
+                var saved=Library.Open(file);
+                Assert(saved.Current.process=="gameA" && saved.Current.Active.name=="Day" &&
+                    saved.games[1].Active.name=="day" && saved.games[1].Active.Shortcut==KeyChord.Default(1),
+                    "copy preserves both selections and the destination binding");
+                var game=saved.games[1];
+                game.selected=1;
+                var copy=game.Active;
+                Assert(copy.name=="Night" && copy.brightness==.19 && copy.contrast==.45 &&
+                    copy.gamma==1.7 && copy.saturation==42 && copy.Mask==Look.ColorBit,
+                    "copy retains disabled values and effect switches");
+                Assert(copy.monitors.mode==MonitorPlan.Selected && copy.monitors.Find("offline").preset=="Day (2)" &&
+                    copy.monitors.Resolve(game,new MonitorInfo { Id="A" }).saturation==18 &&
+                    copy.monitors.Resolve(game,new MonitorInfo { Id="C" })==copy &&
+                    game.presets[2].monitors.mode==MonitorPlan.Primary,
+                    "copy remaps offline, shared and circular monitor sources after reload");
+                copies[0].monitors.Find("A").preset=null;
+                copies[1].saturation=0;
+                Assert(root.monitors.Find("A").preset=="DAY" && source.Active.saturation==18 &&
+                    previous==target.Active,"editing copies never changes originals");
+            }
+            finally { File.Delete(file); File.Delete(file+".bak"); }
+        }
+
         internal static void CheckLanguages(string file)
         {
             try
@@ -310,6 +370,7 @@ namespace EasyVibrance
                 ListChecks.Placement();
                 UpdateChecks.Run(scratch);
                 CheckLanguages(scratch);
+                CheckGameCopy(scratch);
                 CheckMonitors(scratch);
                 RecoveryChecks.Run(scratch);
                 DisplayChecks.Run(scratch);

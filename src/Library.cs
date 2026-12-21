@@ -142,6 +142,36 @@ namespace EasyVibrance
             selected=presets.Count-1;
         }
 
+        // Prepare the whole copy before changing the destination. Monitor rules
+        // only borrow colors, so even cyclic references need just one level.
+        internal List<Look> PlanCopy(Game source,Look original,string title)
+        {
+            if (source==this || !source.presets.Contains(original)) throw new ArgumentException(T("ChooseGame"));
+            string label=(title ?? "").Trim();
+            if (label.Length==0 || label.Length>80 || HasPresetName(label)) throw new ArgumentException(T("BadName"));
+            var copy=original.Duplicate(label,NextPresetKey());
+            var additions=new List<Look> { copy };
+            var names=new Game { presets=new List<Look>(presets) { copy } };
+            var borrowed=new Dictionary<Look,string>();
+            foreach (var rule in copy.monitors.screens)
+            {
+                if (rule.preset==null) continue;
+                var colors=source.presets.Find(p=>String.Equals(p.name,rule.preset,StringComparison.OrdinalIgnoreCase));
+                if (colors==null || colors==original) { rule.preset=null; continue; }
+                if (!borrowed.TryGetValue(colors,out var local))
+                {
+                    local=names.SuggestedName(colors.name.Trim(),80);
+                    var extra=colors.Duplicate(local,Keys.None);
+                    extra.monitors=new MonitorPlan();
+                    names.presets.Add(extra);
+                    additions.Add(extra);
+                    borrowed.Add(colors,local);
+                }
+                rule.preset=local;
+            }
+            return additions;
+        }
+
         public void NamePreset(string title, bool duplicate)
         {
             if (duplicate) { AddPreset(title,Active); return; }
