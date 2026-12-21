@@ -96,6 +96,8 @@ namespace EasyVibrance
             bool busy=state==UpdateState.Checking || state==UpdateState.Downloading;
             bool ready=state==UpdateState.Ready && staged!=null;
             bool success=ready || state==UpdateState.Current;
+            Label("UpdatePolicy").Text=T(!data.autoUpdates ? "ManualUpdates" :
+                staged?.RequiresRetry==true || state==UpdateState.InstallFailed ? "RetryPolicy" : "UpdateHelp");
             var color=ColorOf(busy ? "#BDAEFF" : success ? "#66E6CA" : "#FFCA82");
             Find<Border>("UpdateMark").Background=ColorOf(busy ? "#342D55" : success ? "#173A38" : "#412F24");
             var mark=Find<System.Windows.Shapes.Path>("UpdateSymbol");
@@ -209,7 +211,6 @@ namespace EasyVibrance
             Label("InstalledVersion").Text=T("InstalledVersion",ReleaseFeed.Installed.ToString(3));
             Label("UpdateMode").Text=T(data.autoUpdates ? "On" : "Off");
             Label("UpdateMode").Foreground=ColorOf(data.autoUpdates ? "#65E6CC" : "#BEC7DB");
-            Label("UpdatePolicy").Text=T(data.autoUpdates ? "UpdateHelp" : "ManualUpdates");
             if (staged!=null) UpdateStatus(UpdateState.Ready);
             else if (updateCheck==null && updateState!=UpdateState.InstallFailed) CheckUpdates(true);
             RenderUpdate();

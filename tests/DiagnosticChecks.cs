@@ -47,7 +47,8 @@ namespace EasyVibrance
             staged.RequiresRetry=true;
             UpdateStatus(UpdateState.Ready);
             Assert(PendingUpdate==null && !CanInstallAutomatically &&
-                Label("UpdateDetail").Text==Locale.T("InstallManually"),
+                Label("UpdateDetail").Text==Locale.T("InstallManually") &&
+                Label("UpdatePolicy").Text==Locale.T("RetryPolicy") && submit.IsEnabled,
                 "previously failed release requires explicit restart "+code);
             restartNow=true;
             Assert(PendingUpdate==staged,"explicit retry permits installation");

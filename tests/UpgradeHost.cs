@@ -8,6 +8,27 @@ using System.Web.Script.Serialization;
 
 namespace EasyVibrance
 {
+    internal sealed partial class Dashboard
+    {
+        // This fixture has its own install directory. No message loop, network
+        // request or real profile is needed to inspect the startup timer.
+        internal static bool CheckFailureSchedule()
+        {
+            File.WriteAllText(Installer.Failure(Installer.Root),"Interrupted");
+            foreach (bool enabled in new[] { true,false })
+            {
+                var model=new Library { minimizeOnStart=true, autoUpdates=enabled, autoApply=false };
+                using (var view=new Dashboard(model,Path.Combine(Installer.Root,"profiles.json")))
+                {
+                    view.StartUpdates();
+                    if (view.updateState!=UpdateState.InstallFailed || view.updateTimer.IsEnabled!=enabled ||
+                        (enabled && view.updateTimer.Interval!=TimeSpan.FromMinutes(1))) return false;
+                }
+            }
+            return true;
+        }
+    }
+
     // Built only in a fresh integration-test directory. The real update helper
     // and candidate run as separate processes with Windows executable locks.
     internal static class UpgradeHost
@@ -57,6 +78,7 @@ namespace EasyVibrance
                 return 0;
             }
             if (args.Length!=3 || args[0]!="--fixture") return 3;
+            if (args[2]=="success" && !Dashboard.CheckFailureSchedule()) return 8;
             var source=new Feed { Version=new Version(args[1]),
                 Package=File.ReadAllBytes(Path.Combine(Installer.Root,"release.zip")) };
             var update=ReleaseFeed.Check(Installer.Root,CancellationToken.None,null,source).GetAwaiter().GetResult();
