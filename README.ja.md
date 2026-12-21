@@ -17,6 +17,10 @@
   <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-ja.png?v=1.1.1" width="840" alt="EasyVibrance 1.1.1 で Escape from Tarkov の「夜間」プリセットとショートカット Ctrl + Shift + F8 を表示した画面">
 </p>
 
+<p align="center">
+  <a href="TRANSPARENCY.ja.md">技術情報とアンチチートに関する注意点</a>
+</p>
+
 ## はじめに
 
 初回は韓国語で表示されます。地球アイコンの横の **한국어** をクリックし、**日本語** を選んでください。すぐに反映され、自動で保存されます。

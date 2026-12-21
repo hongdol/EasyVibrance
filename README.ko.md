@@ -17,6 +17,10 @@
   <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-ko.png?v=1.1.1" width="840" alt="EasyVibrance 1.1.1에서 타르코프 야간 프리셋의 색상 설정과 단축키 Ctrl + Shift + F8을 보여 주는 화면">
 </p>
 
+<p align="center">
+  <a href="TRANSPARENCY.ko.md">기술 투명성 안내와 안티치트 관련 유의 사항</a>
+</p>
+
 ## 바로 시작하기
 
 1. [최신 ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip)을 쓰기 가능한 폴더에 모두 풀고 `EasyVibrance.exe`를 실행하세요.
