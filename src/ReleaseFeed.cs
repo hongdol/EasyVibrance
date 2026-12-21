@@ -24,6 +24,7 @@ namespace EasyVibrance
         internal int Size;
         internal string Digest;
         internal long Asset;
+        internal bool RequiresRetry;
 
         sealed class AssetInfo
         {
@@ -123,12 +124,22 @@ namespace EasyVibrance
                 timeout.CancelAfter(12000);
                 await Fetch(client,new Uri(Api+"latest"),data,512*1024,false,timeout.Token).ConfigureAwait(false);
                 var update=Parse(Encoding.UTF8.GetString(data.ToArray()),Installed);
-                if (update==null) return null;
+                timeout.Token.ThrowIfCancellationRequested();
+                if (update==null)
+                {
+                    Installer.ClearFailure(root);
+                    return null;
+                }
                 string dir=Installer.Folder(root);
                 string zip=Path.Combine(dir,Archive);
                 if (File.Exists(zip) && new FileInfo(zip).Length==update.Size)
                     using(var existing=File.OpenRead(zip))
-                        if (String.Equals(Hash(existing),update.Digest,StringComparison.OrdinalIgnoreCase)) return update;
+                        if (String.Equals(Hash(existing),update.Digest,StringComparison.OrdinalIgnoreCase))
+                        {
+                            timeout.Token.ThrowIfCancellationRequested();
+                            update.RequiresRetry=Installer.RequiresRetry(root,update.Version,true);
+                            return update;
+                        }
                 timeout.CancelAfter(90000);
                 var pending=Path.Combine(dir,Guid.NewGuid().ToString("N")+".part");
                 try
@@ -142,8 +153,10 @@ namespace EasyVibrance
                         if (!String.Equals(Hash(file),update.Digest,StringComparison.OrdinalIgnoreCase))
                             throw new InvalidDataException();
                     }
+                    timeout.Token.ThrowIfCancellationRequested();
                     if (File.Exists(zip)) File.Replace(pending,zip,null);
                     else File.Move(pending,zip);
+                    update.RequiresRetry=Installer.RequiresRetry(root,update.Version,false);
                     return update;
                 }
                 finally { if (File.Exists(pending)) File.Delete(pending); }

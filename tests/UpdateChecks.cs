@@ -65,6 +65,10 @@ namespace EasyVibrance
             string root=scratch+".update";
             var dir=Installer.Folder(root);
             string file=Path.Combine(dir,ReleaseFeed.Archive);
+            string failure=Installer.Failure(root), marker=Installer.Marker(root);
+            ReleaseFeed Check(string json,byte[] payload=null) =>
+                ReleaseFeed.Check(root,CancellationToken.None,null,new UpdateChecks { json=json, bytes=payload })
+                    .GetAwaiter().GetResult();
             try
             {
                 var corrupt=new UpdateChecks { json=good, bytes=new byte[] { 0,1,2 } };
@@ -79,6 +83,30 @@ namespace EasyVibrance
                 var cached=new UpdateChecks { json=good };
                 ReleaseFeed.Check(root,CancellationToken.None,null,cached).GetAwaiter().GetResult();
                 Assert(cached.calls==1,"reuse verified download");
+                File.WriteAllText(failure,"Interrupted");
+                Assert(Check(good).RequiresRetry && File.Exists(failure),
+                    "legacy failure with verified cached ZIP needs explicit retry");
+                File.WriteAllText(failure,"InvalidOperationException\nv65000.0.0");
+                File.Delete(file);
+                Assert(Check(good,source).RequiresRetry && File.Exists(failure),
+                    "failed version stays manual even after a fresh download");
+                string newer=good.Replace("65000.0.0","65000.0.1");
+                Assert(!Check(newer).RequiresRetry && !File.Exists(failure),
+                    "newer verified version can install automatically");
+                File.WriteAllText(failure,"Interrupted");
+                File.Delete(file);
+                Assert(Reject(()=>Check(good,new byte[] { 0,1,2 })) && File.Exists(failure),
+                    "failed verification preserves the previous warning");
+                Assert(Reject(()=>Check(good.Replace("false","true"))) && File.Exists(failure),
+                    "invalid release metadata cannot clear an install warning");
+                string current=good.Replace("65000.0.0",ReleaseFeed.Installed.ToString(3));
+                File.WriteAllText(marker,"recovery");
+                Assert(Check(current)==null && File.Exists(failure) && File.ReadAllText(marker)=="recovery",
+                    "active rollback journal takes priority over warning cleanup");
+                File.Delete(marker);
+                Assert(Check(current)==null && !File.Exists(failure) && !File.Exists(file),
+                    "confirmed current version clears legacy warning without downloading");
+                Assert(Check(current)==null && !File.Exists(failure),"current check remains clean after retry");
                 var invalid=new MemoryStream();
                 using (var zip=new ZipArchive(invalid,ZipArchiveMode.Create,true))
                     foreach(string f in Installer.Files)
@@ -90,7 +118,14 @@ namespace EasyVibrance
                 Assert(Reject(()=>Installer.Extract(invalid,dir,installed,digest)) &&
                     !File.Exists(Path.Combine(root,"profiles.json")), "reject non-package files before extraction");
             }
-            finally { File.Delete(file); Directory.Delete(dir); Directory.Delete(root); }
+            finally
+            {
+                File.Delete(file);
+                File.Delete(failure);
+                File.Delete(marker);
+                Directory.Delete(dir);
+                Directory.Delete(root);
+            }
         }
     }
 }

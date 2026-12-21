@@ -40,6 +40,19 @@ namespace EasyVibrance
             UpdateStatus(UpdateState.Ready);
             Assert((string)submit.Content==Locale.T("RestartUpdate"),"staged release offers explicit restart");
             shot("ready-"+code);
+            bool automatic=data.autoUpdates;
+            data.autoUpdates=true;
+            quitting=true;
+            Assert(PendingUpdate==staged,"normal verified release installs on exit");
+            staged.RequiresRetry=true;
+            UpdateStatus(UpdateState.Ready);
+            Assert(PendingUpdate==null && !CanInstallAutomatically &&
+                Label("UpdateDetail").Text==Locale.T("InstallManually"),
+                "previously failed release requires explicit restart "+code);
+            restartNow=true;
+            Assert(PendingUpdate==staged,"explicit retry permits installation");
+            restartNow=quitting=false;
+            data.autoUpdates=automatic;
             staged=null;
             CloseDialog();
             UpdateStatus(UpdateState.Checking);

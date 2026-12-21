@@ -34,6 +34,51 @@ namespace EasyVibrance
             return path;
         }
 
+        // The failure notice is advisory. Never modify the separate rollback
+        // marker, or turn a successful check/install into a failed one on cleanup.
+        internal static void ClearFailure(string root)
+        {
+            try
+            {
+                if (!File.Exists(Failure(root)) || File.Exists(Marker(root))) return;
+                CheckPath(Path.Combine(root,Work));
+                CheckPath(Failure(root));
+                File.Delete(Failure(root));
+            }
+            catch (Exception e) { AppLog.Error("update.clearFailure",e); }
+        }
+
+        static void RecordFailure(string root,string reason,Version attempted)
+        {
+            CheckPath(Path.Combine(root,Work));
+            string file=Failure(root);
+            CheckPath(file);
+            File.WriteAllText(file,attempted==null ? reason : reason+"\nv"+attempted.ToString(3));
+        }
+
+        internal static bool RequiresRetry(string root,Version offered,bool reusedArchive)
+        {
+            string file=Failure(root);
+            if (!File.Exists(file)) return false;
+            try
+            {
+                CheckPath(Path.Combine(root,Work));
+                CheckPath(file);
+                if (new FileInfo(file).Length>256) return true;
+                string[] lines=File.ReadAllLines(file);
+                // Legacy notices and interrupted installs have no target version.
+                // The existing ZIP identifies them only after digest verification.
+                bool same=lines.Length<2 ? reusedArchive : lines[1]=="v"+offered.ToString(3);
+                if (!same) ClearFailure(root);
+                return same;
+            }
+            catch (Exception e)
+            {
+                AppLog.Error("update.readFailure",e);
+                return true;
+            }
+        }
+
         static void CheckLayout(string root)
         {
             CheckPath(Path.Combine(root,"notices"));
@@ -240,6 +285,7 @@ namespace EasyVibrance
         internal static void Run(string[] args)
         {
             string root=null;
+            Version attempted=null;
             bool restart=false;
             try
             {
@@ -265,16 +311,18 @@ namespace EasyVibrance
                         if(File.Exists(Marker(root)))
                         {
                             Restore(root);
-                            File.WriteAllText(Failure(root),"Interrupted");
+                            RecordFailure(root,"Interrupted",null);
                         }
                         else if(args.Length==6)
                         {
                             var version=ReleaseFeed.ParseVersion(args[4]);
                             if (version<=ReleaseFeed.Installed || version<=AssemblyName.GetAssemblyName(exe).Version)
                                 throw new InvalidDataException();
+                            attempted=version;
                             Install(root,version,args[5],()=>Probe(exe));
-                            File.Delete(Path.Combine(Folder(root),ReleaseFeed.Archive));
-                            File.Delete(Failure(root));
+                            ClearFailure(root);
+                            try { File.Delete(Path.Combine(Folder(root),ReleaseFeed.Archive)); }
+                            catch (Exception e) { AppLog.Error("update.clearArchive",e); }
                         }
                     }
                     finally { gate.ReleaseMutex(); }
@@ -285,7 +333,7 @@ namespace EasyVibrance
                 AppLog.Error("update.install",e);
                 if (root!=null)
                 {
-                    try { File.WriteAllText(Failure(root),e.GetType().Name); }
+                    try { RecordFailure(root,e.GetType().Name,attempted); }
                     catch(Exception) { }
                     if (File.Exists(Marker(root))) restart=false;
                 }

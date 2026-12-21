@@ -22,7 +22,11 @@ namespace EasyVibrance
         DateTime checkedAt;
         bool restartNow;
         internal bool RestartNow => restartNow;
-        internal ReleaseFeed PendingUpdate => quitting && !unsaved && (restartNow || data.autoUpdates) ? staged : null;
+        // A failed version may be retried explicitly, but must not stop the
+        // periodic search for a newer release or install again on normal exit.
+        bool CanInstallAutomatically => staged!=null && !staged.RequiresRetry;
+        bool InstallOnExit => data.autoUpdates && CanInstallAutomatically;
+        internal ReleaseFeed PendingUpdate => quitting && !unsaved && (restartNow || InstallOnExit) ? staged : null;
 
         bool GameRunning()
         {
@@ -40,7 +44,7 @@ namespace EasyVibrance
         void ScheduleCheck(int minutes)
         {
             updateTimer.Stop();
-            if (!data.autoUpdates || preview || disposed || staged!=null) return;
+            if (!data.autoUpdates || preview || disposed || CanInstallAutomatically) return;
             updateTimer.Interval=TimeSpan.FromMinutes(minutes);
             updateTimer.Start();
         }
@@ -53,7 +57,7 @@ namespace EasyVibrance
                 UpdateStatus(UpdateState.InstallFailed);
                 RefreshUpdateLanguage();
             }
-            else ScheduleCheck(1);
+            ScheduleCheck(1);
         }
 
         string VersionCaption() => staged!=null ? T("Available",staged.Version.ToString(3)) :
@@ -73,7 +77,7 @@ namespace EasyVibrance
             }
             string v=staged.Version.ToString(3);
             Label("Version").Text=T("Available",v);
-            Btn("Update").ToolTip=WithKey("Update",T(data.autoUpdates ? "UpdateReady" : "Available",v));
+            Btn("Update").ToolTip=WithKey("Update",T(InstallOnExit ? "UpdateReady" : "Available",v));
         }
 
         void UpdateStatus(UpdateState state, int percent=0)
@@ -118,7 +122,7 @@ namespace EasyVibrance
                     break;
                 case UpdateState.Ready:
                     title.Text=T("Available",staged.Version.ToString(3));
-                    detail.Text=T(data.autoUpdates ? "InstallOnExit" : "InstallManually");
+                    detail.Text=T(InstallOnExit ? "InstallOnExit" : "InstallManually");
                     break;
                 case UpdateState.Blocked:
                     title.Text=T("PausedUpdate");
@@ -141,7 +145,7 @@ namespace EasyVibrance
 
         async void CheckUpdates(bool manual)
         {
-            if (preview || disposed || updateCheck!=null || staged!=null) return;
+            if (preview || disposed || updateCheck!=null || CanInstallAutomatically) return;
             updateTimer.Stop();
             if (File.Exists(RecoveryGuard.Journal) || data.NeedsReview || GameRunning())
             {
@@ -149,6 +153,7 @@ namespace EasyVibrance
                 ScheduleCheck(10);
                 return;
             }
+            staged=null;
             int delay=360;
             if (Root!=null)
             {
@@ -167,11 +172,17 @@ namespace EasyVibrance
                     var result=await Task.Run(()=>ReleaseFeed.Check(Installer.Root,source.Token,progress),source.Token);
                     if (disposed || source.IsCancellationRequested) return;
                     if (result==null) { UpdateStatus(UpdateState.Current); return; }
+                    if (result.RequiresRetry && !manual)
+                    {
+                        UpdateStatus(UpdateState.InstallFailed);
+                        RefreshUpdateLanguage();
+                        return;
+                    }
                     staged=result;
                     string v=result.Version.ToString(3);
                     UpdateStatus(UpdateState.Ready);
                     RefreshUpdateLanguage();
-                    if(!GameRunning()) Toast(T(data.autoUpdates ? "UpdateReady" : "Available",v));
+                    if(!GameRunning()) Toast(T(InstallOnExit ? "UpdateReady" : "Available",v));
                 }
                 catch (ReleaseFeed.Unpublished)
                 {
