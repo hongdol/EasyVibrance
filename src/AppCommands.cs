@@ -188,7 +188,7 @@ namespace EasyVibrance
                     UpdateKeyRows();
                 };
                 assign.LostKeyboardFocus+=(s,e)=>{ if (recording==command.Id) EndRecording(); };
-                var clear=new Button { Style=(Style)Root.Resources["glyph"], Content="\uE894",
+                var clear=new Button { Style=(Style)Root.Resources["iconButton"], Content=Root.Resources["UnbindIcon"],
                     ToolTip=T("Unbind"),HorizontalAlignment=HorizontalAlignment.Right };
                 AutomationProperties.SetName(clear,T("Unbind")+"  "+caption.Text);
                 clear.Click+=(s,e)=>{
