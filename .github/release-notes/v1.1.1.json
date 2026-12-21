@@ -1,0 +1,22 @@
+{
+  "en": [
+    "EasyVibrance now uses the Prism V icon for the executable, app window and system tray.",
+    "",
+    "Windows x64 only. The executable is unsigned. Anti-cheat compatibility depends on the game."
+  ],
+  "ko": [
+    "실행 파일, 앱 창, 시스템 트레이에 새 프리즘 V 아이콘을 적용했습니다.",
+    "",
+    "Windows x64 전용입니다. 실행 파일은 미서명이며 안티치트 호환성은 게임마다 다릅니다."
+  ],
+  "ja": [
+    "実行ファイル、アプリのウィンドウ、システムトレイのアイコンを新しい「プリズム V」に変更しました。",
+    "",
+    "Windows x64 専用です。実行ファイルは未署名です。アンチチートとの互換性はゲームによって異なります。"
+  ],
+  "ru": [
+    "У EasyVibrance новый значок Prism V. Он отображается у исполняемого файла, в окне приложения и в области уведомлений.",
+    "",
+    "Только для Windows x64. Исполняемый файл не подписан. Совместимость с античитом зависит от игры."
+  ]
+}
