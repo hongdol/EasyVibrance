@@ -64,6 +64,7 @@ namespace EasyVibrance
             { "CheckedAt", new[] { "마지막 확인  {0}", "Last checked  {0}", "最終確認  {0}", "Последняя проверка  {0}" } },
             { "InstallOnExit", new[] { "앱을 종료할 때 설치하거나 지금 다시 시작하세요.", "Install on exit or restart the app now.", "終了時にインストールします。今すぐ再起動することもできます。", "Обновление установится при выходе. Можно перезапустить приложение сейчас." } },
             { "InstallManually", new[] { "지금 설치하려면 앱을 다시 시작하세요.", "Restart the app to install the update now.", "今すぐ更新するにはアプリを再起動してください。", "Перезапустите приложение для установки обновления." } },
+            { "RetryPolicy", new[] { "이 버전은 종료할 때 설치하지 않습니다. 새 버전은 계속 자동으로 확인합니다.", "This version won’t install on exit. Automatic checks for newer versions will continue.", "このバージョンは終了時にインストールされません。新しいバージョンの自動確認は続きます。", "Эта версия не установится при выходе. Автоматическая проверка новых версий продолжится." } },
             { "ManualUpdates", new[] { "직접 확인할 때만 새 버전을 내려받습니다. 설치하려면 앱을 다시 시작하세요.", "Updates download only when you check manually. Choose Install and restart to apply them.", "手動で確認したときだけ更新をダウンロードします。インストールするにはアプリを再起動してください。", "Загрузка выполняется только при ручной проверке. Для установки выберите «Установить и перезапустить»." } },
             { "PausedUpdate", new[] { "업데이트가 일시 중지되었습니다", "Update paused", "更新を一時停止しました", "Обновление приостановлено" } },
             { "InstallIssue", new[] { "설치를 완료하지 못했습니다", "Installation incomplete", "インストール未完了", "Установка не завершена" } },

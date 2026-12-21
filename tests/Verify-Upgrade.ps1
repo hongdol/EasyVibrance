@@ -49,7 +49,11 @@ foreach ($mode in 'success','rollback','tampered','interrupted','restart') {
         if ((Get-Content -LiteralPath $receipt) -ne 'previous' -or
             (Get-Content (Join-Path $work 'failed')) -ne 'Interrupted') { throw 'Previous version did not restart after recovery' }
     }
-    if ($mode -eq 'tampered' -and (Get-Content (Join-Path $work 'failed')) -ne 'InvalidDataException') {
+    if ($mode -in 'tampered','rollback') {
+        $failure=Get-Content (Join-Path $work 'failed')
+        if ($failure[1] -ne "v$(([version]$Version).ToString(3))") { throw 'Missing failed version' }
+    }
+    if ($mode -eq 'tampered' -and $failure[0] -ne 'InvalidDataException') {
         throw 'Tampered archive was not rejected by the installer'
     }
     if ($mode -eq 'restart') {

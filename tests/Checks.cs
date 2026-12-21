@@ -507,6 +507,7 @@ namespace EasyVibrance
                 Assert(model.Current.Active.Shortcut==Keys.None,"remove assignment");
                 view.LoadShare(()=>Bundle.From(model.games[0],true));
                 Shot(view,"import");
+                DiagnosticChecks.IconButton(view,"Cancel","Close");
                 Click((System.Windows.Controls.Button)actions.Children[1]);
                 Assert(model.Current.presets.Count==4 && looks.Items.Count==4 && Library.Open(temp).Current.presets.Count==4,"UI import and save");
                 var language = view.Find<System.Windows.Controls.ComboBox>("Language");
@@ -528,12 +529,14 @@ namespace EasyVibrance
                     view.CheckPresetEditors(code,temp,name=>Shot(view,name));
                     Click(view.Find<System.Windows.Controls.Button>("Settings"));
                     Shot(view,"settings-"+code);
+                    DiagnosticChecks.IconButton(view,"CloseSettings","Close");
                     var settingsPanel=view.Find<System.Windows.Controls.Border>("SettingsPanel");
                     Assert(settingsPanel.IsVisible && settingsPanel.ActualHeight < view.Root.ActualHeight &&
                         !view.Find<System.Windows.Controls.Button>("SaveSettings").IsEnabled &&
                         view.Find<System.Windows.Controls.TextBlock>("SettingsTitle").Text==Locale.T("Settings"),
                         "settings fit and follow dropdown "+code);
-                    Click(view.Find<System.Windows.Controls.Button>("CancelSettings"));
+                    Click(view.Find<System.Windows.Controls.Button>("CloseSettings"));
+                    Assert(!settingsPanel.IsVisible,"settings close button dismisses dialog "+code);
                 }
                 var screen = view.Find<System.Windows.Controls.Button>("Screen");
                 Click(screen);

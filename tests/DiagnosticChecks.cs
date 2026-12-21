@@ -40,6 +40,20 @@ namespace EasyVibrance
             UpdateStatus(UpdateState.Ready);
             Assert((string)submit.Content==Locale.T("RestartUpdate"),"staged release offers explicit restart");
             shot("ready-"+code);
+            bool automatic=data.autoUpdates;
+            data.autoUpdates=true;
+            quitting=true;
+            Assert(PendingUpdate==staged,"normal verified release installs on exit");
+            staged.RequiresRetry=true;
+            UpdateStatus(UpdateState.Ready);
+            Assert(PendingUpdate==null && !CanInstallAutomatically &&
+                Label("UpdateDetail").Text==Locale.T("InstallManually") &&
+                Label("UpdatePolicy").Text==Locale.T("RetryPolicy") && submit.IsEnabled,
+                "previously failed release requires explicit restart "+code);
+            restartNow=true;
+            Assert(PendingUpdate==staged,"explicit retry permits installation");
+            restartNow=quitting=false;
+            data.autoUpdates=automatic;
             staged=null;
             CloseDialog();
             UpdateStatus(UpdateState.Checking);
@@ -255,6 +269,8 @@ namespace EasyVibrance
             WaitFor(()=>results.Items.Count==4 && ((Image)((Grid)results.Items[0]).Children[0]).Source is BitmapSource,
                 "fixed process examples loaded "+code);
             shot("add-game-"+code);
+            IconButton(view,"EditorClose","Close");
+            IconButton(view,"RefreshProcesses","Refresh");
             Assert(view.Find<ScrollViewer>("EditorBody").ScrollableHeight==0 &&
                 view.Find<TextBlock>("ModalTitle").Text==Locale.T("AddGame"), "game dialog fits "+code);
             view.Find<Button>("EditorClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -314,11 +330,42 @@ namespace EasyVibrance
             Assert(list.Items.Count==0 && search.Text=="" && view.Find<TextBox>("GameFile").Text=="","picker clears on close");
         }
 
+        // Inspect the live template as well as its resource. A missing binding can
+        // leave an otherwise working button blank, especially in lazy dialogs.
+        internal static void IconButton(Dashboard view,string id,string label)
+        {
+            var button=view.Find<Button>(id);
+            var name=Locale.T(label);
+            var icon=FindPath(button);
+            Assert(button.IsVisible && button.ActualWidth==34 && button.ActualHeight==34 &&
+                icon!=null && icon.Data!=null && !icon.Data.IsEmpty() && icon.Stroke!=null &&
+                !icon.IsHitTestVisible && icon.ActualWidth==20 && icon.ActualHeight==20 &&
+                System.Windows.Automation.AutomationProperties.GetName(button)==name &&
+                button.ToolTip is string tip && tip.StartsWith(name,StringComparison.Ordinal),
+                "visible vector icon, localized name and hint for "+id+" in "+Locale.NativeName);
+        }
+
+        static System.Windows.Shapes.Path FindPath(DependencyObject parent)
+        {
+            if (parent is System.Windows.Shapes.Path path) return path;
+            for (int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+            {
+                var child=FindPath(VisualTreeHelper.GetChild(parent,i));
+                if (child!=null) return child;
+            }
+            return null;
+        }
+
         internal static void Tooltips(Dashboard view)
         {
+            foreach (var id in new[] { "Settings","Minimize","Hide","EditGame","RemoveGame" }) IconButton(view,id,id);
+            IconButton(view,"Rename","RenamePreset");
+            IconButton(view,"RemoveLook","RemovePreset");
             var settings=view.Find<Button>("Settings");
             var samples=new[] {
                 settings.ToolTip as string,
+                view.Find<Button>("Minimize").ToolTip as string,
+                view.Find<Button>("Hide").ToolTip as string,
                 view.Find<Button>("NewLook").ToolTip as string,
                 ((Grid)view.Find<ListBox>("Games").Items[0]).ToolTip as string,
                 ((Grid)view.Find<ListBox>("Looks").Items[0]).ToolTip as string,
@@ -330,7 +377,7 @@ namespace EasyVibrance
                 var border=(Border)VisualTreeHelper.GetChild(tip,0);
                 var block=border.Child as TextBlock;
                 if (String.IsNullOrEmpty(sample) || block==null || block.Text!=sample ||
-                    block.TextWrapping!=TextWrapping.Wrap || tip.DesiredSize.Width>480 || tip.DesiredSize.Height<=0)
+                    block.FontFamily.Source.Contains("MDL2") || block.TextWrapping!=TextWrapping.Wrap || tip.DesiredSize.Width>480 || tip.DesiredSize.Height<=0)
                     throw new Exception("Tooltip text or bounds invalid");
                 tip.PlacementTarget=settings;
                 tip.Placement=PlacementMode.Absolute;
@@ -346,7 +393,7 @@ namespace EasyVibrance
                     finally { tip.IsOpen=false; }
                 }
             }
-            Assert(true,"custom tooltip text and 20 popup open/close cycles in "+Locale.NativeName);
+            Assert(true,"custom tooltip text and popup open/close cycles in "+Locale.NativeName);
         }
     }
 }

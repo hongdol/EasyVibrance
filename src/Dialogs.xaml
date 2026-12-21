@@ -97,7 +97,7 @@
       </Grid.RowDefinitions>
       <Border Style="{StaticResource dialogHeader}">
         <DockPanel>
-          <Button x:Name="EditorClose" DockPanel.Dock="Right" Style="{DynamicResource glyph}" Content="&#xE8BB;"
+          <Button x:Name="EditorClose" DockPanel.Dock="Right" Style="{DynamicResource iconButton}" Content="{DynamicResource CloseIcon}"
                   ToolTip="{DynamicResource Loc.Close}" AutomationProperties.Name="{DynamicResource Loc.Close}"/>
           <Border Width="40" Height="40" Background="#403970" CornerRadius="12" Margin="0,0,14,0">
             <Path x:Name="EditorIcon" Style="{StaticResource settingIcon}" VerticalAlignment="Center" Stroke="#DBD5FF"/>
@@ -130,7 +130,7 @@
               <StackPanel>
                 <Border Padding="10,7" BorderThickness="0,0,0,1" BorderBrush="#30384D">
                   <DockPanel>
-                    <Button x:Name="RefreshProcesses" Style="{DynamicResource glyph}" DockPanel.Dock="Right" Content="&#xE72C;"
+                    <Button x:Name="RefreshProcesses" Style="{DynamicResource iconButton}" DockPanel.Dock="Right" Content="{DynamicResource RefreshIcon}"
                             ToolTip="{DynamicResource Loc.Refresh}" AutomationProperties.Name="{DynamicResource Loc.Refresh}"/>
                     <Path Data="M1,8 A7,7 0 1 0 15,8 A7,7 0 1 0 1,8 M13,13 L19,19" Stroke="#B6ABFF" StrokeThickness="1.7"
                           VerticalAlignment="Center" Margin="5,0,0,0"/>
@@ -344,7 +344,7 @@
     <StackPanel>
       <Border Style="{StaticResource dialogHeader}">
         <DockPanel>
-          <Button x:Name="CloseSettings" DockPanel.Dock="Right" Style="{DynamicResource glyph}" Content="&#xE8BB;"
+          <Button x:Name="CloseSettings" DockPanel.Dock="Right" Style="{DynamicResource iconButton}" Content="{DynamicResource CloseIcon}"
                   ToolTip="{DynamicResource Loc.Close}" AutomationProperties.Name="{DynamicResource Loc.Close}"/>
           <Border Width="40" Height="40" Background="#403970" CornerRadius="12" Margin="0,0,14,0">
             <Path Style="{StaticResource settingIcon}" VerticalAlignment="Center" Stroke="#DBD5FF"
@@ -412,7 +412,7 @@
       </Grid.RowDefinitions>
       <Grid>
         <TextBlock x:Name="ModalTitle" TextWrapping="Wrap" Margin="0,0,42,0" Style="{DynamicResource heading}" FontSize="20"/>
-        <Button x:Name="Cancel" Style="{DynamicResource glyph}" Content="&#xE8BB;" HorizontalAlignment="Right" ToolTip="{DynamicResource Loc.Close}"/>
+        <Button x:Name="Cancel" Style="{DynamicResource iconButton}" Content="{DynamicResource CloseIcon}" HorizontalAlignment="Right" ToolTip="{DynamicResource Loc.Close}" AutomationProperties.Name="{DynamicResource Loc.Close}"/>
       </Grid>
       <ScrollViewer x:Name="DialogBody" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,14,0,0">
         <StackPanel x:Name="Fields"/>

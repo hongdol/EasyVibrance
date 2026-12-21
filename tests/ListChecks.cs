@@ -168,6 +168,9 @@ namespace EasyVibrance
         {
             bool closed=false;
             view.Window.Closed+=(s,e)=>closed=true;
+            ClickButton(view.Find<Button>("Minimize"));
+            Assert(view.Window.WindowState==WindowState.Minimized && !closed,"minimize keeps the window open");
+            view.Window.WindowState=WindowState.Normal;
             ClickButton(view.Find<Button>("Hide"));
             Assert(!view.Window.IsVisible && !closed,"X hides to tray without closing");
             TrayAction(view,0);

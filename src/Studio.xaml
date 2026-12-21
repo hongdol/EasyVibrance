@@ -14,6 +14,8 @@
     </DrawingImage>
     <Visibility x:Key="ReorderGrip">Collapsed</Visibility>
     <Style TargetType="ToolTip">
+      <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic, Yu Gothic UI, Meiryo"/>
+      <Setter Property="FontWeight" Value="Normal"/>
       <Setter Property="OverridesDefaultStyle" Value="True"/>
       <Setter Property="HasDropShadow" Value="False"/>
       <Setter Property="Foreground" Value="#E8EAFB"/>
@@ -83,8 +85,30 @@
     <Style x:Key="primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Background" Value="#6A55DF"/><Setter Property="Foreground" Value="White"/>
     </Style>
-    <Style x:Key="glyph" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="15"/>
+    <!-- Share geometry, never a Path instance, across the dashboard and lazy dialogs.
+         Each icon has its own 20 x 20 drawing surface inside a 34 x 34 hit target. -->
+    <Geometry x:Key="SettingsIcon">
+      M8.5,1.5 H11.5 L12,3.6 13.2,4.1 15.1,3 17,4.9 15.9,6.8 16.4,8 18.5,8.5
+      V11.5 L16.4,12 15.9,13.2 17,15.1 15.1,17 13.2,15.9 12,16.4 11.5,18.5
+      H8.5 L8,16.4 6.8,15.9 4.9,17 3,15.1 4.1,13.2 3.6,12 1.5,11.5
+      V8.5 L3.6,8 4.1,6.8 3,4.9 4.9,3 6.8,4.1 8,3.6 Z
+      M13,10 A3,3 0 1 1 7,10 A3,3 0 1 1 13,10 Z
+    </Geometry>
+    <Geometry x:Key="MinimizeIcon">M4,10 H16</Geometry>
+    <Geometry x:Key="CloseIcon">M4.5,4.5 L15.5,15.5 M15.5,4.5 L4.5,15.5</Geometry>
+    <Geometry x:Key="EditIcon">M3,13 L13.5,2.5 Q14.5,1.5 15.5,2.5 L17.5,4.5 Q18.5,5.5 17.5,6.5 L7,17 2,18 Z M12,4 L16,8</Geometry>
+    <Geometry x:Key="DeleteIcon">M2.5,5 H17.5 M7,5 V2.5 H13 V5 M4.5,5 L5.5,17.5 H14.5 L15.5,5 M8,8.5 V14 M12,8.5 V14</Geometry>
+    <Geometry x:Key="RefreshIcon">M17,9 A7,7 0 1 0 16.5,13 M17,4 V9 H12</Geometry>
+    <Geometry x:Key="UnbindIcon">M2,10 L7,4 H18 V16 H7 Z M10,8 L14,12 M14,8 L10,12</Geometry>
+    <Style x:Key="iconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="ContentTemplate"><Setter.Value>
+        <DataTemplate>
+          <Path Width="20" Height="20" Data="{Binding}" IsHitTestVisible="False"
+                Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        </DataTemplate>
+      </Setter.Value></Setter>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/><Setter Property="Padding" Value="0"/>
       <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#B7C0D6"/>
     </Style>
@@ -220,7 +244,8 @@
       <Button x:Name="Update" Background="#202639" Height="28" Padding="10,0" ToolTip="{DynamicResource Loc.CheckUpdates}">
         <StackPanel Orientation="Horizontal">
           <TextBlock x:Name="Version" Foreground="#BDB3FE" FontSize="12" VerticalAlignment="Center"/>
-          <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" Foreground="#BDB3FE" FontSize="12" VerticalAlignment="Center" Margin="7,0,0,0"/>
+          <Path Data="{StaticResource RefreshIcon}" Stroke="#BDB3FE" StrokeThickness="1.4" Width="12" Height="12"
+                Stretch="Uniform" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="7,0,0,0"/>
         </StackPanel>
       </Button>
     </StackPanel>
@@ -246,7 +271,8 @@
                 </ToggleButton.Template>
               </ToggleButton>
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0" IsHitTestVisible="False">
-                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE774;" VerticalAlignment="Center" Foreground="#B6A6FE" Margin="0,0,8,0"/>
+                <Path Width="16" Height="16" Stroke="#B6A6FE" StrokeThickness="1.25" VerticalAlignment="Center" Margin="0,0,8,0"
+                      Data="M15,8 A7,7 0 1 1 1,8 A7,7 0 1 1 15,8 Z M11,8 A3,7 0 1 1 5,8 A3,7 0 1 1 11,8 Z M1,8 H15"/>
                 <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" VerticalAlignment="Center"/>
                 <Path x:Name="arrow" Data="M0,0 L4,4 8,0" Stroke="#C6CBE1" StrokeThickness="1.5"
                       VerticalAlignment="Center" Margin="10,0,0,0" RenderTransformOrigin="0.5,0.5"/>
@@ -283,9 +309,9 @@
           </Style>
         </ComboBox.ItemContainerStyle>
       </ComboBox>
-      <Button x:Name="Settings" AutomationProperties.Name="{DynamicResource Loc.Settings}" ToolTip="{DynamicResource Loc.Settings}" Content="&#xE713;" Style="{StaticResource glyph}" Margin="0,0,12,0"/>
-      <Button x:Name="Minimize" ToolTip="{DynamicResource Loc.Minimize}" Content="&#xE921;" Style="{StaticResource glyph}"/>
-      <Button x:Name="Hide" ToolTip="{DynamicResource Loc.Hide}" Content="&#xE8BB;" Style="{StaticResource glyph}"/>
+      <Button x:Name="Settings" AutomationProperties.Name="{DynamicResource Loc.Settings}" ToolTip="{DynamicResource Loc.Settings}" Content="{StaticResource SettingsIcon}" Style="{StaticResource iconButton}" Margin="0,0,12,0"/>
+      <Button x:Name="Minimize" ToolTip="{DynamicResource Loc.Minimize}" AutomationProperties.Name="{DynamicResource Loc.Minimize}" Content="{StaticResource MinimizeIcon}" Style="{StaticResource iconButton}"/>
+      <Button x:Name="Hide" ToolTip="{DynamicResource Loc.Hide}" AutomationProperties.Name="{DynamicResource Loc.Hide}" Content="{StaticResource CloseIcon}" Style="{StaticResource iconButton}"/>
     </StackPanel>
   </Grid>
 
@@ -328,8 +354,8 @@
           <Grid Margin="4,0">
             <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource Loc.Games}" Style="{StaticResource heading}"/><TextBlock x:Name="GameCount" Margin="9,0" Style="{StaticResource sub}"/></StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <Button x:Name="EditGame" Content="&#xE70F;" ToolTip="{DynamicResource Loc.EditGame}" Style="{StaticResource glyph}"/>
-              <Button x:Name="RemoveGame" Content="&#xE74D;" ToolTip="{DynamicResource Loc.RemoveGame}" Style="{StaticResource glyph}"/>
+              <Button x:Name="EditGame" Content="{StaticResource EditIcon}" ToolTip="{DynamicResource Loc.EditGame}" AutomationProperties.Name="{DynamicResource Loc.EditGame}" Style="{StaticResource iconButton}"/>
+              <Button x:Name="RemoveGame" Content="{StaticResource DeleteIcon}" ToolTip="{DynamicResource Loc.RemoveGame}" AutomationProperties.Name="{DynamicResource Loc.RemoveGame}" Style="{StaticResource iconButton}"/>
               <Button x:Name="NewGame" Margin="10,0,0,0" Content="{DynamicResource Loc.AddGameButton}" Style="{StaticResource primary}"/>
             </StackPanel>
           </Grid>
@@ -347,8 +373,8 @@
           <Grid Margin="4,0">
             <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource Loc.Presets}" Style="{StaticResource heading}"/><TextBlock x:Name="LookCount" Margin="9,0" Style="{StaticResource sub}"/></StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <Button x:Name="Rename" ToolTip="{DynamicResource Loc.RenamePreset}" Content="&#xE70F;" Style="{StaticResource glyph}"/>
-              <Button x:Name="RemoveLook" ToolTip="{DynamicResource Loc.RemovePreset}" Content="&#xE74D;" Style="{StaticResource glyph}"/>
+              <Button x:Name="Rename" ToolTip="{DynamicResource Loc.RenamePreset}" AutomationProperties.Name="{DynamicResource Loc.RenamePreset}" Content="{StaticResource EditIcon}" Style="{StaticResource iconButton}"/>
+              <Button x:Name="RemoveLook" ToolTip="{DynamicResource Loc.RemovePreset}" AutomationProperties.Name="{DynamicResource Loc.RemovePreset}" Content="{StaticResource DeleteIcon}" Style="{StaticResource iconButton}"/>
               <Button x:Name="Duplicate" ToolTip="{DynamicResource Loc.DuplicatePreset}" Content="{DynamicResource Loc.Duplicate}" Padding="11,0" Margin="6,0,0,0"/>
               <Button x:Name="NewLook" Content="{DynamicResource Loc.AddPresetButton}" ToolTip="{DynamicResource Loc.AddPresetHelp}" Style="{StaticResource primary}" Padding="12,0" Margin="8,0,0,0"/>
             </StackPanel>
