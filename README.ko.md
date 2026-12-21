@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-ko.png" width="840" alt="EasyVibrance에서 타르코프 야간 프리셋의 색상과 단축키를 설정하는 화면">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-ko.png?v=1.1.1" width="840" alt="EasyVibrance 1.1.1에서 타르코프 야간 프리셋의 색상 설정과 단축키 Ctrl + Shift + F8을 보여 주는 화면">
 </p>
 
 ## 바로 시작하기
