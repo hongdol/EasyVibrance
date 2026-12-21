@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-ja.png" width="840" alt="EasyVibrance で Escape from Tarkov の夜間プリセットとショートカットを設定する画面">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-ja.png?v=1.1.1" width="840" alt="EasyVibrance 1.1.1 で Escape from Tarkov の「夜間」プリセットとショートカット Ctrl + Shift + F8 を表示した画面">
 </p>
 
 ## はじめに

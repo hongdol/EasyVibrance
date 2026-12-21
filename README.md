@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-en.png" width="840" alt="Night preset and shortcut for Escape from Tarkov in EasyVibrance">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-en.png?v=1.1.1" width="840" alt="EasyVibrance 1.1.1 showing the Night preset for Escape from Tarkov and its Ctrl + Shift + F8 shortcut">
 </p>
 
 ## Quick start

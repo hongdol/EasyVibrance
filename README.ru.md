@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-ru.png" width="840" alt="Настройки ночного пресета и горячих клавиш для Escape from Tarkov в EasyVibrance">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-ru.png?v=1.1.1" width="840" alt="Пресет «Ночь» для Escape from Tarkov и сочетание клавиш Ctrl + Shift + F8 в EasyVibrance 1.1.1">
 </p>
 
 ## Быстрый старт
