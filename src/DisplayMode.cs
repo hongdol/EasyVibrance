@@ -6,7 +6,7 @@ namespace EasyVibrance
     internal enum ColorMode { Unknown, Sdr, Hdr, Wide }
 
     // Query the *output*, not the adapter doing 3D rendering. A cloned source
-    // is safe for a common SDR ramp only if every target reports SDR.
+    // may use one common gamma ramp only when every target agrees.
     internal static class DisplayMode
     {
         const uint ActivePaths = 2;
@@ -59,6 +59,9 @@ namespace EasyVibrance
                 ? ColorMode.Sdr : ColorMode.Unknown;
         }
 
+        internal static ColorMode Combine(ColorMode first, ColorMode next) =>
+            first == next ? first : ColorMode.Unknown;
+
         internal static ColorMode Get(string device)
         {
             try
@@ -68,16 +71,17 @@ namespace EasyVibrance
                 var paths = new Path[count];
                 if (QueryDisplayConfig(ActivePaths, ref count, paths, ref modes,
                     new byte[checked(modes * 64)], IntPtr.Zero) != 0) return ColorMode.Unknown;
-                var mode = ColorMode.Unknown;
+                ColorMode? mode = null;
                 for (int i=0; i<count; i++)
                 {
                     var source = new SourceName { Header = new Header { Type=1, Size=84, Device=paths[i].Source } };
                     if (DisplayConfigGetDeviceInfo(ref source) != 0) return ColorMode.Unknown;
                     if (!String.Equals(device, source.Name, StringComparison.OrdinalIgnoreCase)) continue;
-                    mode = Read(paths[i].Target);
-                    if (mode != ColorMode.Sdr) break;
+                    var next = Read(paths[i].Target);
+                    mode = mode.HasValue ? Combine(mode.Value, next) : next;
+                    if (mode == ColorMode.Unknown) break;
                 }
-                return mode;
+                return mode ?? ColorMode.Unknown;
             }
             catch (Exception) { return ColorMode.Unknown; }
         }

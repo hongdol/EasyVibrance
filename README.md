@@ -57,14 +57,16 @@ Press **F1** to open Settings and customize app shortcuts. Hover over a control 
 - Check that the registered `.exe` opens the game window, then bring that window to the foreground.
 - Turn on **Auto-apply per game** and the effects you want. To switch presets with the keyboard, enable **In-game shortcuts** too.
 - Check the target monitor. Windows treats mirrored displays as one. Use **Extend** to adjust them separately.
-- Close other color tools. Brightness, contrast and gamma adjustments are unavailable in HDR.
+- Close other color tools. HDR skips brightness, contrast and gamma by default.
 
 </details>
 
 <details>
 <summary><strong>GPU and HDR compatibility</strong></summary>
 
-Requires Windows x64 and .NET Framework 4.7.2 or later. Saturation depends on NVIDIA or AMD Radeon driver support for your display. Brightness, contrast and gamma adjustments require confirmed SDR mode.
+Requires Windows x64 and .NET Framework 4.7.2 or later. Saturation depends on NVIDIA or AMD Radeon driver support for your display. Brightness, contrast and gamma work in SDR by default.
+
+In **Target monitor**, enable **HDR compatibility (experimental)** for each HDR display in this preset. Windows must confirm HDR on every mirrored output. Some drivers report matching values without changing the image. If verification fails, the app attempts to restore the original gamma and stops trying for this activation.
 
 Enable **Saturation** alone to preserve your gamma calibration. Testing covered mirrored NVIDIA SDR displays. AMD hardware, extended displays and HDR switching remain unverified.
 
@@ -82,7 +84,7 @@ Click the version at the top to check for and install updates. Automatic updates
 <details>
 <summary><strong>Display recovery and logs</strong></summary>
 
-A second EasyVibrance process in Task Manager restores the original display settings after a crash. Saved presets stay intact. If colors persist, check the original display connections and SDR mode. Recovery retries on the next launch. Keep `recovery-v1.json` until recovery finishes.
+A second EasyVibrance process in Task Manager restores the original display settings after a crash. Saved presets stay intact. If colors persist, reconnect the original displays and return to the original SDR or HDR mode. Recovery retries on the next launch. Keep `recovery-v1.json` until recovery finishes.
 
 Press <kbd>Win</kbd> + <kbd>R</kbd> and enter the path below to find `app.log`. Logs stay on your PC.
 

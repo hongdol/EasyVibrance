@@ -70,10 +70,12 @@ namespace EasyVibrance
         readonly Dictionary<MonitorInfo,string> states = new Dictionary<MonitorInfo,string>();
         readonly HashSet<MonitorInfo> warnings = new HashSet<MonitorInfo>();
 
-        string Detail(MonitorInfo m)
+        string Detail(MonitorInfo m, bool editing=false)
         {
             if (!modes.TryGetValue(m, out var mode)) return m.Description;
-            var label = mode == ColorMode.Sdr ? "SDR" : T(mode == ColorMode.Hdr ? "HdrBlocked" : "UnknownMode");
+            var label = mode == ColorMode.Sdr ? "SDR" : mode != ColorMode.Hdr ? T("UnknownMode") :
+                editing ? "HDR" : data.Current.Active.monitors.Find(m.Id)?.hdrCompatibility == true ?
+                T("HdrTry") : T("HdrBlocked");
             return m.Description + "   /   " + (vendors[m] ?? T("NoSaturation")) + "   /   " + label;
         }
 
@@ -85,6 +87,9 @@ namespace EasyVibrance
                 modes[m] = mode;
                 outputsReady = modes.Count == monitors.Length;
                 ScreenLabel();
+                if (editingMonitors && outputsReady)
+                    changeMode?.Invoke(Find<RadioButton>("PrimaryOnly").IsChecked == true ? MonitorPlan.Primary :
+                        Find<RadioButton>("AllDisplays").IsChecked == true ? MonitorPlan.All : MonitorPlan.Selected);
             }));
         }
 
@@ -230,8 +235,10 @@ namespace EasyVibrance
             commitPreset=()=>{
                 if (draft.mode==MonitorPlan.Selected && selected.Count==0)
                     throw new ArgumentException(T("SelectOne"));
-                draft.screens.RemoveAll(r=>draft.mode==MonitorPlan.Primary ||
-                    (draft.mode==MonitorPlan.Selected ? !selected.Contains(r.id) : r.preset==null));
+                if (draft.mode==MonitorPlan.Primary)
+                    foreach (var rule in draft.screens) rule.preset=null;
+                draft.screens.RemoveAll(r=>draft.mode==MonitorPlan.Selected ? !selected.Contains(r.id) :
+                    (r.preset==null && !r.hdrCompatibility));
                 look.monitors=draft;
             };
         }
@@ -242,7 +249,7 @@ namespace EasyVibrance
             bool manual=mode==MonitorPlan.Selected;
             bool primary=mode==MonitorPlan.Primary;
             string title=monitor?.Title ?? T("Offline");
-            string detail=monitor==null ? rule.label ?? rule.id : Detail(monitor);
+            string detail=monitor==null ? rule.label ?? rule.id : Detail(monitor,true);
             var row=Columns(Double.NaN,60,0,214,manual ? 58 : 1);
             row.MinHeight=56;
             var card=new Border { Child=row,Padding=new Thickness(14,9,14,9),Margin=new Thickness(0,6,0,0),
@@ -295,9 +302,35 @@ namespace EasyVibrance
             var toggle=new CheckBox { IsChecked=selected.Contains(rule.id),HorizontalAlignment=HorizontalAlignment.Right,
                 Visibility=manual ? Visibility.Visible : Visibility.Collapsed };
             AutomationProperties.SetName(toggle,detail);
+            bool hdrAvailable=monitor!=null && modes.TryGetValue(monitor,out var detected) && detected==ColorMode.Hdr;
+            Grid hdr=null;
+            if (hdrAvailable || rule.hdrCompatibility)
+            {
+                row.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
+                row.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
+                hdr=Columns(Double.NaN,0,58);
+                Grid.SetRow(hdr,1);
+                Grid.SetColumnSpan(hdr,4);
+                hdr.Margin=new Thickness(0,10,0,2);
+                var message=new StackPanel();
+                var label=Text(T("HdrTry"),14,"#FFCA82");
+                label.FontWeight=FontWeights.SemiBold;
+                var hint=Text(T("HdrHint"),13,"#B1BDD6");
+                hint.TextWrapping=TextWrapping.Wrap;
+                hint.LineHeight=19;
+                hint.Margin=new Thickness(0,3,0,0);
+                message.Children.Add(label);
+                message.Children.Add(hint);
+                var trial=new CheckBox { IsChecked=rule.hdrCompatibility,HorizontalAlignment=HorizontalAlignment.Right };
+                AutomationProperties.SetName(trial,title+" / "+label.Text);
+                AutomationProperties.SetHelpText(trial,hint.Text);
+                trial.Click+=(s,e)=>rule.hdrCompatibility=trial.IsChecked==true;
+                Put(hdr,message,trial);
+            }
             void Refresh()
             {
                 bool enabled=primary ? monitor.Primary : !manual || selected.Contains(rule.id);
+                if (hdr!=null) hdr.Visibility=enabled ? Visibility.Visible : Visibility.Collapsed;
                 bool choose=enabled && !primary;
                 source.Visibility=choose ? Visibility.Visible : Visibility.Collapsed;
                 fixedValue.Visibility=choose ? Visibility.Collapsed : Visibility.Visible;
@@ -315,6 +348,7 @@ namespace EasyVibrance
             };
             Refresh();
             Put(row,icon,meta,slot,toggle);
+            if (hdr!=null) row.Children.Add(hdr);
             return card;
         }
     }

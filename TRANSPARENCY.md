@@ -4,6 +4,8 @@
 
 **Scope** | [Windows x64 v1.1.1](https://github.com/hongdol/EasyVibrance/releases/tag/v1.1.1) | [Source at `5b11033`](https://github.com/hongdol/EasyVibrance/tree/5b11033e830fa3a4e06a9815aa367d03902f4461)
 
+> **1.3.0** | The optional HDR mode uses the same Windows gamma ramp calls on confirmed HDR outputs. It checks the returned values and keeps HDR recovery data separate from SDR. Matching values do not guarantee a visible effect. [Output.cs](src/Output.cs) [Recovery.cs](src/Recovery.cs)
+
 EasyVibrance changes the color output of selected monitors. A preset can make dark scenes easier to see. Players can switch presets during a game, including between day and night settings. The same adjustments affect other content on those monitors.
 
 > **Check the rules for your game before use.** This document describes the developer's implementation. It does not establish approval by a publisher or anti-cheat provider, or guarantee that an account will be free from sanctions.

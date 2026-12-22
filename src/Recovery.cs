@@ -15,11 +15,27 @@ namespace EasyVibrance
     internal sealed class OriginalColors
     {
         public string Monitor, Driver;
-        public ushort[] Gamma;
+        // Legacy Gamma is always SDR. Keep HDR data out of that field even on downgrade.
+        public ushort[] Gamma, HdrGamma;
+        internal ushort[] Ramp => Gamma ?? HdrGamma;
+        internal ColorMode RampMode => HdrGamma == null ? ColorMode.Sdr : ColorMode.Hdr;
+
+        internal static bool ValidHdr(ushort[] values)
+        {
+            if (values == null || values.Length != 768) return false;
+            for (int channel=0; channel<768; channel+=256)
+            {
+                if (values[channel] >= values[channel+255]) return false;
+                for (int i=channel+1; i<channel+256; i++)
+                    if (values[i] < values[i-1]) return false;
+            }
+            return true;
+        }
+
         public int? Saturation;
 
         internal OriginalColors Copy() => (OriginalColors)MemberwiseClone();
-        internal bool Empty => Gamma == null && !Saturation.HasValue;
+        internal bool Empty => Ramp == null && !Saturation.HasValue;
     }
 
     // Only the process holding the application mutex may access the journal.
@@ -54,6 +70,7 @@ namespace EasyVibrance
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (entries == null || entries.Any(x => x == null || String.IsNullOrWhiteSpace(x.Monitor) ||
                 !seen.Add(x.Monitor) || x.Empty || (x.Gamma != null && x.Gamma.Length != 768) ||
+                (x.HdrGamma != null && (x.Gamma != null || !OriginalColors.ValidHdr(x.HdrGamma))) ||
                 (x.Saturation.HasValue && x.Driver != "AMD" && x.Driver != "NVIDIA")))
                 throw new InvalidDataException(Locale.T("RecoveryInvalid"));
         }

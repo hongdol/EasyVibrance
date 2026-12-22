@@ -18,13 +18,16 @@ namespace EasyVibrance
             public int saturation=11, writes, boosts, restores, reads, colorReads;
             public bool ignoreGamma, ignoreBoost;
             public Action BeforeWrite;
-            public ushort[] ReadGamma() { reads++; return (ushort[])ramp.Clone(); }
-            public bool WriteGamma(ushort[] values)
+            public Func<int,bool> failRead;
+            public Func<int,bool> rejectAfterWrite;
+            public ushort[] ReadGamma() { reads++; return failRead?.Invoke(reads)==true ? null : (ushort[])ramp.Clone(); }
+            public bool WriteGamma(ushort[] values, ColorMode expected)
             {
+                if (Mode != expected) return false;
                 BeforeWrite?.Invoke();
                 writes++;
                 if (!ignoreGamma) ramp=(ushort[])values.Clone();
-                return true;
+                return rejectAfterWrite?.Invoke(writes)!=true;
             }
             public int? ReadSaturation() { colorReads++; return saturation; }
             public ColorMode Mode { get; set; } = ColorMode.Sdr;
@@ -238,6 +241,7 @@ namespace EasyVibrance
 
         public static void Run(string scratch)
         {
+            HdrChecks.Run(scratch);
             MirrorRecovery(scratch);
             int starts=0;
             var guardStore=new RecoveryStore(scratch+".lost",()=>{ starts++; return true; },()=>false);
