@@ -336,8 +336,11 @@ namespace EasyVibrance
             {
                 var mode = state.RampMode;
                 if (driver.Mode != mode) return false;
-                if (!Same(Gamma(), state.Ramp) && (!Online || !driver.WriteGamma(state.Ramp, mode) ||
-                    !Same(Gamma(), state.Ramp))) return false;
+                if (!Same(Gamma(), state.Ramp))
+                {
+                    if (!Online || !driver.WriteGamma(state.Ramp, mode)) return false;
+                    if (!Online || !Same(Gamma(), state.Ramp)) return false;
+                }
                 return Online && driver.Mode == mode;
             }
             catch (Exception) { return false; }

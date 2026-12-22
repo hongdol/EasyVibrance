@@ -67,13 +67,17 @@ namespace EasyVibrance
         }
 
         // Borrow color values only. Permission belongs to this layout and this display.
-        internal Look ForOutput(Game game, MonitorInfo monitor) =>
-            Resolve(game, monitor)?.Snapshot(Find(monitor.Id)?.hdrCompatibility == true);
+        internal Look ForOutput(Game game, MonitorInfo monitor)
+        {
+            var rule = Find(monitor.Id);
+            return Resolve(game, monitor, rule)?.Snapshot(monitor.HasStableId && rule?.hdrCompatibility == true);
+        }
 
-        internal Look Resolve(Game game, MonitorInfo monitor)
+        internal Look Resolve(Game game, MonitorInfo monitor) => Resolve(game, monitor, Find(monitor.Id));
+
+        Look Resolve(Game game, MonitorInfo monitor, MonitorRule rule)
         {
             if (mode == Primary) return monitor.Primary ? game.Active : null;
-            var rule = Find(monitor.Id);
             if (rule == null && mode != All) return null;
             return rule?.preset == null ? game.Active : game.presets.Find(x =>
                 String.Equals(x.name, rule.preset, StringComparison.OrdinalIgnoreCase)) ?? game.Active;

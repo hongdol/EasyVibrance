@@ -18,6 +18,8 @@ namespace EasyVibrance
             var plan = look.monitors;
             Assert(!plan.ForOutput(game,a).AllowHdr && plan.ForOutput(game,b)==null,"existing layouts default to SDR only");
             plan.screens.Add(new MonitorRule { id=a.Id, hdrCompatibility=true });
+            Assert(!plan.ForOutput(game,new MonitorInfo { Id=a.Id, Device=a.Id, Primary=true }).AllowHdr,
+                "a reusable Windows display number is never HDR consent");
             plan.mode=MonitorPlan.All;
             plan.SetSource(a,other.name);
             Assert(plan.ForOutput(game,a).AllowHdr && plan.ForOutput(game,a).gamma==1.6 &&
@@ -30,6 +32,23 @@ namespace EasyVibrance
                 Assert(DisplayMode.Combine(ColorMode.Hdr,mode)==ColorMode.Unknown &&
                     DisplayMode.Combine(mode,ColorMode.Hdr)==ColorMode.Unknown,"mixed clones never enable HDR "+mode);
             Assert(DisplayMode.Combine(ColorMode.Hdr,ColorMode.Hdr)==ColorMode.Hdr,"uniform HDR clones");
+
+            var left=new Driver { Mode=ColorMode.Hdr };
+            var right=new Driver { Mode=ColorMode.Hdr };
+            var monitors=new RecoveryStore(scratch+".hdr-pair",()=>true);
+            using (var worker=new DisplayWorker(monitors,(m,s,w)=>{},(m,v,c)=>{},m=>m==a ? left : right))
+            {
+                plan.Find(a.Id).hdrCompatibility=true;
+                worker.Connect(new[] { a,b });
+                worker.Set(game);
+                plan.Find(a.Id).hdrCompatibility=false;
+                Assert(worker.WaitIdle(5000) && left.writes==1 && right.writes==0 &&
+                    left.saturation==37 && right.saturation==37,"worker applies HDR only to the opted-in display");
+                worker.Set(game);
+                Assert(worker.WaitIdle(5000) && left.writes==2 && right.writes==0 &&
+                    left.ramp.SequenceEqual(right.ramp),"revocation reaches the correct hardware");
+            }
+            Assert(monitors.Empty && left.saturation==11 && right.saturation==11,"both displays recover independently");
 
             var driver=new Driver { Mode=ColorMode.Hdr };
             var baseline=driver.ReadGamma();

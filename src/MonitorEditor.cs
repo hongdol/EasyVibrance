@@ -59,6 +59,8 @@ namespace EasyVibrance
                 {
                     var old = plan.Find(monitor.Device);
                     if (old == null || plan.Find(monitor.Id) != null) continue;
+                    // A reused DISPLAYn is not proof of consent for the new hardware.
+                    old.hdrCompatibility = false;
                     old.id = monitor.Id;
                     old.label = monitor.StoredLabel;
                 }
@@ -73,9 +75,12 @@ namespace EasyVibrance
         string Detail(MonitorInfo m, bool editing=false)
         {
             if (!modes.TryGetValue(m, out var mode)) return m.Description;
-            var label = mode == ColorMode.Sdr ? "SDR" : mode != ColorMode.Hdr ? T("UnknownMode") :
-                editing ? "HDR" : data.Current.Active.monitors.Find(m.Id)?.hdrCompatibility == true ?
-                T("HdrTry") : T("HdrBlocked");
+            string label;
+            if (mode == ColorMode.Sdr) label = "SDR";
+            else if (mode != ColorMode.Hdr) label = T("UnknownMode");
+            else if (!m.HasStableId) label = T("HdrIdentity");
+            else if (editing) label = "HDR";
+            else label = T(data.Current.Active.monitors.Find(m.Id)?.hdrCompatibility == true ? "HdrTry" : "HdrBlocked");
             return m.Description + "   /   " + (vendors[m] ?? T("NoSaturation")) + "   /   " + label;
         }
 
@@ -195,7 +200,8 @@ namespace EasyVibrance
             editingMonitors=true;
             SetEditorIcon("M2,3 H22 V17 H2 Z M12,17 V21 M7,21 H17 M6,7 H18 V13 H6 Z");
             Label("MonitorPreset").ToolTip=Label("MonitorPreset").Text=look.name;
-            var selected=new HashSet<string>(draft.screens.Select(r=>r.id),StringComparer.OrdinalIgnoreCase);
+            var selected=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (draft.mode!=MonitorPlan.Primary) selected.UnionWith(draft.screens.Select(r=>r.id));
             var online=new HashSet<string>(monitors.Select(m=>m.Id),StringComparer.OrdinalIgnoreCase);
             foreach (var monitor in monitors)
             {
@@ -304,7 +310,8 @@ namespace EasyVibrance
             AutomationProperties.SetName(toggle,detail);
             bool hdrAvailable=monitor!=null && modes.TryGetValue(monitor,out var detected) && detected==ColorMode.Hdr;
             Grid hdr=null;
-            if (hdrAvailable || rule.hdrCompatibility)
+            if (monitor != null && !monitor.HasStableId) rule.hdrCompatibility=false;
+            if ((hdrAvailable && monitor.HasStableId) || rule.hdrCompatibility)
             {
                 row.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
                 row.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });

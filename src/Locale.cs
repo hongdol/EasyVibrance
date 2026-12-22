@@ -98,6 +98,7 @@ namespace EasyVibrance
             { "VerifyRead", new[] { "적용 후 값을 읽지 못했습니다.", "Could not verify the applied value.", "適用結果を読み取れません。", "Не удалось проверить результат." } },
             { "GammaMismatch", new[] { "감마가 요청값과 다릅니다. 자동 재적용을 중지했습니다.", "Gamma mismatch. Reapplication stopped.", "ガンマが一致しないため再適用を停止しました。", "Гамма не совпадает. Повторные попытки остановлены." } },
             { "ColorMismatch", new[] { "채도가 요청값과 다릅니다. 자동 재적용을 중지했습니다.", "Saturation mismatch. Reapplication stopped.", "彩度が一致しないため再適用を停止しました。", "Насыщенность не совпадает. Повторные попытки остановлены." } },
+            { "HdrIdentity", new[] { "모니터 식별 불가 / HDR 조정 보류", "Display ID unavailable / HDR adjustments paused", "モニターを識別できないため HDR 調整を保留", "Монитор не распознан. Коррекция HDR приостановлена." } },
             { "HdrTry", new[] { "HDR 호환 모드 (실험적)", "HDR compatibility (experimental)", "HDR 互換モード（試験版）", "Совместимость с HDR (эксперимент)" } },
             { "HdrHint", new[] { "밝기, 대비, 감마를 시도합니다. 드라이버에 따라 화면이 바뀌지 않을 수 있습니다.", "Try brightness, contrast and gamma. Some drivers may show no visible change.", "明るさ、コントラスト、ガンマの調整を試します。ドライバーによっては画面に反映されません。", "Попробовать изменить яркость, контраст и гамму. Результат зависит от драйвера." } },
             { "HdrReadback", new[] { "HDR 값 일치 / 화면에서 확인하세요", "HDR values match. Check the display.", "HDR 設定値は一致。画面をご確認ください", "Значения HDR совпадают. Проверьте изображение." } },
