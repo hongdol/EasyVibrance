@@ -1,0 +1,22 @@
+{
+  "en": [
+    "Try brightness, contrast and gamma on confirmed HDR displays. Enable HDR compatibility per monitor and preset. Visible results depend on the driver.",
+    "",
+    "Windows x64 only. The executable is unsigned. Anti-cheat compatibility depends on the game."
+  ],
+  "ko": [
+    "프리셋의 대상 모니터에서 HDR 호환 모드를 켜면 밝기, 대비, 감마 조정을 시도합니다. 화면에 반영되는지는 드라이버에 따라 다릅니다.",
+    "",
+    "Windows x64 전용입니다. 실행 파일은 미서명이며 안티치트 호환성은 게임마다 다릅니다."
+  ],
+  "ja": [
+    "対象モニターで HDR 互換モードを有効にすると、明るさ、コントラスト、ガンマの調整を試します。画面への反映はドライバーに依存します。",
+    "",
+    "Windows x64 専用です。実行ファイルは未署名です。アンチチートとの互換性はゲームによって異なります。"
+  ],
+  "ru": [
+    "Для каждого монитора в пресете можно включить экспериментальную регулировку яркости, контраста и гаммы в режиме HDR. Результат зависит от драйвера.",
+    "",
+    "Только для Windows x64. Исполняемый файл не подписан. Совместимость с античитом зависит от игры."
+  ]
+}

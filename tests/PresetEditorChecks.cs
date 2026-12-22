@@ -135,6 +135,28 @@ namespace EasyVibrance
                 Click("EditorCancel");
                 Assert(look.monitors==original && original.mode==MonitorPlan.Primary,"cancel leaves monitor plan untouched");
 
+                modes[monitors[0]]=ColorMode.Hdr;
+                vendors[monitors[0]]="NVIDIA";
+                Click("Screen");
+                CheckBox Trial() => (CheckBox)((Grid)RowAt(0).Children[4]).Children[1];
+                Assert(Trial().IsChecked==false && RowAt(1).Children.Count==4,"HDR is opt-in on the identified monitor");
+                Trial().IsChecked=true;
+                Trial().RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                Capture("preset-hdr");
+                Click("EditorCancel");
+                Assert(original.Find("display-a")==null,"cancel discards HDR permission");
+                Click("Screen");
+                Trial().IsChecked=true;
+                Trial().RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                Click("EditorSubmit");
+                var savedPlan=Library.Open(path).Current.Active.monitors;
+                Assert(savedPlan.mode==MonitorPlan.Primary && savedPlan.Find("display-a").hdrCompatibility &&
+                    savedPlan.Find("display-b")==null,"save HDR only on selected primary display "+code);
+                look.monitors=original;
+                modes.Remove(monitors[0]);
+                vendors.Remove(monitors[0]);
+                data.Write(path);
+
                 if (code=="ko")
                 {
                     look.monitors=new MonitorPlan { mode=MonitorPlan.Selected };

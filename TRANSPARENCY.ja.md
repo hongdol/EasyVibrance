@@ -4,6 +4,8 @@
 
 **対象** | [Windows x64 v1.1.1](https://github.com/hongdol/EasyVibrance/releases/tag/v1.1.1) | [ソースコード `5b11033`](https://github.com/hongdol/EasyVibrance/tree/5b11033e830fa3a4e06a9815aa367d03902f4461)
 
+> **1.3.0** | HDR 互換モードをオンにすると、HDR が確認された画面で同じ Windows ガンマランプ API を使います。設定値を読み戻し、HDR と SDR を区別して復元します。値が一致しても画面に反映されない場合があります。 [Output.cs](src/Output.cs) [Recovery.cs](src/Recovery.cs)
+
 EasyVibrance は選択したモニターの色出力を調整します。ゲーム中でも昼用と夜用のプリセットを切り替えられます。明るさやガンマの調整によって暗い場面が見やすくなる場合があります。同じモニターに表示される他のコンテンツの色も変わります。
 
 > **使用前にゲームの利用規約をご確認ください。** この文書は開発者が実装を説明したものです。ゲーム運営元やアンチチート提供元の承認を示すものではなく、アカウントが制裁を受けないことも保証できません。

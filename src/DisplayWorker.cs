@@ -74,7 +74,7 @@ namespace EasyVibrance
             {
                 if (stop || suspended || screens == null) return;
                 var preset = game.Active;
-                pending = screens.ToDictionary(m => m, m => preset.monitors.Resolve(game, m)?.Snapshot());
+                pending = screens.ToDictionary(m => m, m => preset.monitors.ForOutput(game, m));
                 generation++;
                 Monitor.PulseAll(gate);
             }

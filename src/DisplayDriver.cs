@@ -9,7 +9,7 @@ namespace EasyVibrance
     {
         string Vendor { get; }
         ushort[] ReadGamma();
-        bool WriteGamma(ushort[] value);
+        bool WriteGamma(ushort[] value, ColorMode expected);
         int? ReadSaturation();
         ColorMode Mode { get; }
         int? TargetSaturation(int preset);
@@ -61,7 +61,9 @@ namespace EasyVibrance
             return Transfer(values, true) ? values : null;
         }
 
-        public bool WriteGamma(ushort[] values) => Mode == ColorMode.Sdr && Transfer(values, false);
+        public bool WriteGamma(ushort[] values, ColorMode expected) =>
+            (expected == ColorMode.Sdr || expected == ColorMode.Hdr) &&
+            values?.Length == 768 && Mode == expected && Transfer(values, false);
 
         public int? ReadSaturation()
         {

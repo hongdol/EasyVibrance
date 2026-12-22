@@ -13,6 +13,8 @@ namespace EasyVibrance
         internal int Number, TargetCount;
         const string MirrorPrefix = "mirror|";
         internal bool Primary;
+        internal bool HasStableId => !String.IsNullOrWhiteSpace(Id) &&
+            !String.Equals(Id, Device, StringComparison.OrdinalIgnoreCase);
         internal string StoredLabel => Device + " / " + Resolution;
         internal string Title => T("Monitor", Number);
         internal string Description => Title + "   /   " + Resolution +

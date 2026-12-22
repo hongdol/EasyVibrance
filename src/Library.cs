@@ -27,7 +27,9 @@ namespace EasyVibrance
         }
 
         // Only scalar values cross the boundary to the display worker.
-        internal Look Snapshot() => new Look {
+        internal bool AllowHdr;
+        internal Look Snapshot(bool allowHdr = false) => new Look {
+            AllowHdr = allowHdr,
             effects = Mask, brightness = Uses(0) ? brightness : .5, contrast = Uses(1) ? contrast : .5,
             gamma = Uses(2) ? gamma : 1, saturation = Uses(3) ? saturation : 0
         };

@@ -9,6 +9,7 @@ namespace EasyVibrance
     public sealed class MonitorRule
     {
         public string id, label, preset;
+        public bool hdrCompatibility;
         internal MonitorRule Copy() => (MonitorRule)MemberwiseClone();
     }
 
@@ -51,7 +52,7 @@ namespace EasyVibrance
         {
             if (mode == Primary) return;
             var rule = Find(monitor.Id);
-            if (mode == All && presetName == null)
+            if (mode == All && presetName == null && rule?.hdrCompatibility != true)
             {
                 screens.Remove(rule);
                 return;
@@ -65,10 +66,18 @@ namespace EasyVibrance
             rule.preset = presetName;
         }
 
-        internal Look Resolve(Game game, MonitorInfo monitor)
+        // Borrow color values only. Permission belongs to this layout and this display.
+        internal Look ForOutput(Game game, MonitorInfo monitor)
+        {
+            var rule = Find(monitor.Id);
+            return Resolve(game, monitor, rule)?.Snapshot(monitor.HasStableId && rule?.hdrCompatibility == true);
+        }
+
+        internal Look Resolve(Game game, MonitorInfo monitor) => Resolve(game, monitor, Find(monitor.Id));
+
+        Look Resolve(Game game, MonitorInfo monitor, MonitorRule rule)
         {
             if (mode == Primary) return monitor.Primary ? game.Active : null;
-            var rule = Find(monitor.Id);
             if (rule == null && mode != All) return null;
             return rule?.preset == null ? game.Active : game.presets.Find(x =>
                 String.Equals(x.name, rule.preset, StringComparison.OrdinalIgnoreCase)) ?? game.Active;

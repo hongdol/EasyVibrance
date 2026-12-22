@@ -15,8 +15,9 @@ namespace EasyVibrance
             public bool ignoreGamma, rejectColor, unreadable;
             public Action beforeWrite;
             public ushort[] ReadGamma() => unreadable ? null : (ushort[])ramp.Clone();
-            public bool WriteGamma(ushort[] values)
+            public bool WriteGamma(ushort[] values, ColorMode expected)
             {
+                if (Mode != expected) return false;
                 beforeWrite?.Invoke();
                 if (!ignoreGamma) ramp = (ushort[])values.Clone();
                 return true;
