@@ -36,14 +36,61 @@ namespace EasyVibrance
             shot("updates-"+code);
             Assert((string)submit.Content==Locale.T("CheckUpdates") && Find<ScrollViewer>("EditorBody").ScrollableHeight==0,
                 "current release and retry fit "+code);
-            staged=new ReleaseFeed { Version=new Version(1,1,1,0) };
-            UpdateStatus(UpdateState.Ready);
-            Assert((string)submit.Content==Locale.T("RestartUpdate"),"staged release offers explicit restart");
-            shot("ready-"+code);
+            Assert(HistoryVersion.Items.Count==6 && (string)HistoryVersion.SelectedItem=="v1.4.0",
+                "installed changes available offline "+code);
+            HistoryVersion.SelectedItem="v1.2.0";
+            Assert(Find<StackPanel>("ChangeRows").Children.Count==2 &&
+                ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),"select older fixes "+code);
+            if (code=="ko") shot("updates-history-ko");
+            CloseDialog();
             bool automatic=data.autoUpdates;
+            string deferred=data.deferredUpdate;
             data.autoUpdates=true;
+            prompted=null;
+            staged=new ReleaseFeed { Version=new Version(1,4,1,0), Size=452000, Digest=new string('a',64),
+                Highlights=new[] { "예시 업데이트입니다. 변경 사항을 확인한 뒤 설치 시점을 선택하세요.",
+                    "Sample update. Review the changes and choose when to install.",
+                    "更新の表示例です。変更点を確認し、更新するタイミングを選んでください。",
+                    "Пример обновления. Ознакомьтесь с изменениями и выберите время установки." } };
+            UpdateStatus(UpdateState.Ready);
+            PresentUpdate(false);
+            Assert(!InDialog && WaitingForPrompt,"no modal over another application");
+            OpenSettings();
+            PresentUpdate(true);
+            Assert(page==DialogPage.Settings && WaitingForPrompt,"never replace an open editor");
+            CloseDialog();
+            PresentUpdate(true);
+            Assert(InDialog && page==DialogPage.Update && !WaitingForPrompt &&
+                (string)HistoryVersion.SelectedItem=="v1.4.1" &&
+                (string)submit.Content==Locale.T("RestartUpdate") &&
+                (string)Btn("EditorCancel").Content==Locale.T("UpdateLater"),
+                "foreground staged release offers immediate restart or later "+code);
+            shot("ready-"+code);
+            Assert(Find<StackPanel>("PackageInfo").IsVisible &&
+                ((string)Find<StackPanel>("PackageInfo").ToolTip).Contains(staged.Digest) &&
+                Find<ScrollViewer>("EditorBody").ScrollableHeight==0,"ready details fit "+code);
             quitting=true;
             Assert(PendingUpdate==staged,"normal verified release installs on exit");
+            quitting=false;
+            Btn("EditorCancel").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PresentUpdate(true);
+            quitting=true;
+            Assert(!InDialog && PendingUpdate==null && !CanInstallAutomatically &&
+                Library.Open(path).deferredUpdate=="1.4.1","Later suppresses repeat and persists exit veto "+code);
+            restartNow=true;
+            Assert(PendingUpdate==staged,"explicit restart overrides deferral");
+            restartNow=quitting=false;
+            prompted=null;
+            Assert(WaitingForPrompt && !InstallOnExit,"next launch can ask again without installing silently");
+            staged.Version=new Version(1,4,2,0);
+            Assert(!Deferred && InstallOnExit,"later applies only to the selected version");
+            Updates();
+            Btn("EditorClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(Deferred && !WaitingForPrompt,"close acts as Later");
+            data.deferredUpdate=deferred;
+            data.Write(path);
+            Updates();
+            quitting=true;
             staged.RequiresRetry=true;
             UpdateStatus(UpdateState.Ready);
             Assert(PendingUpdate==null && !CanInstallAutomatically &&
@@ -55,8 +102,10 @@ namespace EasyVibrance
             restartNow=quitting=false;
             data.autoUpdates=automatic;
             staged=null;
+            prompted=null;
             CloseDialog();
             UpdateStatus(UpdateState.Checking);
+            RefreshUpdateLanguage();
         }
 
         internal void CheckAppKeys(string file, Action<string> shot)

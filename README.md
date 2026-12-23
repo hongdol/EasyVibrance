@@ -77,7 +77,9 @@ Enable **Saturation** alone to preserve your gamma calibration. Testing covered 
 
 Settings are saved in `profiles.json` next to the executable. Copy it when moving to a new PC. Shared presets omit shortcuts and monitor assignments.
 
-Click the version at the top to check for and install updates. Automatic updates are on by default. Verified updates install when you choose **Quit** from the tray. The executable is unsigned.
+Click the version at the top to browse **What’s new** and check for updates. Automatic updates are on by default. Verified updates install when you choose **Quit** from the tray.
+
+When the app is active, select **Install and restart** or **Later**. Choosing Later or closing the prompt skips installation on exit for that version. Reopen it from the version button or decide at the next launch. The executable is unsigned.
 
 </details>
 

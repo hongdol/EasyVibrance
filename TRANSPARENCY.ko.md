@@ -4,6 +4,8 @@
 
 **검토 대상** | [Windows x64 v1.1.1](https://github.com/hongdol/EasyVibrance/releases/tag/v1.1.1) | [소스 코드 `5b11033`](https://github.com/hongdol/EasyVibrance/tree/5b11033e830fa3a4e06a9815aa367d03902f4461)
 
+> **1.4.0** | 변경 내역은 앱에 포함됩니다. 새 버전의 요약은 기존 GitHub 업데이트 응답에서 가져와 일반 텍스트로 표시합니다. GitHub 버튼을 누를 때만 해당 버전의 릴리스 페이지가 열립니다. 미룬 버전은 `profiles.json`의 `deferredUpdate`에 저장하며 종료 시 설치하지 않습니다. ZIP의 SHA-256 일치 여부는 파일 무결성을 확인하며 게시자 신원을 보증하지 않습니다. [ReleaseFeed.cs](src/ReleaseFeed.cs) [UpdatePanel.cs](src/UpdatePanel.cs)
+
 > **1.3.0** | HDR 호환 모드를 켜면 HDR이 확인된 화면에 같은 Windows 감마 램프 API를 사용합니다. 적용 후 값을 다시 읽고 복구 기록은 SDR과 HDR로 구분합니다. 값이 일치해도 화면에 반영되지 않을 수 있습니다. [Output.cs](src/Output.cs) [Recovery.cs](src/Recovery.cs)
 
 EasyVibrance는 선택한 모니터의 색상 출력을 조절합니다. 게임 중에도 주간용과 야간용 프리셋을 전환할 수 있습니다. 밝기나 감마를 높이면 어두운 장면이 더 잘 보일 수 있으며, 같은 모니터에 표시되는 다른 콘텐츠의 색상도 달라집니다.

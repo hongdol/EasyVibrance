@@ -25,6 +25,7 @@ namespace EasyVibrance
         internal string Digest;
         internal long Asset;
         internal bool RequiresRetry;
+        internal string[] Highlights;
 
         sealed class AssetInfo
         {
@@ -37,6 +38,7 @@ namespace EasyVibrance
         sealed class Release
         {
             public string tag_name { get; set; }
+            public string body { get; set; }
             public bool? draft { get; set; }
             public bool? prerelease { get; set; }
             public AssetInfo[] assets { get; set; }
@@ -60,7 +62,8 @@ namespace EasyVibrance
             var zip=release.assets?.SingleOrDefault(a=>a.name==Archive);
             if (zip==null || zip.id<=0 || zip.state!="uploaded" || zip.size<=0 || zip.size>Limit ||
                 !Regex.IsMatch(zip.digest ?? "",@"\Asha256:[a-fA-F0-9]{64}\z")) throw new InvalidDataException();
-            return new ReleaseFeed { Version=v, Digest=zip.digest.Substring(7), Size=zip.size, Asset=zip.id };
+            return new ReleaseFeed { Version=v, Digest=zip.digest.Substring(7), Size=zip.size, Asset=zip.id,
+                Highlights=ReleaseHistory.Highlights(release.body) };
         }
 
         internal static string Hash(Stream stream)

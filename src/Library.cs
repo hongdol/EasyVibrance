@@ -228,6 +228,7 @@ namespace EasyVibrance
         public string display;
         public string language = "ko";
         public bool autoApply = true, autoUpdates = true;
+        public string deferredUpdate;
         public bool minimizeOnStart, hotkeys = true;
         public Dictionary<string,int> appKeys;
         [ScriptIgnore] public Game Current => games.Count == 0 ? null : games[selectedGame];
