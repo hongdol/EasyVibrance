@@ -71,6 +71,9 @@ namespace EasyVibrance
             };
             Window.SourceInitialized += Start;
             Window.Closing += Closing;
+            var dispatcher=Window.Dispatcher;
+            output.Restored+=()=>dispatcher.BeginInvoke(new Action(QueueUpdatePrompt));
+            Window.LostMouseCapture+=(s,e)=>QueueUpdatePrompt();
             Window.Activated += (s,e) => QueueUpdatePrompt();
             Window.PreviewLostKeyboardFocus += (s,e) => {
                 if (e.OldFocus is TextBox) QueueUpdatePrompt();
@@ -143,6 +146,7 @@ namespace EasyVibrance
             Click("Settings", OpenSettings);
             Click("Update", Updates);
             var quickLanguage = Find<ComboBox>("Language");
+            quickLanguage.DropDownClosed+=(s,e)=>QueueUpdatePrompt();
             quickLanguage.ItemsSource = Locale.Names;
             quickLanguage.PreviewMouseWheel += (s,e) => { if (!quickLanguage.IsDropDownOpen) e.Handled = true; };
             quickLanguage.SelectionChanged += (s,e) => {
@@ -438,6 +442,7 @@ namespace EasyVibrance
             SystemParameters.StaticPropertyChanged-=MotionSettingsChanged;
             StopMotion();
             updateTimer.Stop();
+            gameExitRetry.Stop();
             updateCheck?.Cancel();
             HideBadges();
             displayChange.Stop();

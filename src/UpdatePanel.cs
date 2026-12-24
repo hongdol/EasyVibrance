@@ -14,7 +14,10 @@ namespace EasyVibrance
     internal sealed partial class Dashboard
     {
         readonly DispatcherTimer updateTimer=new DispatcherTimer();
+        readonly DispatcherTimer gameExitRetry=new DispatcherTimer { Interval=TimeSpan.FromSeconds(15) };
         CancellationTokenSource updateCheck;
+        bool manualCheck, cachedUpdate;
+        Version waitingForChoice;
         ReleaseFeed staged;
         enum UpdateState { Checking, Downloading, Current, Ready, NoRelease, Blocked, Failed, InstallFailed }
         UpdateState updateState;
@@ -27,7 +30,7 @@ namespace EasyVibrance
         // A failed version may be retried explicitly, but must not stop the
         // periodic search for a newer release or install again on normal exit.
         bool CanInstallAutomatically => staged!=null && !staged.RequiresRetry && !Deferred;
-        bool InstallOnExit => data.autoUpdates && CanInstallAutomatically;
+        bool InstallOnExit => data.autoUpdates && CanInstallAutomatically && waitingForChoice!=staged.Version;
         internal ReleaseFeed PendingUpdate => quitting && !unsaved && (restartNow || InstallOnExit) ? staged : null;
 
         bool WaitingForPrompt => !disposed && !quitting && data.autoUpdates && staged!=null &&
@@ -37,7 +40,10 @@ namespace EasyVibrance
         // Retry on activation, editor close or game exit, not on every game tick.
         void QueueUpdatePrompt()
         {
-            if (!WaitingForPrompt || !CanDraw || !Window.IsActive || InDialog || promptQueued) return;
+            if (!WaitingForPrompt || !CanDraw || !Window.IsActive) return;
+            // A foreground user who couldn't see the prompt hasn't made a choice.
+            waitingForChoice=staged.Version;
+            if (InDialog || promptQueued) return;
             promptQueued=true;
             Window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{
                 promptQueued=false;
@@ -47,12 +53,19 @@ namespace EasyVibrance
 
         void PresentUpdate(bool foreground)
         {
-            if (!WaitingForPrompt || !foreground || !CanDraw || InDialog || trayPanel!=null ||
-                data.NeedsReview || unsaved || File.Exists(RecoveryGuard.Journal) ||
+            if (!WaitingForPrompt || !foreground || !CanDraw) return;
+            waitingForChoice=staged.Version;
+            if (InDialog || trayPanel!=null || data.NeedsReview || unsaved || File.Exists(RecoveryGuard.Journal) ||
                 System.Windows.Input.Keyboard.FocusedElement is TextBox ||
-                System.Windows.Input.Mouse.Captured!=null || Find<ComboBox>("Language").IsDropDownOpen ||
-                GameRunning()) return;
-            Updates();
+                System.Windows.Input.Mouse.Captured!=null || Find<ComboBox>("Language").IsDropDownOpen) return;
+            // A background game can exit without another foreground transition.
+            // Never poll while playing, hidden, or waiting on display restoration.
+            if (GameRunning())
+            {
+                if (!preview && session?.Active!=true) gameExitRetry.Start();
+                return;
+            }
+            OpenUpdates(true);
         }
 
         void DismissUpdate()
@@ -60,7 +73,7 @@ namespace EasyVibrance
             if (staged==null)
             {
                 // Closing an unfinished manual check cannot silently schedule an install.
-                updateCheck?.Cancel();
+                if (manualCheck) updateCheck?.Cancel();
                 return;
             }
             prompted=staged.Version;
@@ -102,6 +115,8 @@ namespace EasyVibrance
 
         void StartUpdates()
         {
+            gameExitRetry.Tick+=(s,e)=>{ gameExitRetry.Stop(); QueueUpdatePrompt(); };
+            Window.Deactivated+=(s,e)=>gameExitRetry.Stop();
             updateTimer.Tick+=(s,e)=>CheckUpdates(false);
             if (File.Exists(Installer.Failure(Installer.Root)))
             {
@@ -156,6 +171,31 @@ namespace EasyVibrance
             if (InDialog && page==DialogPage.Update) RenderUpdate();
         }
 
+        void HideDigest()
+        {
+            Find<Border>("DigestPanel").Visibility=Visibility.Collapsed;
+            Label("DigestValue").Text="";
+            Btn("PackageToggle").Content=T("ShowDigest");
+            Btn("CopyDigest").Content=T("CopyDigest");
+        }
+
+        void SetUpVerification()
+        {
+            Click("PackageToggle",()=>{
+                var panel=Find<Border>("DigestPanel");
+                if (panel.Visibility==Visibility.Visible || staged==null) { HideDigest(); return; }
+                Label("DigestValue").Text=staged.Digest;
+                Btn("PackageToggle").Content=T("HideDigest");
+                panel.Visibility=Visibility.Visible;
+                panel.BringIntoView();
+            });
+            Click("CopyDigest",()=>TryAction(()=>{
+                if (staged==null || updateState!=UpdateState.Ready) return;
+                Clipboard.SetText(staged.Digest);
+                Btn("CopyDigest").Content=T("DigestCopied");
+            }));
+        }
+
         void RenderUpdate()
         {
             var state=updateState;
@@ -191,7 +231,8 @@ namespace EasyVibrance
                     break;
                 case UpdateState.Ready:
                     title.Text=T("Available",staged.Version.ToString(3));
-                    detail.Text=T(data.autoUpdates && !staged.RequiresRetry ? "InstallOnExit" : "InstallManually");
+                    detail.Text=T(cachedUpdate ? "CachedUpdate" :
+                        data.autoUpdates && !staged.RequiresRetry ? "InstallOnExit" : "InstallManually");
                     break;
                 case UpdateState.Blocked:
                     title.Text=T("PausedUpdate");
@@ -208,10 +249,12 @@ namespace EasyVibrance
             bar.Value=downloadPercent;
             var submit=Btn("EditorSubmit");
             submit.IsEnabled=!busy;
-            submit.Content=T(staged!=null ? "RestartUpdate" : state==UpdateState.Current || busy ? "CheckUpdates" : "TryAgain");
+            submit.Content=T(ready ? "RestartUpdate" : state==UpdateState.Current || busy ? "CheckUpdates" : "TryAgain");
             Btn("EditorCancel").Content=T(staged!=null ? "UpdateLater" : "Close");
             var package=Find<StackPanel>("PackageInfo");
             package.Visibility=ready ? Visibility.Visible : Visibility.Collapsed;
+            Find<StackPanel>("Verification").Visibility=package.Visibility;
+            if (!ready) HideDigest();
             if (ready)
             {
                 Label("PackageLabel").Text=T("VerifiedZip")+"  /  "+Math.Ceiling(staged.Size/1024d)+" KiB";
@@ -225,13 +268,16 @@ namespace EasyVibrance
             if (preview || disposed || updateCheck!=null || CanInstallAutomatically) return;
             updateTimer.Stop();
             if (!manual && InDialog && page==DialogPage.Update) { ScheduleCheck(10); return; }
-            if (File.Exists(RecoveryGuard.Journal) || data.NeedsReview || GameRunning())
+            if (InstallBlocked())
             {
                 if (manual) UpdateStatus(UpdateState.Blocked);
                 ScheduleCheck(10);
                 return;
             }
+            var previous=staged;
             staged=null;
+            cachedUpdate=false;
+            manualCheck=manual;
             int delay=360;
             UpdateStatus(UpdateState.Checking);
             RefreshUpdateLanguage();
@@ -243,7 +289,7 @@ namespace EasyVibrance
                 });
                 try
                 {
-                    var result=await Task.Run(()=>ReleaseFeed.Check(Installer.Root,source.Token,progress),source.Token);
+                    var result=await Task.Run(()=>ReleaseFeed.Refresh(Installer.Root,source.Token,progress,previous),source.Token);
                     if (disposed || source.IsCancellationRequested) return;
                     if (result==null) { UpdateStatus(UpdateState.Current); return; }
                     if (result.RequiresRetry && !manual)
@@ -252,15 +298,9 @@ namespace EasyVibrance
                         RefreshUpdateLanguage();
                         return;
                     }
-                    staged=result;
-                    UpdateStatus(UpdateState.Ready);
-                    RefreshUpdateLanguage();
-                    if (InDialog && page==DialogPage.Update)
-                    {
-                        prompted=result.Version;
-                        LoadHistory();
-                    }
-                    else QueueUpdatePrompt();
+                    cachedUpdate=ReferenceEquals(result,previous);
+                    if (cachedUpdate) delay=60;
+                    AcceptUpdate(result);
                 }
                 catch (ReleaseFeed.Unpublished)
                 {
@@ -274,43 +314,80 @@ namespace EasyVibrance
                 }
                 finally
                 {
-                    if (source.IsCancellationRequested && !disposed) UpdateStatus(UpdateState.Blocked);
+                    if (source.IsCancellationRequested && !disposed)
+                    {
+                        delay=10;
+                        UpdateStatus(UpdateState.Blocked);
+                    }
                     updateCheck=null;
+                    manualCheck=false;
                     ScheduleCheck(delay);
                 }
             }
         }
 
-        internal void Updates()
+        void AcceptUpdate(ReleaseFeed result)
         {
+            staged=result;
+            bool visible=InDialog && page==DialogPage.Update;
+            if (visible) HideDigest();
+            UpdateStatus(visible && InstallBlocked() ? UpdateState.Blocked : UpdateState.Ready);
+            if (visible)
+            {
+                prompted=result.Version;
+                waitingForChoice=null;
+                LoadHistory(true);
+            }
+            else QueueUpdatePrompt();
+            RefreshUpdateLanguage();
+        }
+
+        internal void Updates() => OpenUpdates(false);
+
+        void OpenUpdates(bool alreadyChecked)
+        {
+            gameExitRetry.Stop();
             Open(T("Updates"),DialogPage.Update);
             Label("InstalledVersion").Text=T("InstalledVersion",ReleaseFeed.Installed.ToString(3));
             Label("UpdateMode").Text=T(data.autoUpdates ? "On" : "Off");
             Label("UpdateMode").Foreground=ColorOf(data.autoUpdates ? "#65E6CC" : "#BEC7DB");
             LoadHistory();
+            HideDigest();
             if (staged!=null)
             {
                 prompted=staged.Version;
-                UpdateStatus(UpdateState.Ready);
+                waitingForChoice=null;
+                UpdateStatus(!alreadyChecked && InstallBlocked() ? UpdateState.Blocked : UpdateState.Ready);
+                RefreshUpdateLanguage();
+                return;
             }
-            else if (updateCheck==null && updateState!=UpdateState.InstallFailed) CheckUpdates(true);
+            if (updateCheck==null && updateState!=UpdateState.InstallFailed) CheckUpdates(true);
             RenderUpdate();
         }
 
+        bool InstallBlocked() => data.NeedsReview || File.Exists(RecoveryGuard.Journal) || GameRunning();
+
         void UpdateAction()
         {
+            if (updateCheck!=null) return;
             if (staged==null)
             {
                 CheckUpdates(true);
                 return;
             }
-            if (GameRunning() || File.Exists(RecoveryGuard.Journal) || data.NeedsReview)
+            if (InstallBlocked())
             {
                 UpdateStatus(UpdateState.Blocked);
                 return;
             }
             if (unsaved) Save();
             if (unsaved) { UpdateStatus(UpdateState.InstallFailed); return; }
+            // A retry is a readiness check, never consent to restart.
+            if (updateState!=UpdateState.Ready)
+            {
+                UpdateStatus(UpdateState.Ready);
+                return;
+            }
             restartNow=true;
             Quit();
         }

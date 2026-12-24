@@ -42,7 +42,25 @@ namespace EasyVibrance
             Assert(Find<StackPanel>("ChangeRows").Children.Count==2 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),"select older fixes "+code);
             if (code=="ko") shot("updates-history-ko");
-            CloseDialog();
+            AcceptUpdate(new ReleaseFeed { Version=new Version(1,4,1,0), Digest=new string('b',64) });
+            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==7 &&
+                ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),
+                "download completion preserves selected release and link "+code);
+            staged=null;
+            UpdateStatus(UpdateState.Checking);
+            using (var check=new System.Threading.CancellationTokenSource())
+            {
+                updateCheck=check;
+                manualCheck=false;
+                CloseDialog();
+                Assert(!check.IsCancellationRequested,"closing history leaves automatic check running");
+                manualCheck=true;
+                Updates();
+                CloseDialog();
+                Assert(check.IsCancellationRequested,"closing manual check cancels only its own transfer");
+                updateCheck=null;
+                manualCheck=false;
+            }
             bool automatic=data.autoUpdates;
             string deferred=data.deferredUpdate;
             data.autoUpdates=true;
@@ -57,7 +75,8 @@ namespace EasyVibrance
             Assert(!InDialog && WaitingForPrompt,"no modal over another application");
             OpenSettings();
             PresentUpdate(true);
-            Assert(page==DialogPage.Settings && WaitingForPrompt,"never replace an open editor");
+            Assert(page==DialogPage.Settings && WaitingForPrompt && !InstallOnExit,
+                "never replace a foreground editor or install while prompt is blocked");
             CloseDialog();
             PresentUpdate(true);
             Assert(InDialog && page==DialogPage.Update && !WaitingForPrompt &&
@@ -69,6 +88,16 @@ namespace EasyVibrance
             Assert(Find<StackPanel>("PackageInfo").IsVisible &&
                 ((string)Find<StackPanel>("PackageInfo").ToolTip).Contains(staged.Digest) &&
                 Find<ScrollViewer>("EditorBody").ScrollableHeight==0,"ready details fit "+code);
+            Btn("PackageToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(Find<Border>("DigestPanel").IsVisible && Label("DigestValue").Text==staged.Digest &&
+                Btn("CopyDigest").IsVisible,"expand verified digest and copy action "+code);
+            shot("ready-details-"+code);
+            UpdateStatus(UpdateState.Blocked);
+            Assert((string)submit.Content==Locale.T("TryAgain") && !Find<Border>("DigestPanel").IsVisible &&
+                Label("DigestValue").Text=="","blocked release hides verification and offers retry");
+            UpdateAction();
+            Assert(!restartNow && !quitting && updateState==UpdateState.Ready &&
+                (string)submit.Content==Locale.T("RestartUpdate"),"retry never authorizes restart");
             quitting=true;
             Assert(PendingUpdate==staged,"normal verified release installs on exit");
             quitting=false;

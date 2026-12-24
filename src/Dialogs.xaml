@@ -200,6 +200,24 @@
                     </Grid>
                   </ControlTemplate></ProgressBar.Template>
                 </ProgressBar>
+                <StackPanel x:Name="Verification" Visibility="Collapsed">
+                  <DockPanel Margin="0,12,0,0">
+                    <Button x:Name="PackageToggle" DockPanel.Dock="Right" Background="#252F46" Foreground="#CABFFF"
+                            FontSize="13" Height="32" Padding="10,0" Margin="10,0,0,0"/>
+                    <TextBlock Text="{DynamicResource Loc.UnsignedApp}" TextWrapping="Wrap" FontSize="13"
+                               VerticalAlignment="Center" Foreground="#FFCA82"/>
+                  </DockPanel>
+                  <Border x:Name="DigestPanel" Visibility="Collapsed" Background="#1D2435" CornerRadius="9"
+                          Padding="12,10" Margin="0,10,0,0">
+                    <DockPanel>
+                      <Button x:Name="CopyDigest" DockPanel.Dock="Right" FontSize="13" Height="34"
+                              Padding="12,0" Margin="12,0,0,0" Background="#343054"
+                              AutomationProperties.Name="{DynamicResource Loc.CopyDigest}"/>
+                      <TextBlock x:Name="DigestValue" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
+                                 Foreground="#DEE5F6" VerticalAlignment="Center" AutomationProperties.Name="SHA-256"/>
+                    </DockPanel>
+                  </Border>
+                </StackPanel>
               </StackPanel>
             </Border>
             <Border Background="#1D2435" BorderBrush="#333D54" BorderThickness="1" CornerRadius="14"

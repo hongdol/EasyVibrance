@@ -4,7 +4,7 @@
 
 **Scope** | [Windows x64 v1.1.1](https://github.com/hongdol/EasyVibrance/releases/tag/v1.1.1) | [Source at `5b11033`](https://github.com/hongdol/EasyVibrance/tree/5b11033e830fa3a4e06a9815aa367d03902f4461)
 
-> **1.4.0** | Release history ships with the app. The new version summary comes from the existing GitHub update response and is displayed as plain text. The GitHub button opens the selected release in your browser. A postponed version is saved as `deferredUpdate` in `profiles.json` and will not install on exit. A matching ZIP SHA-256 verifies file integrity. It does not authenticate the publisher. [ReleaseFeed.cs](src/ReleaseFeed.cs) [UpdatePanel.cs](src/UpdatePanel.cs)
+> **1.4.0** | On a temporary connection failure, the app rechecks the saved ZIP against the SHA-256 obtained during this session. You can view and copy the hash in the app. Release history ships with the app. The new version summary comes from the existing GitHub update response and is displayed as plain text. The GitHub button opens the selected release in your browser. A postponed version is saved as `deferredUpdate` in `profiles.json` and will not install on exit. A matching ZIP SHA-256 verifies file integrity. It does not authenticate the publisher. [ReleaseFeed.cs](src/ReleaseFeed.cs) [UpdatePanel.cs](src/UpdatePanel.cs)
 
 > **1.3.0** | The optional HDR mode uses the same Windows gamma ramp calls on confirmed HDR outputs. It checks the returned values and keeps HDR recovery data separate from SDR. Matching values do not guarantee a visible effect. [Output.cs](src/Output.cs) [Recovery.cs](src/Recovery.cs)
 

@@ -28,6 +28,7 @@ namespace EasyVibrance
             SetUpSettings();
             SetUpGameEditor();
             SetUpHistory();
+            SetUpVerification();
             SetUpPresetEditors();
             Click("EditorClose", CloseDialog);
             Click("EditorCancel", CloseDialog);

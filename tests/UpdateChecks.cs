@@ -16,12 +16,14 @@ namespace EasyVibrance
         string json;
         byte[] bytes;
         int calls;
+        HttpStatusCode status=HttpStatusCode.OK;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancel)
         {
             calls++;
             if (request.Method!=HttpMethod.Get || request.Headers.Authorization!=null)
                 throw new Exception("Unexpected update request");
+            if (status!=HttpStatusCode.OK) return Task.FromResult(new HttpResponseMessage(status));
             if (request.RequestUri.AbsoluteUri==ReleaseFeed.Api+"latest")
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){ Content=new StringContent(json) });
             if(request.RequestUri.AbsoluteUri==ReleaseFeed.Api+"assets/12")
@@ -99,6 +101,28 @@ namespace EasyVibrance
                 var cached=new UpdateChecks { json=good };
                 ReleaseFeed.Check(root,CancellationToken.None,null,cached).GetAwaiter().GetResult();
                 Assert(cached.calls==1,"reuse verified download");
+                ReleaseFeed Refresh(UpdateChecks transport) => ReleaseFeed.Refresh(root,CancellationToken.None,
+                    null,release,transport).GetAwaiter().GetResult();
+                var offline=new UpdateChecks { status=HttpStatusCode.ServiceUnavailable };
+                Assert(Refresh(offline)==release && offline.calls==1,"temporary outage retains reverified deferred ZIP");
+                Assert(Reject(()=>Refresh(new UpdateChecks { json=good.Replace("false","true") })),
+                    "invalid response cannot revive a cached release");
+                Assert(Refresh(new UpdateChecks { json=good.Replace("65000.0.0",ReleaseFeed.Installed.ToString(3)) })==null,
+                    "no longer offered release supersedes local cache");
+                try
+                {
+                    Refresh(new UpdateChecks { status=HttpStatusCode.NotFound });
+                    throw new Exception("withdrawn release reused");
+                }
+                catch (ReleaseFeed.Unpublished) { Assert(true,"withdrawal overrides cached ZIP"); }
+                File.WriteAllBytes(file,new byte[] { 3,2,1 });
+                try
+                {
+                    Refresh(new UpdateChecks { status=HttpStatusCode.ServiceUnavailable });
+                    throw new Exception("changed archive reused");
+                }
+                catch (HttpRequestException) { Assert(true,"offline fallback rejects same-size modified ZIP"); }
+                File.WriteAllBytes(file,source);
                 File.WriteAllText(failure,"Interrupted");
                 Assert(Check(good).RequiresRetry && File.Exists(failure),
                     "legacy failure with verified cached ZIP needs explicit retry");

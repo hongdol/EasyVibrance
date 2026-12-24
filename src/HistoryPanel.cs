@@ -12,10 +12,15 @@ namespace EasyVibrance
     {
         ComboBox HistoryVersion => Find<ComboBox>("HistoryVersion");
 
+        bool selectingHistory, historyChosen;
         void SetUpHistory()
         {
             WatchMenu(HistoryVersion);
-            HistoryVersion.SelectionChanged+=(s,e)=>DrawChanges();
+            HistoryVersion.SelectionChanged+=(s,e)=>{
+                if (selectingHistory) return;
+                historyChosen=true;
+                DrawChanges();
+            };
             HistoryVersion.PreviewMouseWheel+=(s,e)=>{ if (!HistoryVersion.IsDropDownOpen) e.Handled=true; };
             Click("ReleaseLink",()=>{
                 if (!(HistoryVersion.SelectedItem is string tag)) return;
@@ -27,12 +32,21 @@ namespace EasyVibrance
             });
         }
 
-        void LoadHistory()
+        void LoadHistory(bool refresh=false)
         {
+            if (!refresh) historyChosen=false;
+            var previous=historyChosen ? HistoryVersion.SelectedItem as string : null;
             var versions=ReleaseHistory.Entries.Select(c=>"v"+c.Version);
             if (staged!=null) versions=new[] { "v"+staged.Version.ToString(3) }.Concat(versions);
-            HistoryVersion.ItemsSource=versions.Distinct().ToArray();
-            HistoryVersion.SelectedIndex=0;
+            var items=versions.Distinct().ToArray();
+            selectingHistory=true;
+            try
+            {
+                HistoryVersion.ItemsSource=items;
+                HistoryVersion.SelectedIndex=Math.Max(0,Array.IndexOf(items,previous));
+            }
+            finally { selectingHistory=false; }
+            DrawChanges();
         }
 
         void DrawChanges()

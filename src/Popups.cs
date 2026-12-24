@@ -201,7 +201,7 @@ namespace EasyVibrance
             FillTray(panel,null,null,false);
             panel.PreviewKeyDown+=(s,e)=>{ if (e.Key==Key.Escape) panel.Close(); };
             panel.Deactivated+=(s,e)=>{ if (panel.IsVisible) panel.Close(); };
-            panel.Closed+=(s,e)=>{ trayPanel=null; ScheduleRelease(); };
+            panel.Closed+=(s,e)=>{ trayPanel=null; ScheduleRelease(); QueueUpdatePrompt(); };
             panel.Show();
             placement.Place();
             panel.Opacity=1;
