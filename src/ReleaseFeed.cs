@@ -26,6 +26,7 @@ namespace EasyVibrance
         internal long Asset;
         internal bool RequiresRetry;
         internal string[] Highlights;
+        internal ReleaseHistory.Note[][] Details;
 
         sealed class AssetInfo
         {
@@ -63,7 +64,7 @@ namespace EasyVibrance
             if (zip==null || zip.id<=0 || zip.state!="uploaded" || zip.size<=0 || zip.size>Limit ||
                 !Regex.IsMatch(zip.digest ?? "",@"\Asha256:[a-fA-F0-9]{64}\z")) throw new InvalidDataException();
             return new ReleaseFeed { Version=v, Digest=zip.digest.Substring(7), Size=zip.size, Asset=zip.id,
-                Highlights=ReleaseHistory.Highlights(release.body) };
+                Highlights=ReleaseHistory.Highlights(release.body), Details=ReleaseHistory.Details(release.body) };
         }
 
         internal static string Hash(Stream stream)

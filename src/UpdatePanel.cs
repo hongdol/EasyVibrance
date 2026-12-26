@@ -40,9 +40,9 @@ namespace EasyVibrance
         // Retry on activation, editor close or game exit, not on every game tick.
         void QueueUpdatePrompt()
         {
-            if (!WaitingForPrompt || !CanDraw || !Window.IsActive) return;
+            if (disposed || quitting || !CanDraw || !Window.IsActive || (!WaitingForPrompt && !GuidePending)) return;
             // A foreground user who couldn't see the prompt hasn't made a choice.
-            waitingForChoice=staged.Version;
+            if (WaitingForPrompt) waitingForChoice=staged.Version;
             if (InDialog || promptQueued) return;
             promptQueued=true;
             Window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{
@@ -53,8 +53,8 @@ namespace EasyVibrance
 
         void PresentUpdate(bool foreground)
         {
-            if (!WaitingForPrompt || !foreground || !CanDraw) return;
-            waitingForChoice=staged.Version;
+            if (disposed || quitting || !foreground || !CanDraw || (!WaitingForPrompt && !GuidePending)) return;
+            if (WaitingForPrompt) waitingForChoice=staged.Version;
             if (InDialog || trayPanel!=null || data.NeedsReview || unsaved || File.Exists(RecoveryGuard.Journal) ||
                 System.Windows.Input.Keyboard.FocusedElement is TextBox ||
                 System.Windows.Input.Mouse.Captured!=null || Find<ComboBox>("Language").IsDropDownOpen) return;
@@ -65,7 +65,16 @@ namespace EasyVibrance
                 if (!preview && session?.Active!=true) gameExitRetry.Start();
                 return;
             }
-            OpenUpdates(true);
+            if (WaitingForPrompt) { OpenUpdates(true); return; }
+            if (updateCheck!=null) return;
+            // Move the first scheduled check forward only for an eligible HDR
+            // dashboard. Never add a second request or wake a tray-only launch.
+            if (!checkedForStartup && data.autoUpdates && updateState!=UpdateState.InstallFailed)
+            {
+                CheckUpdates(false);
+                return;
+            }
+            OpenGuide(GuideDisplays());
         }
 
         void DismissUpdate()
@@ -77,6 +86,11 @@ namespace EasyVibrance
                 return;
             }
             prompted=staged.Version;
+            if (!guideSeen && !data.hideHdrGuide && data.Current!=null)
+            {
+                guideInline=true;
+                ShowInlineGuide();
+            }
             if (!Deferred && !staged.RequiresRetry)
             {
                 data.deferredUpdate=staged.Version.ToString(3);
@@ -261,6 +275,7 @@ namespace EasyVibrance
                 package.ToolTip=T("UnsignedZip")+"\nSHA-256\n"+staged.Digest;
                 System.Windows.Automation.AutomationProperties.SetHelpText(package,(string)package.ToolTip);
             }
+            UpdatePresentation(ready);
         }
 
         async void CheckUpdates(bool manual)
@@ -274,6 +289,7 @@ namespace EasyVibrance
                 ScheduleCheck(10);
                 return;
             }
+            checkedForStartup=true;
             var previous=staged;
             staged=null;
             cachedUpdate=false;
@@ -322,6 +338,7 @@ namespace EasyVibrance
                     updateCheck=null;
                     manualCheck=false;
                     ScheduleCheck(delay);
+                    QueueUpdatePrompt();
                 }
             }
         }

@@ -1,0 +1,50 @@
+{
+  "en": [
+    "New HDR guidance. Review individual changes and decide when to install.",
+    "",
+    "- **HDR display guide** See which settings affect brightness, contrast and gamma.",
+    "  Saturation works separately. For the other three controls, enable experimental HDR compatibility in Target monitors.",
+    "- **Review before installing** Expand individual changes before deciding whether to install.",
+    "  Open version history to compare earlier releases.",
+    "- **Fewer interruptions** After postponing, find HDR tips beside the target display.",
+    "  Choose Don’t show again and confirm to hide future HDR tips.",
+    "",
+    "Windows x64 only. The executable is unsigned. Anti-cheat compatibility depends on the game."
+  ],
+  "ko": [
+    "HDR 설정 안내를 추가했습니다. 설치 전에 변경점을 펼쳐 보고 업데이트를 미룰 수 있습니다.",
+    "",
+    "- **HDR 모니터 안내** 밝기, 대비, 감마에 필요한 설정을 안내합니다.",
+    "  채도는 별도로 조절할 수 있습니다. 나머지 세 항목은 대상 모니터에서 실험적 HDR 호환 모드를 켜세요.",
+    "- **설치 전 변경 내역 확인** 업데이트 내용을 읽고 필요한 항목만 펼쳐 볼 수 있습니다.",
+    "  버전별 내역에서 이전 버전과 비교할 수 있습니다.",
+    "- **시작 알림 간소화** 설치를 미루면 대상 모니터 옆에 HDR 안내가 남습니다.",
+    "  다시 보지 않기를 선택하고 확인하면 이후 HDR 안내를 숨깁니다.",
+    "",
+    "Windows x64 전용입니다. 실행 파일은 미서명이며 안티치트 호환성은 게임마다 다릅니다."
+  ],
+  "ja": [
+    "HDR の案内を追加しました。変更点を確認してからインストール時期を選べます。",
+    "",
+    "- **HDR モニターの案内** 明るさ、コントラスト、ガンマの調整方法を案内します。",
+    "  彩度は個別に調整できます。他の 3 項目には対象モニターの HDR 互換モードが必要です。",
+    "- **インストール前の確認** 必要な変更点のみ展開してからインストールを選べます。",
+    "  更新履歴で以前のバージョンと比較できます。",
+    "- **起動時の通知を整理** 更新を延期すると対象モニターの横に HDR の案内が表示されます。",
+    "  今後表示しないを選んで確認すると次回から非表示になります。",
+    "",
+    "Windows x64 専用です。実行ファイルは未署名です。アンチチートとの互換性はゲームによって異なります。"
+  ],
+  "ru": [
+    "Добавлены подсказки HDR. Перед установкой можно изучить изменения и отложить обновление.",
+    "",
+    "- **Подсказки для HDR** Узнайте, как настроить яркость, контраст и гамму.",
+    "  Насыщенность регулируется отдельно. Для остальных параметров включите экспериментальный режим совместимости HDR.",
+    "- **Изменения до установки** Разверните нужные пункты перед установкой.",
+    "  Сравните предыдущие версии в истории изменений.",
+    "- **Меньше уведомлений** Если отложить обновление, подсказка HDR появится рядом с выбором монитора.",
+    "  Чтобы скрыть подсказки HDR, выберите «Больше не показывать» и подтвердите.",
+    "",
+    "Только для Windows x64. Исполняемый файл не подписан. Совместимость с античитом зависит от игры."
+  ]
+}

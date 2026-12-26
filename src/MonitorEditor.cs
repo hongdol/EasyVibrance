@@ -91,6 +91,7 @@ namespace EasyVibrance
                 vendors[m] = vendor;
                 modes[m] = mode;
                 outputsReady = modes.Count == monitors.Length;
+                if (outputsReady) QueueUpdatePrompt();
                 ScreenLabel();
                 if (editingMonitors && outputsReady)
                     changeMode?.Invoke(Find<RadioButton>("PrimaryOnly").IsChecked == true ? MonitorPlan.Primary :
@@ -148,6 +149,7 @@ namespace EasyVibrance
             ResolveLegacyDisplays();
             ConnectMonitors();
             TrackForeground(true);
+            if (InDialog && page==DialogPage.Hdr) CloseDialog();
             if (editingMonitors)
             {
                 CloseDialog();
@@ -158,6 +160,7 @@ namespace EasyVibrance
         void ScreenLabel()
         {
             if (Root==null) return;
+            ShowInlineGuide();
             Game game = data.Current;
             if (game == null) return;
             var plan = game.Active.monitors;
