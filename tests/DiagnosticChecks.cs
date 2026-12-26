@@ -25,12 +25,13 @@ namespace EasyVibrance
             shot("download-"+code);
             var progress=Find<ProgressBar>("UpdateProgress");
             Assert(progress.IsVisible && progress.Value==64 && !submit.IsEnabled,"verified progress needed before install");
-            foreach (var state in new[] { UpdateState.Blocked, UpdateState.Failed, UpdateState.NoRelease, UpdateState.InstallFailed })
+            foreach (var state in new[] { UpdateState.Blocked, UpdateState.Failed, UpdateState.NoRelease, UpdateState.VerificationFailed, UpdateState.InstallFailed })
             {
                 UpdateStatus(state);
                 Assert(submit.IsEnabled && (string)submit.Content==Locale.T("TryAgain") && !progress.IsVisible,
                     "retry without offering installation "+state);
                 if (code=="ko" && state==UpdateState.Failed) shot("update-failed");
+                if (state==UpdateState.VerificationFailed) shot("updates-verification-"+code);
             }
             UpdateStatus(UpdateState.Current);
             shot("updates-"+code);
@@ -159,7 +160,20 @@ namespace EasyVibrance
             vendors[screen]="NVIDIA";
             bool old=data.hideHdrGuide;
             data.hideHdrGuide=false;
-            OpenGuide(new[] { screen });
+            var original=monitors;
+            bool wasReady=outputsReady;
+            monitors=new[] { screen };
+            modes[screen]=ColorMode.Hdr;
+            outputsReady=guideInline=true;
+            guideSeen=false;
+            ShowInlineGuide();
+            shot("ready-inline-"+code);
+            Assert(Btn("InlineRead").IsVisible && Btn("Screen").IsVisible && !InDialog,"inline guide leaves target selector available");
+            Btn("InlineRead").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(InDialog && page==DialogPage.Hdr && !Btn("InlineRead").IsVisible,"guide replaces inline action");
+            monitors=original;
+            modes.Remove(screen);
+            outputsReady=wasReady;
             shot("ready-hdr-"+code);
             Switch("MuteHdr").IsChecked=true;
             Btn("NoticeClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

@@ -19,7 +19,7 @@ namespace EasyVibrance
         bool manualCheck, cachedUpdate;
         Version waitingForChoice;
         ReleaseFeed staged;
-        enum UpdateState { Checking, Downloading, Current, Ready, NoRelease, Blocked, Failed, InstallFailed }
+        enum UpdateState { Checking, Downloading, Current, Ready, NoRelease, Blocked, Failed, VerificationFailed, InstallFailed }
         UpdateState updateState;
         int downloadPercent;
         DateTime checkedAt;
@@ -79,6 +79,12 @@ namespace EasyVibrance
 
         void DismissUpdate()
         {
+            // Do not stack a second modal on a manual check or a postponed update.
+            if (!guideSeen && !data.hideHdrGuide)
+            {
+                guideInline=true;
+                ShowInlineGuide();
+            }
             if (staged==null)
             {
                 // Closing an unfinished manual check cannot silently schedule an install.
@@ -86,11 +92,6 @@ namespace EasyVibrance
                 return;
             }
             prompted=staged.Version;
-            if (!guideSeen && !data.hideHdrGuide && data.Current!=null)
-            {
-                guideInline=true;
-                ShowInlineGuide();
-            }
             if (!Deferred && !staged.RequiresRetry)
             {
                 data.deferredUpdate=staged.Version.ToString(3);
@@ -248,6 +249,10 @@ namespace EasyVibrance
                     detail.Text=T(cachedUpdate ? "CachedUpdate" :
                         data.autoUpdates && !staged.RequiresRetry ? "InstallOnExit" : "InstallManually");
                     break;
+                case UpdateState.VerificationFailed:
+                    title.Text=T("VerificationIssue");
+                    detail.Text=T("VerificationStopped");
+                    break;
                 case UpdateState.Blocked:
                     title.Text=T("PausedUpdate");
                     detail.Text=T("UpdateBlocked");
@@ -325,7 +330,8 @@ namespace EasyVibrance
                 catch (Exception e)
                 {
                     if (!source.IsCancellationRequested) AppLog.Error("update.check",e);
-                    if (!disposed && !source.IsCancellationRequested) UpdateStatus(UpdateState.Failed);
+                    if (!disposed && !source.IsCancellationRequested)
+                        UpdateStatus(e is InvalidDataException ? UpdateState.VerificationFailed : UpdateState.Failed);
                     delay=60;
                 }
                 finally

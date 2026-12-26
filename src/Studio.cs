@@ -53,6 +53,7 @@ namespace EasyVibrance
             Find<Border>("Welcome").Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
             if (empty)
             {
+                ShowInlineGuide();
                 displayed=null;
                 looks.Items.Clear();
                 looks.Tag = null;

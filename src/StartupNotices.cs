@@ -23,13 +23,15 @@ namespace EasyVibrance
         void ShowInlineGuide()
         {
             if (Root==null) return;
-            var targets=guideInline && !guideSeen && !data.hideHdrGuide && outputsReady && data.Current!=null
+            var targets=guideInline && !guideSeen && !data.hideHdrGuide && outputsReady
                 ? GuideDisplays() : null;
             bool show=targets!=null && targets.Length>0;
+            Btn("WelcomeHdr").Visibility=VisibleIf(show && data.Current==null);
             Find<DockPanel>("InlineGuide").Visibility=VisibleIf(show);
             Find<StackPanel>("TargetDetails").Visibility=VisibleIf(!show);
             if (!show) return;
             string title=T("HdrInline",String.Join(", ",targets.Select(m=>m.Title)));
+            Btn("WelcomeHdr").Content=title+"   /   "+T("HdrHow");
             Label("InlineTitle").Text=title;
             Btn("InlineRead").ToolTip=title+" / "+T("HowHdr");
             System.Windows.Automation.AutomationProperties.SetName(Btn("InlineRead"),(string)Btn("InlineRead").ToolTip);
@@ -37,9 +39,9 @@ namespace EasyVibrance
 
         void SetupGuide()
         {
-            Click("InlineRead",()=>{
-                if (!InDialog && outputsReady) OpenGuide(GuideDisplays());
-            });
+            void Read() { if (!InDialog && outputsReady) OpenGuide(GuideDisplays()); }
+            Click("InlineRead",Read);
+            Click("WelcomeHdr",Read);
             Click("InlineClose",()=>{ guideSeen=true; ShowInlineGuide(); });
             Click("UndoHdr",RestoreGuide);
         }
@@ -81,9 +83,9 @@ namespace EasyVibrance
             if (targets.Length==1 && targets[0].Primary) screens+="   /   "+T("Primary");
             Banner(true,screens,T("NoticeHdr"),T("KeepHdr"));
             var color=Label("HdrColor");
-            bool supported=targets.All(m=>vendors.TryGetValue(m,out var vendor) && vendor!=null);
-            color.Text=T(supported ? "AvailableNow" : "NoSaturation");
-            color.Foreground=ColorOf(supported ? "#69E1CA" : "#FFCD89");
+            int supported=targets.Count(m=>vendors.TryGetValue(m,out var vendor) && vendor!=null);
+            color.Text=T(supported==targets.Length ? "AvailableNow" : supported==0 ? "NoSaturation" : "SomeDisplays");
+            color.Foreground=ColorOf(supported==targets.Length ? "#69E1CA" : "#FFCD89");
             Label("HdrInstructions").Text="1    "+T("PickGameStep")+"\n2    "+WithKey("Screen",T("PickMonitorStep"))+
                 "\n3    "+T("SaveHdrStep");
             Switch("MuteHdr").IsChecked=false;

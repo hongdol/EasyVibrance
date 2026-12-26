@@ -32,6 +32,9 @@ namespace EasyVibrance
         // Columns follow Codes. Keep complete sentences together so word order can vary.
         static readonly Dictionary<string, string[]> translations = new Dictionary<string, string[]>
         {
+            { "VerificationIssue", new[] { "업데이트를 검증하지 못했습니다", "Update verification failed", "更新を検証できませんでした", "Не удалось проверить обновление" } },
+            { "VerificationStopped", new[] { "안전을 위해 설치하지 않았습니다. 현재 버전과 프리셋은 그대로 유지됩니다.", "Installation was stopped. Your version and presets are unchanged.", "インストールを中止しました。現在のバージョンとプリセットは変わりません。", "Установка остановлена. Версия и профили не изменились." } },
+            { "SomeDisplays", new[] { "일부 모니터에서 가능", "Available on some displays", "一部の画面で調整可能", "Доступно на части мониторов" } },
             { "NoticeUpdate", new[] { "새 버전이 있습니다", "An update is available", "新しいバージョンがあります", "Доступно обновление" } },
             { "KeyChanges", new[] { "주요 변경 사항", "What’s changing", "主な変更点", "Что изменилось" } },
             { "KeepProfiles", new[] { "설정과 프리셋은 그대로 유지됩니다.", "Your settings and presets will be kept.", "設定とプリセットは保持されます。", "Настройки и профили сохранятся." } },

@@ -342,6 +342,7 @@
                  Foreground="#BBC4DC" Margin="0,10,0,24" LineHeight="23"/>
       <Button x:Name="FirstGame" Content="{DynamicResource Loc.AddGameButton}" Style="{StaticResource primary}"
               Height="42" Padding="24,0" HorizontalAlignment="Center"/>
+      <Button x:Name="WelcomeHdr" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,14,0,0" Foreground="#CBC2FF"/>
     </StackPanel>
   </Border>
   <Grid x:Name="Workspace" Grid.Row="1" Margin="24,0">
