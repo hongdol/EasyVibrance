@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-en.png?v=1.1.1" width="840" alt="EasyVibrance 1.1.1 showing the Night preset for Escape from Tarkov and its Ctrl + Shift + F8 shortcut">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/e8eade46397c8b2db04c4ae12beff74aa61f056f/assets/dashboard-en.png" width="840" alt="EasyVibrance 1.4.0 showing the Night preset for Escape from Tarkov and its Ctrl + Shift + F8 shortcut">
 </p>
 
 <p align="center">
@@ -23,24 +23,45 @@
 
 ## Quick start
 
-EasyVibrance starts in Korean. Click **한국어** next to the globe, then choose **English**. Your choice is applied and saved immediately.
+Requires Windows x64 and .NET Framework 4.7.2 or later. The game list is empty on first launch.
 
-1. Extract the entire [latest ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip) to a writable folder and run `EasyVibrance.exe`.
-2. Click **Add game**. Search **Running processes** or use **Browse for executable** to select the game’s `.exe`. Leave the name blank to use the automatic name.
-3. Adjust the default preset or click **＋ Add preset**. New presets start with all effects off. Moving a slider enables that effect and saves the change automatically.
-4. Switch to the game to see your colors. Switch to the desktop or an unregistered app to restore the original colors.
-
-Press **F1** to open Settings and customize app shortcuts. Hover over a control to see its shortcut. In-game preset shortcuts are set separately.
+1. **Run the app.** Extract the entire [latest ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip) into a writable folder such as Documents. Run `EasyVibrance.exe` from the extracted folder. To switch from Korean, click **한국어** next to the globe and choose **English**. The app remembers your choice.
+2. **Add a game.** Click **Add game** and find the game in **Running processes**. For Tarkov, choose `EscapeFromTarkov.exe` instead of the launcher. If the game is closed, use **Browse for executable**. Leave the name blank to use the automatic name, then click **Add game**.
+3. **Adjust the colors.** Select a game and a preset. All effects start off. Moving a slider turns on that effect and saves the value automatically. If you have several displays, check **Target monitor** at the bottom right.
+4. **Check in game.** Turn on **Auto-apply per game** and switch to the game window. Use `Alt + Tab` to switch to the desktop or an unregistered app. Your original colors return. Switch back to the game to reapply the preset.
 
 > [!TIP]
-> Click **Duplicate** to make a night version of your daytime preset. With at least two presets for the same game, you can switch during play. The default shortcuts run from `Ctrl + Alt + 1` to `Ctrl + Alt + 9`. You can change them in the top right.
+> Select your daytime preset and click **Duplicate** to make a night version. Turn on **In-game shortcuts** and switch between them using the keys beside each preset. The defaults run from `Ctrl + Alt + 1` to `Ctrl + Alt + 9`.
+
+## If only saturation changes in HDR
+
+With Windows HDR on, EasyVibrance skips **brightness, contrast and gamma** by default. **Saturation** works separately on displays supported by NVIDIA or AMD Radeon drivers. To preserve your gamma calibration, enable saturation alone.
+
+1. Select the game and preset. Click the monitor number under **Target monitor** at the bottom right or use the default shortcut `Ctrl + M`.
+2. Choose **Primary**, **All monitors** or **Select monitors**. Click **Identify** to see each display’s number.
+3. Turn on **HDR compatibility (experimental)** for the intended display and click **Save**. This setting is specific to the preset and display. Enable the effects you want to try and check the result in game.
+
+<details>
+<summary><strong>HDR settings screenshot and troubleshooting</strong></summary>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/e8eade46397c8b2db04c4ae12beff74aa61f056f/assets/hdr-en.png" width="840" alt="EasyVibrance 1.4.0 with HDR compatibility enabled only on the primary display for the Night preset">
+</p>
+
+- **The option is missing.** In Windows, open **Settings → System → Display** and check that HDR is on for that display. Select it in EasyVibrance. The app must be able to identify the display and confirm HDR. With mirrored displays, Windows must report HDR on every output.
+- **The values match but the picture looks the same.** A driver can report the requested values without changing the image. If verification fails, EasyVibrance tries to restore the original gamma and stops adjusting HDR for this activation.
+
+Testing covered mirrored NVIDIA SDR displays. AMD hardware, extended displays and HDR switching still need hardware testing.
+
+</details>
 
 ## Everyday controls
 
 | Action | How to do it |
 | --- | --- |
-| Compare with the original | Add a preset with all effects off and switch to it by shortcut. Turning an effect off keeps its saved value. |
-| Pause | Turn off **Auto-apply per game** to pause both color adjustments and shortcuts. |
+| Find or change shortcuts | Hover over a button to see its shortcut. Press `F1` to edit app shortcuts in **Settings**. For the selected preset, click the shortcut at the top right or press `Ctrl + K`. |
+| Compare with the original | Click **Add preset** to create a preset with all effects off. Switch to it to see the original colors. Turning an effect off keeps its saved value. |
+| Pause | Turn off **Auto-apply per game** to pause color adjustments and in-game preset shortcuts. |
 | Reorder | Drag a game or preset to its new position. |
 | Set colors per display | The primary monitor is the default. Click the monitor button under **Color settings**, then **Select monitors**. Pick a preset for each display and click **Save**. One shortcut switches the whole combination. |
 | Copy to another game | Select a preset, click **Duplicate**, choose a **Destination game**, then click **Copy**. Linked monitor color presets are copied too. |
@@ -57,18 +78,7 @@ Press **F1** to open Settings and customize app shortcuts. Hover over a control 
 - Check that the registered `.exe` opens the game window, then bring that window to the foreground.
 - Turn on **Auto-apply per game** and the effects you want. To switch presets with the keyboard, enable **In-game shortcuts** too.
 - Check the target monitor. Windows treats mirrored displays as one. Use **Extend** to adjust them separately.
-- Close other color tools. HDR skips brightness, contrast and gamma by default.
-
-</details>
-
-<details>
-<summary><strong>GPU and HDR compatibility</strong></summary>
-
-Requires Windows x64 and .NET Framework 4.7.2 or later. Saturation depends on NVIDIA or AMD Radeon driver support for your display. Brightness, contrast and gamma work in SDR by default.
-
-In **Target monitor**, enable **HDR compatibility (experimental)** for each HDR display in this preset. Windows must confirm HDR on every mirrored output. Some drivers report matching values without changing the image. If verification fails, the app attempts to restore the original gamma and stops trying for this activation.
-
-Enable **Saturation** alone to preserve your gamma calibration. Testing covered mirrored NVIDIA SDR displays. AMD hardware, extended displays and HDR switching remain unverified.
+- Close other color tools.
 
 </details>
 
