@@ -587,6 +587,7 @@ namespace EasyVibrance
                     DiagnosticChecks.Tooltips(view);
                     DiagnosticChecks.GameLayout(view,code,name=>Shot(view,name));
                     view.CheckUpdateView(code,name=>Shot(view,name));
+                    view.CheckGuideView(code,name=>Shot(view,name));
                     view.CheckPresetEditors(code,temp,name=>Shot(view,name));
                     Click(view.Find<System.Windows.Controls.Button>("Settings"));
                     Shot(view,"settings-"+code);

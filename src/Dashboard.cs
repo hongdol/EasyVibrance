@@ -160,6 +160,7 @@ namespace EasyVibrance
                 }
             };
             Click("Screen", Screens);
+            SetupGuide();
             Click("NewGame", () => EditGame(null));
             Click("FirstGame", () => EditGame(null));
             Click("EditGame", () => EditGame(data.Current));
@@ -363,6 +364,7 @@ namespace EasyVibrance
             lastStatus=text;
             lastWarning=warning;
             if (!CanDraw) return;
+            Btn("UndoHdr").Visibility=Visibility.Collapsed;
             if (Label("Status").Text!=text && !InDialog) Fade(Label("Status"),.65,130);
             Label("Status").Text = text;
             Label("Status").ToolTip = text;
@@ -406,7 +408,7 @@ namespace EasyVibrance
         void HideToTray()
         {
             if (unsaved) Save();
-            if (InDialog && page==DialogPage.Update) CloseDialog();
+            if (InDialog && (page==DialogPage.Update || page==DialogPage.Hdr)) CloseDialog();
             AppLog.Step("window.hide");
             Window.Hide();
             ScheduleRelease();

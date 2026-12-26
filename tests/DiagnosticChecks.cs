@@ -25,25 +25,26 @@ namespace EasyVibrance
             shot("download-"+code);
             var progress=Find<ProgressBar>("UpdateProgress");
             Assert(progress.IsVisible && progress.Value==64 && !submit.IsEnabled,"verified progress needed before install");
-            foreach (var state in new[] { UpdateState.Blocked, UpdateState.Failed, UpdateState.NoRelease, UpdateState.InstallFailed })
+            foreach (var state in new[] { UpdateState.Blocked, UpdateState.Failed, UpdateState.NoRelease, UpdateState.VerificationFailed, UpdateState.InstallFailed })
             {
                 UpdateStatus(state);
                 Assert(submit.IsEnabled && (string)submit.Content==Locale.T("TryAgain") && !progress.IsVisible,
                     "retry without offering installation "+state);
                 if (code=="ko" && state==UpdateState.Failed) shot("update-failed");
+                if (state==UpdateState.VerificationFailed) shot("updates-verification-"+code);
             }
             UpdateStatus(UpdateState.Current);
             shot("updates-"+code);
             Assert((string)submit.Content==Locale.T("CheckUpdates") && Find<ScrollViewer>("EditorBody").ScrollableHeight==0,
                 "current release and retry fit "+code);
-            Assert(HistoryVersion.Items.Count==6 && (string)HistoryVersion.SelectedItem=="v1.4.0",
+            Assert(HistoryVersion.Items.Count==7 && (string)HistoryVersion.SelectedItem=="v1.5.0",
                 "installed changes available offline "+code);
             HistoryVersion.SelectedItem="v1.2.0";
             Assert(Find<StackPanel>("ChangeRows").Children.Count==2 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),"select older fixes "+code);
             if (code=="ko") shot("updates-history-ko");
-            AcceptUpdate(new ReleaseFeed { Version=new Version(1,4,1,0), Digest=new string('b',64) });
-            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==7 &&
+            AcceptUpdate(new ReleaseFeed { Version=new Version(1,5,1,0), Digest=new string('b',64) });
+            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==8 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),
                 "download completion preserves selected release and link "+code);
             staged=null;
@@ -65,11 +66,20 @@ namespace EasyVibrance
             string deferred=data.deferredUpdate;
             data.autoUpdates=true;
             prompted=null;
-            staged=new ReleaseFeed { Version=new Version(1,4,1,0), Size=452000, Digest=new string('a',64),
+            staged=new ReleaseFeed { Version=new Version(1,5,1,0), Size=452000, Digest=new string('a',64),
                 Highlights=new[] { "예시 업데이트입니다. 변경 사항을 확인한 뒤 설치 시점을 선택하세요.",
                     "Sample update. Review the changes and choose when to install.",
                     "更新の表示例です。変更点を確認し、更新するタイミングを選んでください。",
                     "Пример обновления. Ознакомьтесь с изменениями и выберите время установки." } };
+            // Sample next release only in preview builds.
+            staged.Details=Locale.Codes.Select((language,i)=>new[] {
+                new ReleaseHistory.Note { Title=Locale.ForLanguage("NoticeHdr",i), Summary=ReleaseHistory.Entries[0].Text[i],
+                    Detail=Locale.ForLanguage("HdrScope",i) },
+                new ReleaseHistory.Note { Title=Locale.ForLanguage("ReviewPast",i), Summary=ReleaseHistory.Entries[1].Text[i],
+                    Detail=Locale.ForLanguage("KeepProfiles",i) },
+                new ReleaseHistory.Note { Title=Locale.ForLanguage("Updates",i), Summary=ReleaseHistory.Entries[2].Text[i],
+                    Detail=Locale.ForLanguage("ExitVeto",i) }
+            }).ToArray();
             UpdateStatus(UpdateState.Ready);
             PresentUpdate(false);
             Assert(!InDialog && WaitingForPrompt,"no modal over another application");
@@ -80,7 +90,7 @@ namespace EasyVibrance
             CloseDialog();
             PresentUpdate(true);
             Assert(InDialog && page==DialogPage.Update && !WaitingForPrompt &&
-                (string)HistoryVersion.SelectedItem=="v1.4.1" &&
+                (string)HistoryVersion.SelectedItem=="v1.5.1" &&
                 (string)submit.Content==Locale.T("RestartUpdate") &&
                 (string)Btn("EditorCancel").Content==Locale.T("UpdateLater"),
                 "foreground staged release offers immediate restart or later "+code);
@@ -88,6 +98,12 @@ namespace EasyVibrance
             Assert(Find<StackPanel>("PackageInfo").IsVisible &&
                 ((string)Find<StackPanel>("PackageInfo").ToolTip).Contains(staged.Digest) &&
                 Find<ScrollViewer>("EditorBody").ScrollableHeight==0,"ready details fit "+code);
+            var offer=Find<StackPanel>("OfferRows");
+            ((Button)offer.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Btn("BrowseHistory").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(historyOpen && !submit.IsVisible && HistoryVersion.IsVisible,"history hides installation");
+            Btn("EditorCancel").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!historyOpen && submit.IsVisible && offer.Children[1].IsVisible,"back keeps expanded item");
             Btn("PackageToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(Find<Border>("DigestPanel").IsVisible && Label("DigestValue").Text==staged.Digest &&
                 Btn("CopyDigest").IsVisible,"expand verified digest and copy action "+code);
@@ -105,13 +121,13 @@ namespace EasyVibrance
             PresentUpdate(true);
             quitting=true;
             Assert(!InDialog && PendingUpdate==null && !CanInstallAutomatically &&
-                Library.Open(path).deferredUpdate=="1.4.1","Later suppresses repeat and persists exit veto "+code);
+                Library.Open(path).deferredUpdate=="1.5.1","Later suppresses repeat and persists exit veto "+code);
             restartNow=true;
             Assert(PendingUpdate==staged,"explicit restart overrides deferral");
             restartNow=quitting=false;
             prompted=null;
             Assert(WaitingForPrompt && !InstallOnExit,"next launch can ask again without installing silently");
-            staged.Version=new Version(1,4,2,0);
+            staged.Version=new Version(1,5,2,0);
             Assert(!Deferred && InstallOnExit,"later applies only to the selected version");
             Updates();
             Btn("EditorClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -135,6 +151,47 @@ namespace EasyVibrance
             CloseDialog();
             UpdateStatus(UpdateState.Checking);
             RefreshUpdateLanguage();
+        }
+
+        internal void CheckGuideView(string code, Action<string> shot)
+        {
+            Assert(preview,"only use simulated HDR output in previews");
+            var screen=new MonitorInfo { Number=1,Primary=true,Id="sample",Device="display" };
+            vendors[screen]="NVIDIA";
+            bool old=data.hideHdrGuide;
+            data.hideHdrGuide=false;
+            var original=monitors;
+            bool wasReady=outputsReady;
+            monitors=new[] { screen };
+            modes[screen]=ColorMode.Hdr;
+            outputsReady=guideInline=true;
+            guideSeen=false;
+            ShowInlineGuide();
+            shot("ready-inline-"+code);
+            Assert(Btn("InlineRead").IsVisible && Btn("Screen").IsVisible && !InDialog,"inline guide leaves target selector available");
+            Btn("InlineRead").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(InDialog && page==DialogPage.Hdr && !Btn("InlineRead").IsVisible,"guide replaces inline action");
+            monitors=original;
+            modes.Remove(screen);
+            outputsReady=wasReady;
+            shot("ready-hdr-"+code);
+            Switch("MuteHdr").IsChecked=true;
+            Btn("NoticeClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!data.hideHdrGuide && !InDialog,"close without saving HDR preference");
+            OpenGuide(new[] { screen });
+            Btn("HdrToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Switch("MuteHdr").IsChecked=true;
+            shot("ready-guide-"+code);
+            Assert(Find<ScrollViewer>("EditorBody").ScrollableHeight==0 && !Btn("EditorCancel").IsVisible,
+                "HDR guide fits with one action "+code);
+            Btn("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(Library.Open(path).hideHdrGuide && Btn("UndoHdr").IsVisible,"confirmation remembers guide preference");
+            Btn("UndoHdr").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!Library.Open(path).hideHdrGuide,"guide dismissal can be undone");
+            vendors.Remove(screen);
+            guideSeen=guideInline=false;
+            data.hideHdrGuide=old;
+            data.Write(path);
         }
 
         internal void CheckAppKeys(string file, Action<string> shot)

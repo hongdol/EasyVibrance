@@ -50,7 +50,7 @@ namespace EasyVibrance
             var installed=new Version(1,0,0,0);
             var history=ReleaseHistory.Entries;
             Assert(history.Select(c=>c.Version).Distinct().SequenceEqual(
-                new[] { "1.4.0","1.3.0","1.2.0","1.1.1","1.1.0","1.0.0" }) &&
+                new[] { "1.5.0","1.4.0","1.3.0","1.2.0","1.1.1","1.1.0","1.0.0" }) &&
                 history.All(c=>c.Text.Length==Locale.Codes.Length && c.Text.All(t=>!String.IsNullOrWhiteSpace(t))),
                 "published history includes localized updates without unreleased 1.1.2");
             string Body(string text) => "<summary><strong>한국어</strong></summary>\r\n\r\n"+text+"\n\nSetup";
@@ -63,6 +63,25 @@ namespace EasyVibrance
                 Assert(ReleaseHistory.Highlights(Body(bad))[0]==null,"unsafe or long note falls back to official link");
             Assert(ReleaseHistory.Highlights(new string('x',65537))==null &&
                 ReleaseFeed.Parse(good,installed).Highlights==null,"missing or oversized summaries do not block updates");
+            string bullet="\n- **HDR** Guide\n  Extra info";
+            var details=ReleaseHistory.Details(Body("Changes"+String.Concat(Enumerable.Repeat(bullet,12))));
+            Assert(details[0].Length==8 && details[0][0].Detail=="Extra info" && details[1]==null,
+                "localized update details are capped and never borrowed across languages");
+            details=ReleaseHistory.Details(Body("Changes\n- **OK** Fine\n  https://example.org\n- **<tag>** Hidden\n- **Title** bad\u202e"));
+            Assert(details[0].Length==1 && details[0][0].Detail==null,"ignore unsafe change markup and controls");
+            var display=new MonitorInfo { Device="source", Id="stable", Primary=true };
+            var game=new Game { presets={new Look()} };
+            Assert(MonitorPlan.NeedsGuide(display,ColorMode.Hdr,game) && MonitorPlan.NeedsGuide(display,ColorMode.Hdr,null) &&
+                !MonitorPlan.NeedsGuide(display,ColorMode.Sdr,game) && !MonitorPlan.NeedsGuide(display,ColorMode.Wide,game) &&
+                !MonitorPlan.NeedsGuide(display,ColorMode.Unknown,game),"guide only for confirmed active HDR");
+            display.Primary=false;
+            Assert(!MonitorPlan.NeedsGuide(display,ColorMode.Hdr,game),"omit non-target HDR monitor");
+            game.Active.monitors.mode=MonitorPlan.All;
+            Assert(MonitorPlan.NeedsGuide(display,ColorMode.Hdr,game),"all displays includes secondary HDR");
+            game.Active.monitors.screens.Add(new MonitorRule { id=display.Id,hdrCompatibility=true });
+            Assert(!MonitorPlan.NeedsGuide(display,ColorMode.Hdr,game),"omit already enabled compatibility");
+            display.Id=display.Device;
+            Assert(!MonitorPlan.NeedsGuide(display,ColorMode.Hdr,null),"never suggest an unavailable control");
             var minor = good.Replace("v65000.0.0", "v1.1.0");
             var next = new Version(1,1,0,0);
             Assert(ReleaseFeed.Parse(minor,installed).Version==next &&

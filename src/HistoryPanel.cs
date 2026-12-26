@@ -47,6 +47,7 @@ namespace EasyVibrance
             }
             finally { selectingHistory=false; }
             DrawChanges();
+            DrawOffer();
         }
 
         void DrawChanges()

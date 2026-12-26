@@ -56,6 +56,7 @@ try {
         "/r:$wpf/WindowsBase.dll","/r:$wpf/PresentationCore.dll","/r:$wpf/PresentationFramework.dll",
         '/resource:src/Studio.xaml,Studio.xaml','/resource:src/Dialogs.xaml,Dialogs.xaml','/resource:out/Logo.png,EasyVibrance.png')
     $params += Get-ChildItem assets/links/*.png | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
+    $params += Get-ChildItem assets/banners/*.png | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
     $assemblyVersion = "$Version.0"
     @(
         "[assembly: System.Reflection.AssemblyVersion(`"$assemblyVersion`")]",

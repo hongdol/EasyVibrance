@@ -19,7 +19,7 @@ namespace EasyVibrance
         bool manualCheck, cachedUpdate;
         Version waitingForChoice;
         ReleaseFeed staged;
-        enum UpdateState { Checking, Downloading, Current, Ready, NoRelease, Blocked, Failed, InstallFailed }
+        enum UpdateState { Checking, Downloading, Current, Ready, NoRelease, Blocked, Failed, VerificationFailed, InstallFailed }
         UpdateState updateState;
         int downloadPercent;
         DateTime checkedAt;
@@ -40,9 +40,9 @@ namespace EasyVibrance
         // Retry on activation, editor close or game exit, not on every game tick.
         void QueueUpdatePrompt()
         {
-            if (!WaitingForPrompt || !CanDraw || !Window.IsActive) return;
+            if (disposed || quitting || !CanDraw || !Window.IsActive || (!WaitingForPrompt && !GuidePending)) return;
             // A foreground user who couldn't see the prompt hasn't made a choice.
-            waitingForChoice=staged.Version;
+            if (WaitingForPrompt) waitingForChoice=staged.Version;
             if (InDialog || promptQueued) return;
             promptQueued=true;
             Window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{
@@ -53,8 +53,8 @@ namespace EasyVibrance
 
         void PresentUpdate(bool foreground)
         {
-            if (!WaitingForPrompt || !foreground || !CanDraw) return;
-            waitingForChoice=staged.Version;
+            if (disposed || quitting || !foreground || !CanDraw || (!WaitingForPrompt && !GuidePending)) return;
+            if (WaitingForPrompt) waitingForChoice=staged.Version;
             if (InDialog || trayPanel!=null || data.NeedsReview || unsaved || File.Exists(RecoveryGuard.Journal) ||
                 System.Windows.Input.Keyboard.FocusedElement is TextBox ||
                 System.Windows.Input.Mouse.Captured!=null || Find<ComboBox>("Language").IsDropDownOpen) return;
@@ -65,11 +65,26 @@ namespace EasyVibrance
                 if (!preview && session?.Active!=true) gameExitRetry.Start();
                 return;
             }
-            OpenUpdates(true);
+            if (WaitingForPrompt) { OpenUpdates(true); return; }
+            if (updateCheck!=null) return;
+            // Move the first scheduled check forward only for an eligible HDR
+            // dashboard. Never add a second request or wake a tray-only launch.
+            if (!checkedForStartup && data.autoUpdates && updateState!=UpdateState.InstallFailed)
+            {
+                CheckUpdates(false);
+                return;
+            }
+            OpenGuide(GuideDisplays());
         }
 
         void DismissUpdate()
         {
+            // Do not stack a second modal on a manual check or a postponed update.
+            if (!guideSeen && !data.hideHdrGuide)
+            {
+                guideInline=true;
+                ShowInlineGuide();
+            }
             if (staged==null)
             {
                 // Closing an unfinished manual check cannot silently schedule an install.
@@ -234,6 +249,10 @@ namespace EasyVibrance
                     detail.Text=T(cachedUpdate ? "CachedUpdate" :
                         data.autoUpdates && !staged.RequiresRetry ? "InstallOnExit" : "InstallManually");
                     break;
+                case UpdateState.VerificationFailed:
+                    title.Text=T("VerificationIssue");
+                    detail.Text=T("VerificationStopped");
+                    break;
                 case UpdateState.Blocked:
                     title.Text=T("PausedUpdate");
                     detail.Text=T("UpdateBlocked");
@@ -261,6 +280,7 @@ namespace EasyVibrance
                 package.ToolTip=T("UnsignedZip")+"\nSHA-256\n"+staged.Digest;
                 System.Windows.Automation.AutomationProperties.SetHelpText(package,(string)package.ToolTip);
             }
+            UpdatePresentation(ready);
         }
 
         async void CheckUpdates(bool manual)
@@ -274,6 +294,7 @@ namespace EasyVibrance
                 ScheduleCheck(10);
                 return;
             }
+            checkedForStartup=true;
             var previous=staged;
             staged=null;
             cachedUpdate=false;
@@ -309,7 +330,8 @@ namespace EasyVibrance
                 catch (Exception e)
                 {
                     if (!source.IsCancellationRequested) AppLog.Error("update.check",e);
-                    if (!disposed && !source.IsCancellationRequested) UpdateStatus(UpdateState.Failed);
+                    if (!disposed && !source.IsCancellationRequested)
+                        UpdateStatus(e is InvalidDataException ? UpdateState.VerificationFailed : UpdateState.Failed);
                     delay=60;
                 }
                 finally
@@ -322,6 +344,7 @@ namespace EasyVibrance
                     updateCheck=null;
                     manualCheck=false;
                     ScheduleCheck(delay);
+                    QueueUpdatePrompt();
                 }
             }
         }
