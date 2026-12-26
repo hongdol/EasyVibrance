@@ -159,9 +159,15 @@ namespace EasyVibrance
 
         static void TrayAction(Dashboard view,int index)
         {
-            var menu=Dashboard.Floating(view.Root.Resources,new StackPanel(),350);
-            var buttons=view.TrayItems(menu).Children.OfType<Button>().ToArray();
-            ClickButton(buttons[index<0 ? buttons.Length-1 : index]);
+            var body=new StackPanel();
+            var menu=Dashboard.Floating(view.Root.Resources,body,350);
+            view.FillTray(menu,null,null,false);
+            var header=(Button)body.Children[0];
+            var buttons=((StackPanel)((ScrollViewer)body.Children[1]).Content).Children.OfType<Button>().ToArray();
+            Assert((string)header.ToolTip==Locale.T("OpenApp") && buttons.Length==3 &&
+                buttons.All(b=>(string)b.ToolTip!=Locale.T("OpenApp")) &&
+                (string)buttons.Last().ToolTip==Locale.T("Quit"),"one tray opener and one quit action");
+            ClickButton(index==0 ? header : buttons.Last());
         }
 
         internal static void Lifetime(Dashboard view)

@@ -80,6 +80,7 @@ jobs:
           path: |
             out/tests/preset-*.png
             out/tests/updates-*.png
+            out/tests/tray.png
             out/tests/ready-*.png
             out/tests/download-*.png
             out/tests/update-failed.png

@@ -111,6 +111,8 @@ namespace EasyVibrance
             using (var worker = new DisplayWorker(store, (m,s,w) => { if (w) failures++; },
                 (m,v,c) => { }, m => m.Id=="A" ? first : second))
             {
+                int restored=0;
+                worker.Restored+=()=>Interlocked.Increment(ref restored);
                 worker.Connect(new[] { a,b });
                 worker.Set(game);
                 Assert(ready.Wait(3000), "watcher start off UI thread");
@@ -144,12 +146,15 @@ namespace EasyVibrance
                 worker.Set(game);
                 Assert(worker.WaitIdle(5000) && first.writes==writes+2 && second.saturation==51,
                     "rapid refocus preserves restore barrier");
+                int beforeReconnect=restored;
                 worker.Suspend();
                 worker.Connect(new[] { new MonitorInfo { Id="other", Device="D1" },b });
                 Assert(worker.WaitIdle(5000) && store.Find("A")!=null && second.saturation==11 &&
                     first.saturation==51, "replacement at same address never gets original");
+                Assert(restored==beforeReconnect,"incomplete recovery does not wake update prompt");
                 worker.Connect(new[] { a,b });
                 Assert(worker.WaitIdle(5000) && store.Empty && first.saturation==11 && failures==0, "resume recovers matching monitor");
+                Assert(restored==beforeReconnect+1,"last recovered display wakes deferred prompt once");
                 worker.Set(game);
                 Assert(worker.WaitIdle(5000) && !store.Empty, "pending on exit");
             }

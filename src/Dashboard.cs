@@ -71,6 +71,13 @@ namespace EasyVibrance
             };
             Window.SourceInitialized += Start;
             Window.Closing += Closing;
+            var dispatcher=Window.Dispatcher;
+            output.Restored+=()=>dispatcher.BeginInvoke(new Action(QueueUpdatePrompt));
+            Window.LostMouseCapture+=(s,e)=>QueueUpdatePrompt();
+            Window.Activated += (s,e) => QueueUpdatePrompt();
+            Window.PreviewLostKeyboardFocus += (s,e) => {
+                if (e.OldFocus is TextBox) QueueUpdatePrompt();
+            };
             Window.StateChanged += (s,e) => RefreshDeferredView();
             Window.IsVisibleChanged += (s,e) => RefreshDeferredView();
             pending.Tick += (s,e) => Save();
@@ -139,6 +146,7 @@ namespace EasyVibrance
             Click("Settings", OpenSettings);
             Click("Update", Updates);
             var quickLanguage = Find<ComboBox>("Language");
+            quickLanguage.DropDownClosed+=(s,e)=>QueueUpdatePrompt();
             quickLanguage.ItemsSource = Locale.Names;
             quickLanguage.PreviewMouseWheel += (s,e) => { if (!quickLanguage.IsDropDownOpen) e.Handled = true; };
             quickLanguage.SelectionChanged += (s,e) => {
@@ -183,6 +191,7 @@ namespace EasyVibrance
         void RefreshDeferredView()
         {
             if (disposed || !CanDraw) return;
+            QueueUpdatePrompt();
             if (deferredLook) DrawLooks();
             deferredLook=false;
             RenderDisplayStatus();
@@ -205,6 +214,7 @@ namespace EasyVibrance
             // during play, update checks and when Windows refuses the hook.
             int ms=watcher!=null && watcher.Connected && !session.Active && updateCheck==null ? 2000 : 250;
             if (pulse.Interval.TotalMilliseconds!=ms) pulse.Interval=TimeSpan.FromMilliseconds(ms);
+            if (wasActive && !session.Active) QueueUpdatePrompt();
             if (session.Active && (idle.IsEnabled || transitions.Count>0)) StopMotion();
             if (updateCheck!=null && (session.Active || data.Match(name)!=null)) updateCheck.Cancel();
         }
@@ -377,6 +387,7 @@ namespace EasyVibrance
             {
                 data.Write(path);
                 unsaved = false;
+                QueueUpdatePrompt();
                 Report(T("Saved"));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
@@ -395,6 +406,7 @@ namespace EasyVibrance
         void HideToTray()
         {
             if (unsaved) Save();
+            if (InDialog && page==DialogPage.Update) CloseDialog();
             AppLog.Step("window.hide");
             Window.Hide();
             ScheduleRelease();
@@ -430,6 +442,7 @@ namespace EasyVibrance
             SystemParameters.StaticPropertyChanged-=MotionSettingsChanged;
             StopMotion();
             updateTimer.Stop();
+            gameExitRetry.Stop();
             updateCheck?.Cancel();
             HideBadges();
             displayChange.Stop();

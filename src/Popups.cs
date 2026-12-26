@@ -102,17 +102,24 @@ namespace EasyVibrance
             dismiss.Tick+=(s,e)=>{ dismiss.Stop(); toast?.Close(); toast=null; };
         }
 
-        Button Row(string title, string icon, Action click, string hint=null, bool active=false)
+        Button Row(string title, string icon, Action click, string hint=null, bool active=false, ImageSource logo=null)
         {
             var row=Columns(32,29,0,hint==null ? 1 : Math.Min(154, 14+hint.Length*8));
-            var glyph=Text(icon,15, active ? "#5DE1C4" : "#BBAAFF");
-            glyph.FontFamily=new FontFamily("Segoe MDL2 Assets");
+            FrameworkElement glyph;
+            if (logo==null)
+            {
+                var symbol=Text(icon,15,active ? "#5DE1C4" : "#BBAAFF");
+                symbol.FontFamily=new FontFamily("Segoe MDL2 Assets");
+                glyph=symbol;
+            }
+            else glyph=new Image { Source=logo,Width=20,Height=20,HorizontalAlignment=HorizontalAlignment.Left };
             var right=Text(hint,12,"#AAB4CF");
             right.HorizontalAlignment=HorizontalAlignment.Right;
             Put(row,glyph,Text(title,14,active ? "#72EBD4" : "#EBEEFF"),right);
             var button=new Button { Height=36, Content=row, Padding=new Thickness(10,0,10,0),
                 HorizontalContentAlignment=HorizontalAlignment.Stretch, ToolTip=title,
                 Background=active ? ColorOf("#183238") : Brushes.Transparent };
+            System.Windows.Automation.AutomationProperties.SetName(button,title);
             button.Click+=(s,e)=>click();
             return button;
         }
@@ -124,7 +131,6 @@ namespace EasyVibrance
             Action<Game,MonitorInfo,bool> next=(g,m,lib)=>FillTray(panel,g,m,lib);
             if (game == null && !library)
             {
-                items.Children.Add(Row(T("OpenApp"),"\uE8A7",()=>run(Show)));
                 items.Children.Add(Row(T("Auto"), data.autoApply ? "\uE73E" : "\uECCA",
                     ()=>run(()=>Enable(!data.autoApply)),active:data.autoApply));
                 var gamesButton=Row(T("ByGame"),"\uE7FC",()=>next(null,null,true),"›");
@@ -168,11 +174,12 @@ namespace EasyVibrance
             var body=(StackPanel)((Border)panel.Content).Child;
             body.Children.Clear();
             bool home=game==null && !library;
-            string title=monitor?.Title ?? game?.title ?? (library ? T("ByGame") : "EasyVibrance");
-            var head=Row(title,home ? "\uE790" : "\uE72B",()=>{
+            string title=monitor?.Title ?? game?.title ?? (library ? T("ByGame") : T("OpenApp"));
+            var logo=home ? (Root==null ? ImageOf("EasyVibrance.png",24) : Find<Image>("Logo").Source) : null;
+            var head=Row(title,"\uE72B",()=>{
                 if (home) { panel.Close(); Show(); }
                 else FillTray(panel,monitor!=null ? game : null,null,monitor==null && game!=null);
-            },home ? (Root==null ? VersionCaption() : Label("Version").Text) : null);
+            },home ? VersionCaption() : null,logo:logo);
             head.Background=ColorOf("#302B50");
             head.Margin=new Thickness(0,0,0,6);
             body.Children.Add(head);
@@ -194,7 +201,7 @@ namespace EasyVibrance
             FillTray(panel,null,null,false);
             panel.PreviewKeyDown+=(s,e)=>{ if (e.Key==Key.Escape) panel.Close(); };
             panel.Deactivated+=(s,e)=>{ if (panel.IsVisible) panel.Close(); };
-            panel.Closed+=(s,e)=>{ trayPanel=null; ScheduleRelease(); };
+            panel.Closed+=(s,e)=>{ trayPanel=null; ScheduleRelease(); QueueUpdatePrompt(); };
             panel.Show();
             placement.Place();
             panel.Opacity=1;

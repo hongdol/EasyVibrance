@@ -1,0 +1,22 @@
+{
+  "en": [
+    "Browse changes by version in the app. Install verified updates immediately or postpone them until the next launch. The tray menu now has a single entry for opening the app.",
+    "",
+    "Windows x64 only. The executable is unsigned. Anti-cheat compatibility depends on the game."
+  ],
+  "ko": [
+    "버전별 변경 내역을 앱에서 볼 수 있습니다. 새 버전이 준비되면 바로 설치하거나 다음 실행으로 미룰 수 있습니다. 트레이에서 중복된 열기 버튼을 정리했습니다.",
+    "",
+    "Windows x64 전용입니다. 실행 파일은 미서명이며 안티치트 호환성은 게임마다 다릅니다."
+  ],
+  "ja": [
+    "アプリでバージョンごとの変更点を確認できます。更新を今すぐインストールするか、次回の起動時まで延期できます。トレイからアプリを開く項目を一つにまとめました。",
+    "",
+    "Windows x64 専用です。実行ファイルは未署名です。アンチチートとの互換性はゲームによって異なります。"
+  ],
+  "ru": [
+    "Историю изменений теперь можно смотреть в приложении. Установите обновление сразу или отложите до следующего запуска. В меню в трее осталась одна кнопка открытия приложения.",
+    "",
+    "Только для Windows x64. Исполняемый файл не подписан. Совместимость с античитом зависит от игры."
+  ]
+}

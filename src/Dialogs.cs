@@ -27,6 +27,8 @@ namespace EasyVibrance
             Find<Image>("UpdateLogo").Source=Find<Image>("Logo").Source;
             SetUpSettings();
             SetUpGameEditor();
+            SetUpHistory();
+            SetUpVerification();
             SetUpPresetEditors();
             Click("EditorClose", CloseDialog);
             Click("EditorCancel", CloseDialog);
@@ -87,6 +89,7 @@ namespace EasyVibrance
                 var context=Label("EditorGame");
                 context.Visibility=page==DialogPage.Game || page==DialogPage.Update ? Visibility.Collapsed : Visibility.Visible;
                 context.ToolTip=context.Text=data.Current?.title ?? "";
+                Find<StackPanel>("PackageInfo").Visibility=Visibility.Collapsed;
                 Btn("ClearPresetKey").Visibility=page==DialogPage.Shortcut ? Visibility.Visible : Visibility.Collapsed;
                 Btn("IdentifyScreens").Visibility=page==DialogPage.Monitor ? Visibility.Visible : Visibility.Collapsed;
                 Btn("EditorCancel").Content=T(page==DialogPage.Update ? "Close" : "Cancel");
@@ -113,6 +116,7 @@ namespace EasyVibrance
         void CloseDialog()
         {
             if (data.NeedsReview && !preview) { FinishMigration(false); return; }
+            if (page==DialogPage.Update && InDialog) DismissUpdate();
             HideBadges();
             if (page==DialogPage.Preset) ClearCopyDestination();
             editingMonitors = false;
@@ -127,12 +131,14 @@ namespace EasyVibrance
             if (focusBeforeDialog != null) Keyboard.Focus(focusBeforeDialog);
             Fields.Children.Clear();
             Actions.Children.Clear();
+            QueueUpdatePrompt();
         }
         void KeyDown(object sender, KeyEventArgs e)
         {
             if (InDialog && e.Key==Key.Escape)
             {
-                if (page==DialogPage.Preset && CopyGame.IsDropDownOpen) return;
+                if ((page==DialogPage.Preset && CopyGame.IsDropDownOpen) ||
+                    (page==DialogPage.Update && HistoryVersion.IsDropDownOpen)) return;
                 if (recording!=null) EndRecording(); else CloseDialog();
                 e.Handled=true;
                 return;

@@ -25,6 +25,7 @@ namespace EasyVibrance
         internal string Digest;
         internal long Asset;
         internal bool RequiresRetry;
+        internal string[] Highlights;
 
         sealed class AssetInfo
         {
@@ -37,6 +38,7 @@ namespace EasyVibrance
         sealed class Release
         {
             public string tag_name { get; set; }
+            public string body { get; set; }
             public bool? draft { get; set; }
             public bool? prerelease { get; set; }
             public AssetInfo[] assets { get; set; }
@@ -60,7 +62,8 @@ namespace EasyVibrance
             var zip=release.assets?.SingleOrDefault(a=>a.name==Archive);
             if (zip==null || zip.id<=0 || zip.state!="uploaded" || zip.size<=0 || zip.size>Limit ||
                 !Regex.IsMatch(zip.digest ?? "",@"\Asha256:[a-fA-F0-9]{64}\z")) throw new InvalidDataException();
-            return new ReleaseFeed { Version=v, Digest=zip.digest.Substring(7), Size=zip.size, Asset=zip.id };
+            return new ReleaseFeed { Version=v, Digest=zip.digest.Substring(7), Size=zip.size, Asset=zip.id,
+                Highlights=ReleaseHistory.Highlights(release.body) };
         }
 
         internal static string Hash(Stream stream)
@@ -90,6 +93,9 @@ namespace EasyVibrance
                             continue;
                         }
                         if (!asset && response.StatusCode==HttpStatusCode.NotFound) throw new Unpublished();
+                        if ((int)response.StatusCode>=500 || (int)response.StatusCode==429 ||
+                            response.StatusCode==HttpStatusCode.RequestTimeout)
+                            throw new HttpRequestException("Release service unavailable");
                         if (response.StatusCode!=HttpStatusCode.OK || response.Content.Headers.ContentLength>limit)
                             throw new InvalidDataException();
                         using(var input=await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
@@ -114,6 +120,29 @@ namespace EasyVibrance
             throw new InvalidDataException();
         }
 
+        bool MatchesCache(string path)
+        {
+            if (!File.Exists(path) || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) return false;
+            using (var file=File.OpenRead(path))
+                return file.Length==Size && String.Equals(Hash(file),Digest,StringComparison.OrdinalIgnoreCase);
+        }
+
+        // A refresh may fail while the user is postponing a verified update.
+        // Only reuse the in-memory digest on a transport failure. Never ignore
+        // a withdrawn release, invalid response, bad digest or explicit cancel.
+        internal static async Task<ReleaseFeed> Refresh(string root,CancellationToken cancel,
+            IProgress<int> progress,ReleaseFeed previous,HttpMessageHandler handler=null)
+        {
+            try { return await Check(root,cancel,progress,handler).ConfigureAwait(false); }
+            catch (Exception e) when (previous!=null && !cancel.IsCancellationRequested &&
+                (e is HttpRequestException || e is OperationCanceledException || e is IOException))
+            {
+                if (!previous.MatchesCache(Path.Combine(Installer.Folder(root),Archive))) throw;
+                cancel.ThrowIfCancellationRequested();
+                return previous;
+            }
+        }
+
         internal static async Task<ReleaseFeed> Check(string root, CancellationToken cancel, IProgress<int> progress,
             HttpMessageHandler handler=null)
         {
@@ -132,14 +161,12 @@ namespace EasyVibrance
                 }
                 string dir=Installer.Folder(root);
                 string zip=Path.Combine(dir,Archive);
-                if (File.Exists(zip) && new FileInfo(zip).Length==update.Size)
-                    using(var existing=File.OpenRead(zip))
-                        if (String.Equals(Hash(existing),update.Digest,StringComparison.OrdinalIgnoreCase))
-                        {
-                            timeout.Token.ThrowIfCancellationRequested();
-                            update.RequiresRetry=Installer.RequiresRetry(root,update.Version,true);
-                            return update;
-                        }
+                if (update.MatchesCache(zip))
+                {
+                    timeout.Token.ThrowIfCancellationRequested();
+                    update.RequiresRetry=Installer.RequiresRetry(root,update.Version,true);
+                    return update;
+                }
                 timeout.CancelAfter(90000);
                 var pending=Path.Combine(dir,Guid.NewGuid().ToString("N")+".part");
                 try

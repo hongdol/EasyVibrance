@@ -24,6 +24,8 @@ namespace EasyVibrance
         volatile int generation, topology;
         int running;
 
+        // Only notify after the last outstanding display has been restored.
+        internal event Action Restored;
         internal bool Suspended => suspended;
         internal DisplayWorker(RecoveryStore store, Action<MonitorInfo,string,bool> report,
             Action<MonitorInfo,string,ColorMode> capability, Func<MonitorInfo,IDisplayDriver> open = null)
@@ -172,6 +174,7 @@ namespace EasyVibrance
                         release=releaseRequested && !restore && request==null && devices==null;
                         releaseRequested=tick=reset=false;
                     }
+                    bool hadJournal=!store.Empty;
                     try
                     {
                         if (devices != null) { AppLog.Step("display.reconnect"); Rebuild(devices, epoch); }
@@ -191,6 +194,7 @@ namespace EasyVibrance
                         if (epoch == topology) group.Reset();
                         report(null, Locale.T("DisplayError"), true);
                     }
+                    if (hadJournal && store.Empty) Restored?.Invoke();
                     lock (gate)
                     {
                         busy = false;

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
@@ -15,12 +16,14 @@ namespace EasyVibrance
         string json;
         byte[] bytes;
         int calls;
+        HttpStatusCode status=HttpStatusCode.OK;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancel)
         {
             calls++;
             if (request.Method!=HttpMethod.Get || request.Headers.Authorization!=null)
                 throw new Exception("Unexpected update request");
+            if (status!=HttpStatusCode.OK) return Task.FromResult(new HttpResponseMessage(status));
             if (request.RequestUri.AbsoluteUri==ReleaseFeed.Api+"latest")
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){ Content=new StringContent(json) });
             if(request.RequestUri.AbsoluteUri==ReleaseFeed.Api+"assets/12")
@@ -45,6 +48,21 @@ namespace EasyVibrance
             var sha=ReleaseFeed.Hash(new MemoryStream(source));
             var good=Metadata(sha,3);
             var installed=new Version(1,0,0,0);
+            var history=ReleaseHistory.Entries;
+            Assert(history.Select(c=>c.Version).Distinct().SequenceEqual(
+                new[] { "1.4.0","1.3.0","1.2.0","1.1.1","1.1.0","1.0.0" }) &&
+                history.All(c=>c.Text.Length==Locale.Codes.Length && c.Text.All(t=>!String.IsNullOrWhiteSpace(t))),
+                "published history includes localized updates without unreleased 1.1.2");
+            string Body(string text) => "<summary><strong>한국어</strong></summary>\r\n\r\n"+text+"\n\nSetup";
+            string notes=Body("**변경 사항**")+"\n<summary><strong>English</strong></summary>\n\nNew feature\n";
+            var withNotes=good.Insert(1,"\"body\":"+new JavaScriptSerializer().Serialize(notes)+",");
+            var localized=ReleaseFeed.Parse(withNotes,installed).Highlights;
+            Assert(localized[0]=="변경 사항" && localized[1]=="New feature" && localized[2]==null && localized[3]==null,
+                "existing metadata supplies localized plain text without extra network calls");
+            foreach (string bad in new[] { "<a>html</a>", "[link](https://example.org)", "text\u202e", new string('a',221) })
+                Assert(ReleaseHistory.Highlights(Body(bad))[0]==null,"unsafe or long note falls back to official link");
+            Assert(ReleaseHistory.Highlights(new string('x',65537))==null &&
+                ReleaseFeed.Parse(good,installed).Highlights==null,"missing or oversized summaries do not block updates");
             var minor = good.Replace("v65000.0.0", "v1.1.0");
             var next = new Version(1,1,0,0);
             Assert(ReleaseFeed.Parse(minor,installed).Version==next &&
@@ -83,6 +101,28 @@ namespace EasyVibrance
                 var cached=new UpdateChecks { json=good };
                 ReleaseFeed.Check(root,CancellationToken.None,null,cached).GetAwaiter().GetResult();
                 Assert(cached.calls==1,"reuse verified download");
+                ReleaseFeed Refresh(UpdateChecks transport) => ReleaseFeed.Refresh(root,CancellationToken.None,
+                    null,release,transport).GetAwaiter().GetResult();
+                var offline=new UpdateChecks { status=HttpStatusCode.ServiceUnavailable };
+                Assert(Refresh(offline)==release && offline.calls==1,"temporary outage retains reverified deferred ZIP");
+                Assert(Reject(()=>Refresh(new UpdateChecks { json=good.Replace("false","true") })),
+                    "invalid response cannot revive a cached release");
+                Assert(Refresh(new UpdateChecks { json=good.Replace("65000.0.0",ReleaseFeed.Installed.ToString(3)) })==null,
+                    "no longer offered release supersedes local cache");
+                try
+                {
+                    Refresh(new UpdateChecks { status=HttpStatusCode.NotFound });
+                    throw new Exception("withdrawn release reused");
+                }
+                catch (ReleaseFeed.Unpublished) { Assert(true,"withdrawal overrides cached ZIP"); }
+                File.WriteAllBytes(file,new byte[] { 3,2,1 });
+                try
+                {
+                    Refresh(new UpdateChecks { status=HttpStatusCode.ServiceUnavailable });
+                    throw new Exception("changed archive reused");
+                }
+                catch (HttpRequestException) { Assert(true,"offline fallback rejects same-size modified ZIP"); }
+                File.WriteAllBytes(file,source);
                 File.WriteAllText(failure,"Interrupted");
                 Assert(Check(good).RequiresRetry && File.Exists(failure),
                     "legacy failure with verified cached ZIP needs explicit retry");
