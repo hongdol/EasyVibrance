@@ -39,9 +39,28 @@ namespace EasyVibrance
             original = store.Find(id);
         }
 
-        public static ushort[] Curve(Look p)
+        // Keep the inputs alongside the verified hardware value. A mutable Look
+        // or a disabled control must never be used as the cache key.
+        readonly struct CurveInputs
         {
-            p = p.Snapshot();
+            internal readonly double brightness, contrast, gamma;
+            internal CurveInputs(Look p)
+            {
+                int bits = p.Mask;
+                brightness = (bits & 1) != 0 ? p.brightness : .5;
+                contrast = (bits & 2) != 0 ? p.contrast : .5;
+                gamma = (bits & 4) != 0 ? p.gamma : 1;
+            }
+
+            internal bool Matches(CurveInputs other) =>
+                brightness == other.brightness && contrast == other.contrast && gamma == other.gamma;
+        }
+
+        CurveInputs verifiedInputs;
+        public static ushort[] Curve(Look p) => Curve(new CurveInputs(p));
+
+        static ushort[] Curve(CurveInputs p)
+        {
             var ramp = new ushort[768];
             double gain = 1 / (1 - (Math.Max(0, p.contrast) - .5) * (p.contrast > .5 ? .4 : .5));
             double center = .5 + .4 * (Math.Max(0, p.brightness) - .5);
@@ -99,12 +118,13 @@ namespace EasyVibrance
 
         bool Capture(bool gamma, bool color, ColorMode mode)
         {
+            if ((!gamma || original?.Ramp != null) && (!color || original?.Saturation != null)) return true;
             var state = original?.Copy() ?? new OriginalColors { Monitor=id };
             bool changed = false;
             if (gamma && state.Ramp == null)
             {
                 var baseline = Gamma();
-                if (baseline == null || (mode == ColorMode.Hdr && !OriginalColors.ValidHdr(baseline)) ||
+                if (baseline == null || baseline.Length != 768 || (mode == ColorMode.Hdr && !OriginalColors.ValidHdr(baseline)) ||
                     !Valid || driver.Mode != mode)
                 {
                     if (mode == ColorMode.Hdr) hdrStopped = true;
@@ -263,8 +283,14 @@ namespace EasyVibrance
             engaged = true;
             if (Valid && gamma && original.Ramp != null)
             {
-                if (mode == ColorMode.Hdr) ApplyHdr(Curve(preset));
-                else ApplyGamma(Curve(preset));
+                var inputs = new CurveInputs(preset);
+                if (verifiedRamp == null || !verifiedInputs.Matches(inputs))
+                {
+                    var ramp = Curve(inputs);
+                    if (mode == ColorMode.Hdr) ApplyHdr(ramp);
+                    else ApplyGamma(ramp);
+                    if (verifiedRamp != null && Same(verifiedRamp, ramp)) verifiedInputs = inputs;
+                }
             }
             if (Valid && color && original?.Saturation != null) ApplyColor(preset.saturation);
             if (!Valid) return;
@@ -341,18 +367,18 @@ namespace EasyVibrance
                     if (!Online || !driver.WriteGamma(state.Ramp, mode)) return false;
                     if (!Online || !Same(Gamma(), state.Ramp)) return false;
                 }
-                return Online && driver.Mode == mode;
+                return Online && driver.Mode == mode && Online;
             }
             catch (Exception) { return false; }
         }
 
         bool RestoreColor(int value)
         {
-            if (driver.Vendor != original.Driver) return false;
             try
             {
-                if (Color() == value) return true;
-                return Online && driver.WriteSaturation(value) && Color() == value;
+                if (driver.Vendor != original.Driver || !Online) return false;
+                if (Color() == value) return Online;
+                return Online && driver.WriteSaturation(value) && Online && Color() == value && Online;
             }
             catch (Exception) { return false; }
         }
@@ -363,6 +389,7 @@ namespace EasyVibrance
             if (color) requestedBoost = verifiedColor = null;
             if (original == null) return true;
             if (!Online) return false;
+            if ((!gamma || original.Ramp == null) && (!color || original.Saturation == null)) return true;
             var state = original.Copy();
             bool changed = false;
             retryAt = now() + 2000;

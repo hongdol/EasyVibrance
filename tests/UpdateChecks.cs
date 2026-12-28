@@ -44,6 +44,10 @@ namespace EasyVibrance
 
         internal static void Run(string scratch)
         {
+            const int size=ReleaseFeed.Limit;
+            Assert(ReleaseFeed.Percent(0,size)==0 && ReleaseFeed.Percent(22*1024*1024,size)==68 &&
+                ReleaseFeed.Percent(size-1,size)==99 && ReleaseFeed.Percent(size,size)==100,
+                "progress remains accurate through the largest supported ZIP");
             var source=new byte[] { 1, 2, 3 };
             var sha=ReleaseFeed.Hash(new MemoryStream(source));
             var good=Metadata(sha,3);

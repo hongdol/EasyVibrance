@@ -17,7 +17,7 @@ namespace EasyVibrance
                 Convert.ToUInt16(65535 * Math.Pow((i%256)/255d,1.12))).ToArray();
             public int saturation=11, writes, boosts, restores, reads, colorReads;
             public bool ignoreGamma, ignoreBoost;
-            public Action BeforeWrite;
+            public Action BeforeWrite, OnColorRead, OnDispose;
             public Func<int,bool> failRead;
             public Func<int,bool> rejectAfterWrite;
             public ushort[] ReadGamma() { reads++; return failRead?.Invoke(reads)==true ? null : (ushort[])ramp.Clone(); }
@@ -29,7 +29,7 @@ namespace EasyVibrance
                 if (!ignoreGamma) ramp=(ushort[])values.Clone();
                 return rejectAfterWrite?.Invoke(writes)!=true;
             }
-            public int? ReadSaturation() { colorReads++; return saturation; }
+            public int? ReadSaturation() { colorReads++; OnColorRead?.Invoke(); return saturation; }
             public ColorMode Mode { get; set; } = ColorMode.Sdr;
             public int? TargetSaturation(int n) => n;
             public bool WriteSaturation(int n)
@@ -38,7 +38,7 @@ namespace EasyVibrance
                 if (!ignoreBoost) saturation=n;
                 return true;
             }
-            public void Dispose() { }
+            public void Dispose() { OnDispose?.Invoke(); }
         }
 
         static void Timing(string scratch)
@@ -244,8 +244,96 @@ namespace EasyVibrance
             }
         }
 
+        // No filesystem or native calls inside the measurement. Gate correctness
+        // on traffic, not elapsed time on an arbitrary hosted runner.
+        static void SaturationChanges(string scratch)
+        {
+            var driver=new Driver();
+            var store=new RecoveryStore(scratch+".curve",()=>true);
+            var look=new Look { gamma=1.35, brightness=.6, saturation=14 };
+            var samples=new double[5];
+            using (var output=new Output("test",driver,store,message=>{ throw new Exception(message); }))
+            {
+                for (int run=-1; run<samples.Length; run++)
+                {
+                    var clock=Stopwatch.StartNew();
+                    for (int i=0; i<20000; i++)
+                    {
+                        look.saturation=14+i%2;
+                        output.Set(look);
+                    }
+                    clock.Stop();
+                    if (run>=0) samples[run]=clock.Elapsed.TotalMilliseconds;
+                }
+                Assert(driver.writes==1 && driver.boosts==120000 && driver.ramp.SequenceEqual(Output.Curve(look)),
+                    "saturation edits retain verified calibration without extra gamma writes");
+                Array.Sort(samples);
+                Console.WriteLine("EV_BENCH saturation changes=20000 medianMs={0} gammaWrites={1}",
+                    samples[2].ToString("F2",System.Globalization.CultureInfo.InvariantCulture),driver.writes);
+            }
+        }
+
+        static void FaultIsolation(string scratch)
+        {
+            var first = new MonitorInfo { Id="broken", Device="D1", Primary=true };
+            var second = new MonitorInfo { Id="second", Device="D2" };
+            var third = new MonitorInfo { Id="third", Device="D3" };
+            var store = new RecoveryStore(scratch+".isolation", () => true);
+            var a = new Driver { OnDispose=()=>{ throw new IOException(); } };
+            var b = new Driver();
+            int errors=0, capabilities=0;
+            using (var worker = new DisplayWorker(store, (m,t,error)=>{ if (error) errors++; },
+                (m,v,mode)=>{ if (m!=first || (mode==ColorMode.Unknown && v==null)) capabilities++; },
+                m=>m==first ? throw new IOException() : m==second ? a : b))
+            {
+                worker.Connect(new[] { first, second, third });
+                var look=new Look { saturation=21, monitors=new MonitorPlan { mode=MonitorPlan.All } };
+                worker.Set(new Game { presets={look} });
+                Assert(worker.WaitIdle(3000) && capabilities==3 && errors==1 &&
+                    a.saturation==21 && b.saturation==21, "failed driver open does not suppress other displays");
+            }
+            Assert(store.Empty && a.saturation==11 && b.saturation==11,
+                "disposal fault does not prevent restoration of remaining panels");
+
+            var driver=new Driver();
+            bool online=true;
+            using (var output=new Output("panel", driver, store, _=>{}, connected:()=>online))
+            {
+                output.Set(new Look { saturation=24 });
+                driver.OnColorRead=()=>{ if (driver.saturation==11) online=false; };
+                output.Reset();
+                Assert(!online && store.Find("panel")?.Saturation==11,
+                    "disconnect during restore readback keeps the original color");
+                online=true;
+                driver.OnColorRead=null;
+                output.Reset();
+                Assert(store.Empty,"confirmed restore retires the journal after reconnect");
+
+                driver.ramp=new ushort[767];
+                output.Set(new Look { gamma=1.25 });
+                Assert(driver.writes==0 && store.Empty,"refuse truncated SDR calibration before journaling");
+                driver.ramp=Output.Curve(new Look());
+                var preset=new Look { gamma=1.25, saturation=24 };
+                output.Set(preset);
+                preset.saturation=25;
+                preset.brightness=.75;
+                preset.effects=4|Look.ColorBit;
+                output.Set(preset);
+                Assert(driver.writes==1 && driver.saturation==25,"disabled controls do not invalidate verified gamma");
+                preset.Use(0,true);
+                output.Set(preset);
+                Assert(driver.writes==2 && driver.ramp.SequenceEqual(Output.Curve(preset)),
+                    "mutating the same preset recomputes effective gamma");
+                output.Reset();
+                output.Set(preset);
+                Assert(driver.writes==4,"restoration invalidates the last verified curve");
+            }
+        }
+
         public static void Run(string scratch)
         {
+            SaturationChanges(scratch);
+            FaultIsolation(scratch);
             HdrChecks.Run(scratch);
             MirrorRecovery(scratch);
             int starts=0;

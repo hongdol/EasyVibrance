@@ -82,8 +82,15 @@ namespace EasyVibrance
             if (Empty && !File.Exists(path)) releaseWatcher?.Invoke();
         }
 
-        internal OriginalColors Find(string id) => entries.Find(x =>
-            String.Equals(x.Monitor, id, StringComparison.OrdinalIgnoreCase))?.Copy();
+        OriginalColors Lookup(string id)
+        {
+            foreach (var entry in entries)
+                if (String.Equals(entry.Monitor, id, StringComparison.OrdinalIgnoreCase)) return entry;
+            return null;
+        }
+
+        internal bool Contains(string id) => Lookup(id) != null;
+        internal OriginalColors Find(string id) => Lookup(id)?.Copy();
 
         // Publish the new state only after the flushed file has replaced the previous journal.
         internal bool Save(OriginalColors state)
@@ -119,7 +126,7 @@ namespace EasyVibrance
             if (Empty) return;
             foreach (var monitor in monitors)
             {
-                if (Find(monitor.Id) == null) continue;
+                if (!Contains(monitor.Id)) continue;
                 try
                 {
                     using (var output = new Output(monitor.Id, new DisplayDriver(monitor.Device), this, _ => { }))

@@ -44,6 +44,7 @@ namespace EasyVibrance
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),"select older fixes "+code);
             if (code=="ko") shot("updates-history-ko");
             AcceptUpdate(new ReleaseFeed { Version=new Version(1,5,1,0), Digest=new string('b',64) });
+            Assert(waitingForChoice==staged.Version,"manual release review waits for a choice");
             Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==8 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),
                 "download completion preserves selected release and link "+code);
@@ -65,7 +66,7 @@ namespace EasyVibrance
             bool automatic=data.autoUpdates;
             string deferred=data.deferredUpdate;
             data.autoUpdates=true;
-            prompted=null;
+            prompted=waitingForChoice=null;
             staged=new ReleaseFeed { Version=new Version(1,5,1,0), Size=452000, Digest=new string('a',64),
                 Highlights=new[] { "예시 업데이트입니다. 변경 사항을 확인한 뒤 설치 시점을 선택하세요.",
                     "Sample update. Review the changes and choose when to install.",
@@ -82,7 +83,7 @@ namespace EasyVibrance
             }).ToArray();
             UpdateStatus(UpdateState.Ready);
             PresentUpdate(false);
-            Assert(!InDialog && WaitingForPrompt,"no modal over another application");
+            Assert(!InDialog && WaitingForPrompt && InstallOnExit,"background-only auto update keeps its exit policy");
             OpenSettings();
             PresentUpdate(true);
             Assert(page==DialogPage.Settings && WaitingForPrompt && !InstallOnExit,
@@ -115,7 +116,7 @@ namespace EasyVibrance
             Assert(!restartNow && !quitting && updateState==UpdateState.Ready &&
                 (string)submit.Content==Locale.T("RestartUpdate"),"retry never authorizes restart");
             quitting=true;
-            Assert(PendingUpdate==staged,"normal verified release installs on exit");
+            Assert(PendingUpdate==null,"quit while reading release notes cannot silently install");
             quitting=false;
             Btn("EditorCancel").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             PresentUpdate(true);

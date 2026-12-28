@@ -71,7 +71,7 @@ namespace EasyVibrance
             // dashboard. Never add a second request or wake a tray-only launch.
             if (!checkedForStartup && data.autoUpdates && updateState!=UpdateState.InstallFailed)
             {
-                CheckUpdates(false);
+                CheckUpdates(false, gamesChecked:true);
                 return;
             }
             OpenGuide(GuideDisplays());
@@ -283,12 +283,12 @@ namespace EasyVibrance
             UpdatePresentation(ready);
         }
 
-        async void CheckUpdates(bool manual)
+        async void CheckUpdates(bool manual, bool gamesChecked=false)
         {
             if (preview || disposed || updateCheck!=null || CanInstallAutomatically) return;
             updateTimer.Stop();
             if (!manual && InDialog && page==DialogPage.Update) { ScheduleCheck(10); return; }
-            if (InstallBlocked())
+            if (InstallBlocked(gamesChecked))
             {
                 if (manual) UpdateStatus(UpdateState.Blocked);
                 ScheduleCheck(10);
@@ -357,8 +357,7 @@ namespace EasyVibrance
             UpdateStatus(visible && InstallBlocked() ? UpdateState.Blocked : UpdateState.Ready);
             if (visible)
             {
-                prompted=result.Version;
-                waitingForChoice=null;
+                prompted=waitingForChoice=result.Version;
                 LoadHistory(true);
             }
             else QueueUpdatePrompt();
@@ -378,8 +377,8 @@ namespace EasyVibrance
             HideDigest();
             if (staged!=null)
             {
-                prompted=staged.Version;
-                waitingForChoice=null;
+                // Quitting from the tray while reading is not consent to install.
+                prompted=waitingForChoice=staged.Version;
                 UpdateStatus(!alreadyChecked && InstallBlocked() ? UpdateState.Blocked : UpdateState.Ready);
                 RefreshUpdateLanguage();
                 return;
@@ -388,7 +387,10 @@ namespace EasyVibrance
             RenderUpdate();
         }
 
-        bool InstallBlocked() => data.NeedsReview || File.Exists(RecoveryGuard.Journal) || GameRunning();
+        // The startup guide has just checked the game list on this dispatcher
+        // turn. Never reuse that result after awaiting a download or on install.
+        bool InstallBlocked(bool gamesChecked=false) =>
+            data.NeedsReview || File.Exists(RecoveryGuard.Journal) || (!gamesChecked && GameRunning());
 
         void UpdateAction()
         {
