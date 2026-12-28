@@ -96,6 +96,7 @@ namespace EasyVibrance
                     e.Length<1 || e.Length>ReleaseFeed.Limit) ||
                     zip.Entries.Select(e=>e.FullName).Distinct().Count()!=Files.Length ||
                     zip.Entries.Sum(e=>e.Length)>ReleaseFeed.Limit) throw new InvalidDataException();
+                var buffer=new byte[65536];
                 foreach (var entry in zip.Entries)
                 {
                     var dest=Path.Combine(target,entry.FullName);
@@ -103,7 +104,6 @@ namespace EasyVibrance
                     using(var input=entry.Open())
                     using(var output=new FileStream(dest,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                     {
-                        var buffer=new byte[65536];
                         int n;
                         while ((n=input.Read(buffer,0,buffer.Length))>0)
                         {

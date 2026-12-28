@@ -183,6 +183,12 @@ namespace EasyVibrance
                     try { Library.Open(file); throw new Exception("invalid library accepted"); }
                     catch (InvalidDataException) { Assert(true,"reject malformed empty library"); }
                 }
+                var malformed = new Game { process="Fixture", presets={new Look(), null} };
+                try { malformed.Initialize(); throw new Exception("accepted null preset"); }
+                catch (InvalidDataException) { Assert(true,"reject null preset before shortcut access"); }
+                malformed.presets[1]=new Look { name="Duplicate", binding=(int)KeyChord.Default(0) };
+                try { malformed.Initialize(); throw new Exception("accepted duplicate default key"); }
+                catch (ArgumentException) { Assert(true,"detect duplicate of an inferred shortcut"); }
                 var apps = new[] { new RunningApp("Agent",""), new RunningApp("Game",""),
                     new RunningApp("GAME","심야 경기"),new RunningApp("game.test","Arena") };
                 var list=RunningApp.Filter(apps,"").ToArray();
@@ -587,6 +593,7 @@ namespace EasyVibrance
                     DiagnosticChecks.Tooltips(view);
                     DiagnosticChecks.GameLayout(view,code,name=>Shot(view,name));
                     view.CheckUpdateView(code,name=>Shot(view,name));
+                    view.CheckGuideView(code,name=>Shot(view,name));
                     view.CheckPresetEditors(code,temp,name=>Shot(view,name));
                     Click(view.Find<System.Windows.Controls.Button>("Settings"));
                     Shot(view,"settings-"+code);

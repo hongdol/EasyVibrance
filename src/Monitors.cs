@@ -120,7 +120,12 @@ namespace EasyVibrance
 
         public void Reset()
         {
-            if (!Suspended) foreach (var output in outputs.Values) output.Reset();
+            if (Suspended) return;
+            foreach (var output in outputs.Values)
+            {
+                try { output.Reset(); }
+                catch (Exception e) { AppLog.Error("display.reset", e); }
+            }
         }
 
         internal void Close(MonitorInfo[] connected)
@@ -131,15 +136,22 @@ namespace EasyVibrance
                 if (!connected.Any(x => x.Device == pair.Key.Device &&
                     String.Equals(x.Id, pair.Key.Id, StringComparison.OrdinalIgnoreCase)))
                     pair.Value.Disconnect();
-                pair.Value.Dispose();
+                DisposeOutput(pair.Value);
             }
             outputs.Clear();
             Suspended = false;
         }
 
+        static void DisposeOutput(IMonitorOutput output)
+        {
+            // A failing handle must not prevent restoration on the remaining outputs.
+            try { output.Dispose(); }
+            catch (Exception e) { AppLog.Error("display.close", e); }
+        }
+
         public void Dispose()
         {
-            foreach (var output in outputs.Values) output.Dispose();
+            foreach (var output in outputs.Values) DisposeOutput(output);
             outputs.Clear();
         }
     }

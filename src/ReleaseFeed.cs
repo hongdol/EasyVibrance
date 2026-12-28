@@ -26,6 +26,7 @@ namespace EasyVibrance
         internal long Asset;
         internal bool RequiresRetry;
         internal string[] Highlights;
+        internal ReleaseHistory.Note[][] Details;
 
         sealed class AssetInfo
         {
@@ -63,7 +64,7 @@ namespace EasyVibrance
             if (zip==null || zip.id<=0 || zip.state!="uploaded" || zip.size<=0 || zip.size>Limit ||
                 !Regex.IsMatch(zip.digest ?? "",@"\Asha256:[a-fA-F0-9]{64}\z")) throw new InvalidDataException();
             return new ReleaseFeed { Version=v, Digest=zip.digest.Substring(7), Size=zip.size, Asset=zip.id,
-                Highlights=ReleaseHistory.Highlights(release.body) };
+                Highlights=ReleaseHistory.Highlights(release.body), Details=ReleaseHistory.Details(release.body) };
         }
 
         internal static string Hash(Stream stream)
@@ -74,6 +75,9 @@ namespace EasyVibrance
         internal static bool AllowedRedirect(Uri target) => target!=null && target.IsAbsoluteUri &&
             target.Scheme=="https" && target.IsDefaultPort && target.UserInfo=="" &&
             (target.Host=="release-assets.githubusercontent.com" || target.Host=="objects.githubusercontent.com");
+
+        // A valid 32 MiB package exceeds Int32.MaxValue when scaled by 100.
+        internal static int Percent(int total, int limit) => (int)(100L * total / limit);
 
         static async Task Fetch(HttpClient client, Uri uri, Stream output, int limit, bool asset,
             CancellationToken token, IProgress<int> progress=null)
@@ -108,7 +112,7 @@ namespace EasyVibrance
                                 total+=count;
                                 if(total>limit) throw new InvalidDataException();
                                 await output.WriteAsync(buffer,0,count,token).ConfigureAwait(false);
-                                int percent=total*100/limit;
+                                int percent=Percent(total,limit);
                                 if (percent!=last) progress?.Report(last=percent);
                             }
                             if (asset && total!=limit) throw new InvalidDataException();

@@ -66,6 +66,15 @@ namespace EasyVibrance
             rule.preset = presetName;
         }
 
+        // Only explain an option that the selected layout can actually enable.
+        // An empty library has no layout yet, so introduce all usable HDR outputs.
+        internal static bool NeedsGuide(MonitorInfo display, ColorMode mode, Game game)
+        {
+            if (mode!=ColorMode.Hdr || !display.HasStableId) return false;
+            var plan=game?.Active?.monitors;
+            return plan==null || (plan.Resolve(game,display)!=null && plan.Find(display.Id)?.hdrCompatibility!=true);
+        }
+
         // Borrow color values only. Permission belongs to this layout and this display.
         internal Look ForOutput(Game game, MonitorInfo monitor)
         {

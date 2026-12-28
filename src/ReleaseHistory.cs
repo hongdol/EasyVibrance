@@ -20,6 +20,12 @@ namespace EasyVibrance
         }
 
         internal static readonly Change[] Entries = {
+            new Change("1.5.0","Improved",
+                "밝기, 대비, 감마에 필요한 설정을 안내합니다.", "See which settings affect brightness, contrast and gamma.", "明るさ、コントラスト、ガンマの調整方法を案内します。", "Узнайте, как настроить яркость, контраст и гамму."),
+            new Change("1.5.0","Improved",
+                "업데이트 내용을 읽고 필요한 항목만 펼쳐 볼 수 있습니다.", "Expand individual changes before deciding whether to install.", "必要な変更点のみ展開してからインストールを選べます。", "Разверните нужные пункты перед установкой."),
+            new Change("1.5.0","Improved",
+                "설치를 미루면 대상 모니터 옆에 HDR 안내가 남습니다.", "After postponing, find HDR tips beside the target display.", "更新を延期すると対象モニターの横に HDR の案内が表示されます。", "Если отложить обновление, подсказка HDR появится рядом с выбором монитора."),
             new Change("1.4.0","Added",
                 "버전별 변경 내역과 업데이트 설치 시점 선택",
                 "Browse release history and choose when to install updates.",
@@ -72,24 +78,59 @@ namespace EasyVibrance
                 "Пресеты для игр, выбор мониторов и автоматическое восстановление цвета.")
         };
 
-        // The existing latest-release response already contains localized paragraphs.
-        // Treat them only as bounded plain text. Never follow URLs from the feed.
+        // Both legacy summaries and the optional bullet list come from the same
+        // bounded response. Only plain text is rendered, never remote links or markup.
+        internal sealed class Note
+        {
+            internal string Title, Summary, Detail;
+        }
+
+        static bool Safe(string line,int limit) => !String.IsNullOrWhiteSpace(line) && line.Length<=limit &&
+            line.IndexOfAny(new[] { '<','>','[',']' })<0 && !line.Contains("://") &&
+            !line.Any(c=>Char.IsControl(c) || Char.IsSurrogate(c) || Char.GetUnicodeCategory(c)==UnicodeCategory.Format);
+
+        static string[] Section(string body,string language)
+        {
+            string marker="<summary><strong>"+language+"</strong></summary>\n\n";
+            int start=body.IndexOf(marker,StringComparison.Ordinal);
+            if (start<0) return null;
+            start+=marker.Length;
+            int end=body.IndexOf("</details>",start,StringComparison.Ordinal);
+            if (end<0) end=body.Length;
+            return body.Substring(start,Math.Min(8192,end-start)).Split('\n');
+        }
+
         internal static string[] Highlights(string body)
         {
             if (String.IsNullOrEmpty(body) || body.Length>65536) return null;
             string notes=body.Replace("\r\n","\n");
             return Locale.Names.Select(language=>{
-                string marker="<summary><strong>"+language+"</strong></summary>\n\n";
-                int start=notes.IndexOf(marker,StringComparison.Ordinal);
-                if (start<0) return null;
-                start+=marker.Length;
-                int end=notes.IndexOf('\n',start);
-                if (end<0 || end-start>220) return null;
-                var line=notes.Substring(start,end-start).Replace("**","").Trim();
-                if (line.Length==0 || line.IndexOfAny(new[] {'<','>','[',']'})>=0 ||
-                    line.Contains("://") || line.Any(c=>Char.IsControl(c) || Char.IsSurrogate(c) ||
-                    Char.GetUnicodeCategory(c)==UnicodeCategory.Format)) return null;
-                return line;
+                var line=Section(notes,language)?[0].Replace("**","").Trim();
+                return Safe(line,220) ? line : null;
+            }).ToArray();
+        }
+
+        internal static Note[][] Details(string body)
+        {
+            if (String.IsNullOrEmpty(body) || body.Length>65536) return null;
+            var notes=body.Replace("\r\n","\n");
+            return Locale.Names.Select(language=>{
+                var lines=Section(notes,language);
+                if (lines==null) return null;
+                var rows=new System.Collections.Generic.List<Note>();
+                for (int i=1;i<lines.Length && rows.Count<8;i++)
+                {
+                    string line=lines[i];
+                    if (!line.StartsWith("- **",StringComparison.Ordinal)) continue;
+                    int end=line.IndexOf("** ",4,StringComparison.Ordinal);
+                    if (end<5) continue;
+                    string title=line.Substring(4,end-4).Trim(), summary=line.Substring(end+3).Trim();
+                    if (!Safe(title,70) || !Safe(summary,220)) continue;
+                    string detail=i+1<lines.Length && lines[i+1].StartsWith("  ",StringComparison.Ordinal)
+                        ? lines[++i].Trim() : null;
+                    rows.Add(new Note { Title=title, Summary=summary, Detail=Safe(detail,360) ? detail : null });
+                }
+                return rows.ToArray();
             }).ToArray();
         }
     }

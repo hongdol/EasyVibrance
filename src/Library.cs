@@ -191,6 +191,7 @@ namespace EasyVibrance
             if (presets == null || selected < 0 || selected >= presets.Count)
                 throw new InvalidDataException(T("BadPresets"));
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var shortcuts = new HashSet<Keys>();
             for (int i = 0; i < presets.Count; i++)
             {
                 var p = presets[i];
@@ -202,7 +203,11 @@ namespace EasyVibrance
                 p.brightness = Math.Max(0, p.brightness);
                 p.contrast = Math.Max(0, p.contrast);
                 if (p.Mask < 0 || p.Mask > Look.AllBits) throw new InvalidDataException(T("BadValues"));
-                Assign(p, p.binding.HasValue ? p.Shortcut : KeyChord.Default(i));
+                // Validate in one pass, without dereferencing later, unvalidated presets.
+                var key = p.binding.HasValue ? p.Shortcut : KeyChord.Default(i);
+                if (!KeyChord.Valid(key)) throw new ArgumentException(T("BadKey"));
+                if (key != Keys.None && !shortcuts.Add(key)) throw new ArgumentException(T("DuplicateKey"));
+                p.binding = (int)key;
             }
             foreach (var p in presets)
             {
@@ -229,6 +234,7 @@ namespace EasyVibrance
         public string language = "ko";
         public bool autoApply = true, autoUpdates = true;
         public string deferredUpdate;
+        public bool hideHdrGuide;
         public bool minimizeOnStart, hotkeys = true;
         public Dictionary<string,int> appKeys;
         [ScriptIgnore] public Game Current => games.Count == 0 ? null : games[selectedGame];

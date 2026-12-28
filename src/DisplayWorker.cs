@@ -138,12 +138,29 @@ namespace EasyVibrance
                     report(m,Locale.T("MirrorRecovery"),true);
                     continue;
                 }
-                var driver = open(m);
-                group.Connect(m, new Output(m.Id, driver, store,
-                    text => report(m, text, true), () => generation == running,
-                    () => topology == epoch && !suspended,
-                    key => report(m, Locale.T(key), false)));
-                capability(m, driver.Vendor, driver.Mode);
+                IDisplayDriver driver = null;
+                string vendor;
+                ColorMode mode;
+                try
+                {
+                    driver = open(m);
+                    vendor = driver.Vendor;
+                    mode = driver.Mode;
+                    group.Connect(m, new Output(m.Id, driver, store,
+                        text => report(m, text, true), () => generation == running,
+                        () => topology == epoch && !suspended,
+                        key => report(m, Locale.T(key), false)));
+                }
+                catch (Exception e)
+                {
+                    AppLog.Error("display.open", e);
+                    try { driver?.Dispose(); }
+                    catch (Exception close) { AppLog.Error("display.close", close); }
+                    capability(m, null, ColorMode.Unknown);
+                    report(m, Locale.T("DisplayError"), true);
+                    continue;
+                }
+                capability(m, vendor, mode);
             }
         }
 
@@ -199,7 +216,7 @@ namespace EasyVibrance
                     {
                         busy = false;
                         if (!maintain || restore || request != null || store.Empty)
-                            hasWork = !store.Empty && screens.Any(m => store.Find(m.Id) != null);
+                            hasWork = !store.Empty && screens.Any(m => store.Contains(m.Id));
                         Monitor.PulseAll(gate);
                     }
                 }

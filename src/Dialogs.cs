@@ -30,11 +30,16 @@ namespace EasyVibrance
             SetUpHistory();
             SetUpVerification();
             SetUpPresetEditors();
+            Click("NoticeClose",CloseDialog);
+            Click("RestoreGuide",RestoreGuide);
+            Click("HdrToggle",()=>SetSteps(Find<StackPanel>("HdrSteps").Visibility!=Visibility.Visible));
+            Click("BrowseHistory",ToggleHistory);
             Click("EditorClose", CloseDialog);
-            Click("EditorCancel", CloseDialog);
+            Click("EditorCancel",()=>{ if (historyOpen) ToggleHistory(); else CloseDialog(); });
             Click("EditorSubmit", () => {
                 if (page==DialogPage.Game) TryAction(SaveGame);
-                else if (page==DialogPage.Update) UpdateAction();
+                else if (page==DialogPage.Hdr) ConfirmGuide();
+                else if (page==DialogPage.Update && !historyOpen) UpdateAction();
                 else if (commitPreset!=null && Btn("EditorSubmit").IsEnabled) TryAction(() => {
                     var copiedTo=page==DialogPage.Preset && PresetTarget!=data.Current ? PresetTarget : null;
                     commitPreset();
@@ -52,6 +57,7 @@ namespace EasyVibrance
             EnsureDialogs();
             Switch("StartInTray").IsChecked=data.minimizeOnStart;
             Switch("AutomaticUpdates").IsChecked=data.autoUpdates;
+            Btn("RestoreGuide").Visibility=VisibleIf(data.hideHdrGuide);
             ShowAppKeys();
             Open(T("Settings"),DialogPage.Settings);
         }
@@ -63,7 +69,7 @@ namespace EasyVibrance
         Action<WF.Keys> capture;
         IInputElement focusBeforeDialog;
 
-        enum DialogPage { Standard, Settings, Game, Update, Preset, Shortcut, Monitor }
+        enum DialogPage { Standard, Settings, Game, Update, Hdr, Preset, Shortcut, Monitor }
         Action commitPreset;
         DialogPage page;
 
@@ -78,13 +84,20 @@ namespace EasyVibrance
             commitPreset=null;
             ClearPicker();
             page=next;
+            historyOpen=false;
+            Find<Border>("DefaultHeader").Visibility=Visibility.Visible;
+            Find<Border>("NoticeHeader").Visibility=Visibility.Collapsed;
+            Btn("EditorCancel").Visibility=Btn("EditorSubmit").Visibility=Visibility.Visible;
+            Switch("MuteHdr").Visibility=VisibleIf(page==DialogPage.Hdr);
+            Label("NoticePolicy").Visibility=Visibility.Collapsed;
+            Find<Border>("EditorPanel").Width=page==DialogPage.Hdr ? 594 : 664;
             bool editor=page!=DialogPage.Standard && page!=DialogPage.Settings;
             SettingsPanel.Visibility=page==DialogPage.Settings ? Visibility.Visible : Visibility.Collapsed;
             Find<Border>("DialogPanel").Visibility=page==DialogPage.Standard ? Visibility.Visible : Visibility.Collapsed;
             Find<Border>("EditorPanel").Visibility=editor ? Visibility.Visible : Visibility.Collapsed;
             if (editor)
             {
-                foreach (var panel in new[] { DialogPage.Game,DialogPage.Update,DialogPage.Preset,DialogPage.Shortcut,DialogPage.Monitor })
+                foreach (var panel in new[] { DialogPage.Game,DialogPage.Update,DialogPage.Hdr,DialogPage.Preset,DialogPage.Shortcut,DialogPage.Monitor })
                     Find<StackPanel>(panel+"Editor").Visibility=page==panel ? Visibility.Visible : Visibility.Collapsed;
                 var context=Label("EditorGame");
                 context.Visibility=page==DialogPage.Game || page==DialogPage.Update ? Visibility.Collapsed : Visibility.Visible;
@@ -139,7 +152,8 @@ namespace EasyVibrance
             {
                 if ((page==DialogPage.Preset && CopyGame.IsDropDownOpen) ||
                     (page==DialogPage.Update && HistoryVersion.IsDropDownOpen)) return;
-                if (recording!=null) EndRecording(); else CloseDialog();
+                if (historyOpen) ToggleHistory();
+                else if (recording!=null) EndRecording(); else CloseDialog();
                 e.Handled=true;
                 return;
             }

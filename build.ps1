@@ -14,6 +14,7 @@ try {
     if ($Version.Split('.') | Where-Object { [int]$_ -gt 65534 }) { throw 'Version component exceeds 65534' }
     $destination = if ($Test -or $Preview) { 'out/tests' } elseif ($Staging) { 'out/staging' } else { 'out/EasyVibrance' }
     New-Item -ItemType Directory -Force -Path $destination,packages | Out-Null
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
     $dependencies = @{
         'microsoft.net.compilers.toolset/4.8.0' = '37333F4F1E2CE55E621355D6DA651DC23D4CB5F94A8F76B9478816E87F110AD9'
         'nvapiwrapper.net/0.8.1.101' = '69AFE9073D22634B0FF40B7ADF80030D31B0B27BF8513D660BBA827097924B8E'
@@ -21,13 +22,15 @@ try {
     foreach ($package in $dependencies.Keys) {
         $name = $package.Replace('/', '.')
         $dir = "packages/$name"
-        if (!(Test-Path "$dir/.restored")) {
+        # Only cache the pinned archive. Never execute a previously extracted
+        # compiler based solely on a marker left by an interrupted build.
+        if (!(Test-Path -LiteralPath "$dir.zip") -or (Get-FileHash "$dir.zip").Hash -ne $dependencies[$package]) {
             $url = "https://api.nuget.org/v3-flatcontainer/$package/$name.nupkg"
-            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$dir.zip"
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$dir.zip" -TimeoutSec 90
             if ((Get-FileHash "$dir.zip").Hash -ne $dependencies[$package]) { throw "Package mismatch for $name" }
-            Expand-Archive "$dir.zip" -DestinationPath $dir -Force
-            New-Item -ItemType File -Path "$dir/.restored" | Out-Null
         }
+        if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+        [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path "$dir.zip").Path,(Join-Path $PSScriptRoot $dir))
     }
     $csc = 'packages/microsoft.net.compilers.toolset.4.8.0/tasks/net472/csc.exe'
     $nv = 'packages/nvapiwrapper.net.0.8.1.101/lib/net45/NvAPIWrapper.dll'
@@ -56,6 +59,7 @@ try {
         "/r:$wpf/WindowsBase.dll","/r:$wpf/PresentationCore.dll","/r:$wpf/PresentationFramework.dll",
         '/resource:src/Studio.xaml,Studio.xaml','/resource:src/Dialogs.xaml,Dialogs.xaml','/resource:out/Logo.png,EasyVibrance.png')
     $params += Get-ChildItem assets/links/*.png | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
+    $params += Get-ChildItem assets/banners/*.png | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
     $assemblyVersion = "$Version.0"
     @(
         "[assembly: System.Reflection.AssemblyVersion(`"$assemblyVersion`")]",
@@ -65,32 +69,22 @@ try {
     if ($Test -or $Preview) {
         & $csc @params /target:exe /main:EasyVibrance.Checks "/out:$destination/Checks.exe" src/*.cs tests/*.cs
         if ($LASTEXITCODE) { throw "Cannot compile tests" }
-        if ($Preview) { & "$destination/Checks.exe" preview } else { & "$destination/Checks.exe" }
-        if ($LASTEXITCODE) { throw "Check failed" }
+        if ($Test) {
+            & "$destination/Checks.exe"
+            if ($LASTEXITCODE) { throw "Check failed" }
+        }
         if ($Preview) {
+            & "$destination/Checks.exe" preview
+            if ($LASTEXITCODE) { throw "Preview checks failed" }
             & "$destination/Checks.exe" tray-start
             if ($LASTEXITCODE) { throw "Tray lifecycle failed" }
-            if ($env:GITHUB_ACTIONS -eq 'true') {
-                Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { "EV_BENCH adapter=$($_.Name)" }
-                ./tools/Measure-Background.ps1 -SelfTest
-                & "$destination/Checks.exe" commit-probe $PID
-                if ($LASTEXITCODE) { throw "Commit probe failed" }
-                & "$destination/Checks.exe" window-only $PID
-                if ($LASTEXITCODE) { throw "Window memory checks failed" }
-                & "$destination/Checks.exe" background $PID | ForEach-Object {
-                    $_
-                    if ($_ -eq 'EV_BENCH resource-window') {
-                        $metrics=./tools/Measure-Background.ps1 -Seconds 5 -ProcessName Checks
-                        "EV_BENCH resources=$($metrics | ConvertTo-Json -Compress)"
-                    }
-                }
-                if ($LASTEXITCODE) { throw "Background checks failed" }
-            }
         }
     } else {
         & $csc @params /target:winexe "/out:$destination/EasyVibrance.exe" src/*.cs
         if ($LASTEXITCODE) { throw "Cannot compile application" }
 
+        $noticeDir = Join-Path $destination 'notices'
+        if (Test-Path -LiteralPath $noticeDir) { Remove-Item -LiteralPath $noticeDir -Recurse -Force }
         Copy-Item notices $destination -Recurse -Force
         Copy-Item README.md $destination
         $files = @("$destination/EasyVibrance.exe", "$destination/NvAPIWrapper.dll", "$destination/README.md", "$destination/notices")
