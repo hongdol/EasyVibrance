@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/main/assets/dashboard-en.png?v=1.1.1" width="840" alt="EasyVibrance 1.1.1 showing the Night preset for Escape from Tarkov and its Ctrl + Shift + F8 shortcut">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/dashboard-en.png" width="840" alt="EasyVibrance 1.5.0 showing the Night preset for Escape from Tarkov and its Ctrl + Shift + F8 shortcut">
 </p>
 
 <p align="center">
@@ -23,24 +23,80 @@
 
 ## Quick start
 
-EasyVibrance starts in Korean. Click **한국어** next to the globe, then choose **English**. Your choice is applied and saved immediately.
+Requires Windows x64 and .NET Framework 4.7.2 or later. The game list is empty on first launch.
 
-1. Extract the entire [latest ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip) to a writable folder and run `EasyVibrance.exe`.
-2. Click **Add game**. Search **Running processes** or use **Browse for executable** to select the game’s `.exe`. Leave the name blank to use the automatic name.
-3. Adjust the default preset or click **＋ Add preset**. New presets start with all effects off. Moving a slider enables that effect and saves the change automatically.
-4. Switch to the game to see your colors. Switch to the desktop or an unregistered app to restore the original colors.
-
-Press **F1** to open Settings and customize app shortcuts. Hover over a control to see its shortcut. In-game preset shortcuts are set separately.
+1. **Run the app.** Extract the entire [latest ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip) into a writable folder such as Documents. Run `EasyVibrance.exe` from the extracted folder. To switch from Korean, click **한국어** next to the globe and choose **English**. The app remembers your choice.
+2. **Add a game.** Click **Add game** and find the game in **Running processes**. For Tarkov, choose `EscapeFromTarkov.exe` instead of the launcher. If the game is closed, use **Browse for executable**. Leave the name blank to use the automatic name, then click **Add game**.
+3. **Adjust the colors.** Select a game and a preset. All effects start off. Moving a slider turns on that effect and saves the value automatically. If you have several displays, check **Target monitor** at the bottom right.
+4. **Check in game.** Turn on **Auto-apply per game** and switch to the game window. Use `Alt + Tab` to switch to the desktop or an unregistered app. Your original colors return. Switch back to the game to reapply the preset.
 
 > [!TIP]
-> Click **Duplicate** to make a night version of your daytime preset. With at least two presets for the same game, you can switch during play. The default shortcuts run from `Ctrl + Alt + 1` to `Ctrl + Alt + 9`. You can change them in the top right.
+> Select your daytime preset and click **Duplicate** to make a night version. Turn on **In-game shortcuts** and switch between them using the keys beside each preset. The defaults run from `Ctrl + Alt + 1` to `Ctrl + Alt + 9`.
+
+## If only saturation changes in HDR
+
+With Windows HDR on, EasyVibrance skips **brightness, contrast and gamma** by default. **Saturation** works separately on displays supported by NVIDIA or AMD Radeon drivers. To preserve your gamma calibration, enable saturation alone.
+
+If you see **HDR is on** when you open the app, check the monitor number at the top. Expand **How to enable HDR compatibility** for instructions. **OK** closes the guide without changing Windows HDR or your preset.
+
+1. Select the game and preset. Click the monitor number under **Target monitor** at the bottom right or use the default shortcut `Ctrl + M`.
+2. Choose **Primary**, **All monitors** or **Select monitors**. Click **Identify** to see each display’s number.
+3. Turn on **HDR compatibility (experimental)** for the intended display and click **Save**. This setting is specific to the preset and display. Enable the effects you want to try and check the result in game.
+
+<details>
+<summary><strong>HDR guide, monitor settings and troubleshooting</strong></summary>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/hdr-guide-en.png" width="840" alt="EasyVibrance 1.5.0 — HDR guide for the primary monitor with setup instructions expanded">
+</p>
+
+To hide the guide, select **Don’t show again** and click **OK**. Closing the dialog with × leaves the preference unchanged. Click **Undo** immediately or use **Settings → Show HDR tips again** to restore the guide for the next launch.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/hdr-en.png" width="840" alt="EasyVibrance 1.5.0 with HDR compatibility enabled only on the primary display for the Night preset">
+</p>
+
+- **The option is missing.** In Windows, open **Settings → System → Display** and check that HDR is on for that display. Select it in EasyVibrance. The app must be able to identify the display and confirm HDR. With mirrored displays, Windows must report HDR on every output.
+- **The values match but the picture looks the same.** A driver can report the requested values without changing the image. If verification fails, EasyVibrance tries to restore the original gamma and stops adjusting HDR for this activation.
+
+Testing covered mirrored NVIDIA SDR displays. AMD hardware, extended displays and HDR switching still need hardware testing.
+
+</details>
+
+## Review changes before updating
+
+Click the version number at the top to check for updates. Select a version under **What’s new** to read earlier changes.
+
+- **Review the changes.** Expand any item with an arrow under **What’s changing**. Open **Version history** to compare releases, then click **Back**.
+- **Install now.** Choose **Install and restart** to restart EasyVibrance with your settings and presets intact.
+- **Decide later.** Choose **Later** or close the prompt to skip installation on exit for that version. Click the version number to reopen it or decide next time you launch the app. If an HDR tip is pending, **Show guide** stays available beside the target monitor.
+
+<details>
+<summary><strong>Update screens, tray behavior and file verification</strong></summary>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/updates-en.png" width="840" alt="EasyVibrance 1.5.0 — Update status and the version selector under What’s new">
+</p>
+
+The next screenshot shows an update prompt in 1.5.0. **Version 1.5.1 is an example only.**
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/ready-en.png" width="840" alt="EasyVibrance 1.5.0 — Sample update prompt with expandable changes, Later and Install and restart">
+</p>
+
+- **Settings → Automatic updates** is on by default. The app downloads and verifies updates outside games. If a check is paused, close the game, wait for colors to be restored, then click **Check for updates**.
+- When you only use the tray, no prompt opens. Choosing **Quit** from the tray installs a verified update unless you postponed it. The main window’s × only hides the app.
+- Click **Show SHA-256** to see the downloaded ZIP’s hash. The executable is unsigned. If verification fails, the app keeps your current version and presets. Click **Try again** to repeat the check.
+
+</details>
 
 ## Everyday controls
 
 | Action | How to do it |
 | --- | --- |
-| Compare with the original | Add a preset with all effects off and switch to it by shortcut. Turning an effect off keeps its saved value. |
-| Pause | Turn off **Auto-apply per game** to pause both color adjustments and shortcuts. |
+| Find or change shortcuts | Hover over a button to see its shortcut. Press `F1` to edit app shortcuts in **Settings**. For the selected preset, click the shortcut at the top right or press `Ctrl + K`. |
+| Compare with the original | Click **Add preset** to create a preset with all effects off. Switch to it to see the original colors. Turning an effect off keeps its saved value. |
+| Pause | Turn off **Auto-apply per game** to pause color adjustments and in-game preset shortcuts. |
 | Reorder | Drag a game or preset to its new position. |
 | Set colors per display | The primary monitor is the default. Click the monitor button under **Color settings**, then **Select monitors**. Pick a preset for each display and click **Save**. One shortcut switches the whole combination. |
 | Copy to another game | Select a preset, click **Duplicate**, choose a **Destination game**, then click **Copy**. Linked monitor color presets are copied too. |
@@ -57,29 +113,14 @@ Press **F1** to open Settings and customize app shortcuts. Hover over a control 
 - Check that the registered `.exe` opens the game window, then bring that window to the foreground.
 - Turn on **Auto-apply per game** and the effects you want. To switch presets with the keyboard, enable **In-game shortcuts** too.
 - Check the target monitor. Windows treats mirrored displays as one. Use **Extend** to adjust them separately.
-- Close other color tools. HDR skips brightness, contrast and gamma by default.
+- Close other color tools.
 
 </details>
 
 <details>
-<summary><strong>GPU and HDR compatibility</strong></summary>
-
-Requires Windows x64 and .NET Framework 4.7.2 or later. Saturation depends on NVIDIA or AMD Radeon driver support for your display. Brightness, contrast and gamma work in SDR by default.
-
-In **Target monitor**, enable **HDR compatibility (experimental)** for each HDR display in this preset. Windows must confirm HDR on every mirrored output. Some drivers report matching values without changing the image. If verification fails, the app attempts to restore the original gamma and stops trying for this activation.
-
-Enable **Saturation** alone to preserve your gamma calibration. Testing covered mirrored NVIDIA SDR displays. AMD hardware, extended displays and HDR switching remain unverified.
-
-</details>
-
-<details>
-<summary><strong>Settings and updates</strong></summary>
+<summary><strong>Back up settings or move to another PC</strong></summary>
 
 Settings are saved in `profiles.json` next to the executable. Copy it when moving to a new PC. Shared presets omit shortcuts and monitor assignments.
-
-Click the version at the top to browse **What’s new** and check for updates. Automatic updates are on by default. If you only use the tray, **Quit** installs verified updates. If a game or display recovery delays the prompt in the active window, installation waits too.
-
-When the app is active, select **Install and restart** or **Later**. Choosing Later or closing the prompt skips installation on exit for that version. Reopen it from the version button or decide at the next launch. The executable is unsigned.
 
 </details>
 
