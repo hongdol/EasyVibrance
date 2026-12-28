@@ -70,6 +70,12 @@ namespace EasyVibrance
                 WindowStartupLocation=WindowStartupLocation.CenterScreen, UseLayoutRounding=true, AllowDrop=true
             };
             Window.SourceInitialized += Start;
+            Window.DpiChanged += (s,e) => {
+                if (!InDialog) return;
+                var header = Find<Border>("NoticeHeader");
+                if (header.Visibility == Visibility.Visible)
+                    SetBannerArt(header, page == DialogPage.Hdr, e.NewDpi.DpiScaleX);
+            };
             Window.Closing += Closing;
             var dispatcher=Window.Dispatcher;
             output.Restored+=()=>dispatcher.BeginInvoke(new Action(QueueUpdatePrompt));

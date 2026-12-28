@@ -37,15 +37,15 @@ namespace EasyVibrance
             shot("updates-"+code);
             Assert((string)submit.Content==Locale.T("CheckUpdates") && Find<ScrollViewer>("EditorBody").ScrollableHeight==0,
                 "current release and retry fit "+code);
-            Assert(HistoryVersion.Items.Count==7 && (string)HistoryVersion.SelectedItem=="v1.5.0",
+            Assert(HistoryVersion.Items.Count==8 && (string)HistoryVersion.SelectedItem=="v1.5.1",
                 "installed changes available offline "+code);
             HistoryVersion.SelectedItem="v1.2.0";
             Assert(Find<StackPanel>("ChangeRows").Children.Count==2 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),"select older fixes "+code);
             if (code=="ko") shot("updates-history-ko");
-            AcceptUpdate(new ReleaseFeed { Version=new Version(1,5,1,0), Digest=new string('b',64) });
+            AcceptUpdate(new ReleaseFeed { Version=new Version(1,5,2,0), Digest=new string('b',64) });
             Assert(waitingForChoice==staged.Version,"manual release review waits for a choice");
-            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==8 &&
+            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==9 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),
                 "download completion preserves selected release and link "+code);
             staged=null;
@@ -67,18 +67,19 @@ namespace EasyVibrance
             string deferred=data.deferredUpdate;
             data.autoUpdates=true;
             prompted=waitingForChoice=null;
-            staged=new ReleaseFeed { Version=new Version(1,5,1,0), Size=452000, Digest=new string('a',64),
+            staged=new ReleaseFeed { Version=new Version(1,5,2,0), Size=452000, Digest=new string('a',64),
                 Highlights=new[] { "예시 업데이트입니다. 변경 사항을 확인한 뒤 설치 시점을 선택하세요.",
                     "Sample update. Review the changes and choose when to install.",
                     "更新の表示例です。変更点を確認し、更新するタイミングを選んでください。",
                     "Пример обновления. Ознакомьтесь с изменениями и выберите время установки." } };
-            // Sample next release only in preview builds.
+            // Keep the localized three-row fixture independent of future releases.
+            var sample = ReleaseHistory.Entries.Where(c=>c.Version=="1.5.0").ToArray();
             staged.Details=Locale.Codes.Select((language,i)=>new[] {
-                new ReleaseHistory.Note { Title=Locale.ForLanguage("NoticeHdr",i), Summary=ReleaseHistory.Entries[0].Text[i],
+                new ReleaseHistory.Note { Title=Locale.ForLanguage("NoticeHdr",i), Summary=sample[0].Text[i],
                     Detail=Locale.ForLanguage("HdrScope",i) },
-                new ReleaseHistory.Note { Title=Locale.ForLanguage("ReviewPast",i), Summary=ReleaseHistory.Entries[1].Text[i],
+                new ReleaseHistory.Note { Title=Locale.ForLanguage("ReviewPast",i), Summary=sample[1].Text[i],
                     Detail=Locale.ForLanguage("KeepProfiles",i) },
-                new ReleaseHistory.Note { Title=Locale.ForLanguage("Updates",i), Summary=ReleaseHistory.Entries[2].Text[i],
+                new ReleaseHistory.Note { Title=Locale.ForLanguage("Updates",i), Summary=sample[2].Text[i],
                     Detail=Locale.ForLanguage("ExitVeto",i) }
             }).ToArray();
             UpdateStatus(UpdateState.Ready);
@@ -91,11 +92,15 @@ namespace EasyVibrance
             CloseDialog();
             PresentUpdate(true);
             Assert(InDialog && page==DialogPage.Update && !WaitingForPrompt &&
-                (string)HistoryVersion.SelectedItem=="v1.5.1" &&
+                (string)HistoryVersion.SelectedItem=="v1.5.2" &&
                 (string)submit.Content==Locale.T("RestartUpdate") &&
                 (string)Btn("EditorCancel").Content==Locale.T("UpdateLater"),
                 "foreground staged release offers immediate restart or later "+code);
             shot("ready-"+code);
+            var art=Find<Border>("NoticeHeader");
+            var brush=art.Background;
+            Assert(art.Tag as string=="prism.jpg" && brush is ImageBrush && brush.IsFrozen,
+                "update banner uses the frozen Prism brush "+code);
             Assert(Find<StackPanel>("PackageInfo").IsVisible &&
                 ((string)Find<StackPanel>("PackageInfo").ToolTip).Contains(staged.Digest) &&
                 Find<ScrollViewer>("EditorBody").ScrollableHeight==0,"ready details fit "+code);
@@ -104,6 +109,7 @@ namespace EasyVibrance
             Btn("BrowseHistory").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(historyOpen && !submit.IsVisible && HistoryVersion.IsVisible,"history hides installation");
             Btn("EditorCancel").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(art.Background==brush,"history round trip reuses the decoded banner");
             Assert(!historyOpen && submit.IsVisible && offer.Children[1].IsVisible,"back keeps expanded item");
             Btn("PackageToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(Find<Border>("DigestPanel").IsVisible && Label("DigestValue").Text==staged.Digest &&
@@ -122,17 +128,18 @@ namespace EasyVibrance
             PresentUpdate(true);
             quitting=true;
             Assert(!InDialog && PendingUpdate==null && !CanInstallAutomatically &&
-                Library.Open(path).deferredUpdate=="1.5.1","Later suppresses repeat and persists exit veto "+code);
+                Library.Open(path).deferredUpdate=="1.5.2","Later suppresses repeat and persists exit veto "+code);
             restartNow=true;
             Assert(PendingUpdate==staged,"explicit restart overrides deferral");
             restartNow=quitting=false;
             prompted=null;
             Assert(WaitingForPrompt && !InstallOnExit,"next launch can ask again without installing silently");
-            staged.Version=new Version(1,5,2,0);
+            staged.Version=new Version(1,5,3,0);
             Assert(!Deferred && InstallOnExit,"later applies only to the selected version");
             Updates();
             Btn("EditorClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(Deferred && !WaitingForPrompt,"close acts as Later");
+            Assert(art.Background==null,"closing updates releases the banner");
             data.deferredUpdate=deferred;
             data.Write(path);
             Updates();
@@ -176,8 +183,25 @@ namespace EasyVibrance
             modes.Remove(screen);
             outputsReady=wasReady;
             shot("ready-hdr-"+code);
+            var header=Find<Border>("NoticeHeader");
+            Assert(header.Tag as string=="display.jpg" && header.Background.IsFrozen, "HDR artwork "+code);
+            if (code=="ko")
+            {
+                foreach (bool hdr in new[] {true,false})
+                foreach (int width in new[] {640,800,960,1120,1280})
+                {
+                    SetBannerArt(header,hdr,width/640d);
+                    var art=(BitmapSource)((ImageBrush)header.Background).ImageSource;
+                    Assert(art.IsFrozen && art.PixelWidth==width && Math.Abs(art.PixelHeight-width*17/64d)<1,
+                        "banner decoded to requested scale "+width);
+                }
+                SetBannerArt(header,false,3);
+                Assert(((BitmapSource)((ImageBrush)header.Background).ImageSource).PixelWidth==1280,
+                    "banner decode is capped at native resolution");
+            }
             Switch("MuteHdr").IsChecked=true;
             Btn("NoticeClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(header.Background==null,"closing HDR releases the banner");
             Assert(!data.hideHdrGuide && !InDialog,"close without saving HDR preference");
             OpenGuide(new[] { screen });
             Btn("HdrToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

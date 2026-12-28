@@ -20,6 +20,16 @@ namespace EasyVibrance
         }
 
         internal static readonly Change[] Entries = {
+            new Change("1.5.1","Improved",
+                "HDR 안내와 업데이트 배너의 용량을 줄였습니다.",
+                "Smaller banners for HDR tips and update notices.",
+                "HDR 案内と更新通知の画像を軽量化しました。",
+                "Уменьшен размер изображений в подсказках HDR и уведомлениях об обновлении."),
+            new Change("1.5.1","Improved",
+                "업데이트 배너에 앱과 같은 아이콘을 사용합니다.",
+                "The update banner now uses the app icon.",
+                "更新通知にアプリと同じアイコンを使うようにしました。",
+                "В уведомлении об обновлении теперь используется значок приложения."),
             new Change("1.5.0","Improved",
                 "밝기, 대비, 감마에 필요한 설정을 안내합니다.", "See which settings affect brightness, contrast and gamma.", "明るさ、コントラスト、ガンマの調整方法を案内します。", "Узнайте, как настроить яркость, контраст и гамму."),
             new Change("1.5.0","Improved",

@@ -1,0 +1,12 @@
+{
+  "name": "easyvibrance-banner-tools",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node art.cjs && node render.cjs",
+    "check": "node art.cjs --check && node render.cjs --check"
+  },
+  "dependencies": {
+    "sharp": "0.35.5"
+  }
+}
