@@ -1,8 +1,8 @@
 # Windows PowerShell 5.1, STA. Compare the WPF image path on a single runner.
 param([Parameter(Mandatory)][string]$Baseline)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName PresentationCore,WindowsBase
-Add-Type -ReferencedAssemblies PresentationCore,WindowsBase -TypeDefinition @'
+Add-Type -AssemblyName PresentationCore,WindowsBase,System.Xaml
+Add-Type -ReferencedAssemblies PresentationCore,WindowsBase,System.Xaml -TypeDefinition @'
 using System;
 using System.IO;
 using System.Diagnostics;
