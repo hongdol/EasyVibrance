@@ -10,3 +10,5 @@ profiles.json*
 *.log
 *.zip
 *.pdb
+
+/tools/banners/node_modules/

@@ -103,14 +103,26 @@ namespace EasyVibrance
             if (show) Fade(box,.4,130);
         }
 
+        // Decode only for a visible notice. One brush belongs to this dialog,
+        // including trips into version history, and is released on close.
+        static void SetBannerArt(Border header, bool hdr, double scale)
+        {
+            string resource = hdr ? "display.jpg" : "prism.jpg";
+            int width = 160 * Math.Max(4, Math.Min(8, (int)Math.Ceiling(scale * 4)));
+            if (header.Tag as string == resource && header.Background is ImageBrush current &&
+                current.ImageSource is System.Windows.Media.Imaging.BitmapSource image &&
+                image.PixelWidth == width) return;
+
+            var brush = new ImageBrush(ImageOf(resource, width)) { Stretch = Stretch.Fill };
+            brush.Freeze();
+            header.Background = brush;
+            header.Tag = resource;
+        }
+
         void Banner(bool hdr,string kicker,string title,string subtitle)
         {
             var header=Find<Border>("NoticeHeader");
-            if (header.Tag as string != (hdr ? "display" : "prism"))
-            {
-                header.Tag=hdr ? "display" : "prism";
-                header.Background=new ImageBrush(ImageOf(header.Tag+".png",1280)) { Stretch=Stretch.Fill };
-            }
+            SetBannerArt(header, hdr, VisualTreeHelper.GetDpi(Window).DpiScaleX);
             header.Visibility=Visibility.Visible;
             Find<Border>("DefaultHeader").Visibility=Visibility.Collapsed;
             Label("NoticeKicker").Text=kicker;

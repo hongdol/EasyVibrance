@@ -140,6 +140,7 @@ namespace EasyVibrance
             commitPreset=null;
             ClearPicker();
             Modal.Visibility=Visibility.Collapsed;
+            Find<Border>("NoticeHeader").Background=null;
             DialogMotion(null);
             if (focusBeforeDialog != null) Keyboard.Focus(focusBeforeDialog);
             Fields.Children.Clear();
