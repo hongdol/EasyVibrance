@@ -13,21 +13,22 @@ permissions:
 
 concurrency:
   group: windows-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
 
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
+    timeout-minutes: 10
+    outputs:
+      attempt: ${{ steps.build.outputs.attempt }}
+      sha256: ${{ steps.build.outputs.sha256 }}
+      version: ${{ steps.build.outputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Build and test Windows x64
-        id: build
+      - name: Compile once for unit tests, WPF previews and tray lifecycle
         shell: pwsh
         run: |
           $version = (Get-Content -LiteralPath VERSION -Raw -Encoding ASCII).Trim()
@@ -37,46 +38,67 @@ jobs:
           if ($env:GITHUB_REF_NAME -like 'release/*' -and $env:GITHUB_REF_NAME -cne "release/$version") {
             throw "Release branch must match VERSION (release/$version)"
           }
-          ./build.ps1 -Version $version -Test
-          ./build.ps1 -Version $version -Preview
+          ./build.ps1 -Version $version -Test -Preview
           ./tools/Measure-Game.ps1 -SelfTest
+          ./tools/Measure-Background.ps1 -SelfTest
+
+      - name: Verify upgrade, package and release notes
+        id: build
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath VERSION -Raw -Encoding ASCII).Trim()
           ./build.ps1 -Version $version -VerifyUpdate
           if ((Get-Item out/EasyVibrance/EasyVibrance.exe).VersionInfo.FileVersion -ne "$version.0") {
             throw 'File version does not match the requested version'
           }
           $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path 'out/EasyVibrance-win-x64.zip'))
           try {
-            $names = $archive.Entries.FullName
-            if ($names -notcontains 'EasyVibrance.exe' -or $names -notcontains 'NvAPIWrapper.dll' -or
-                ($names | Where-Object { $_ -notmatch '^(EasyVibrance\.exe|NvAPIWrapper\.dll|README\.md|notices/[^/]+\.(txt|md))$' })) {
-              throw 'Unexpected ZIP contents'
+            $expected = @('EasyVibrance.exe','NvAPIWrapper.dll','README.md','notices/Components.md',
+                          'notices/GPL-3.0.txt','notices/NvAPIWrapper.txt')
+            $names = @($archive.Entries.FullName)
+            if ($names.Count -ne $expected.Count -or (Compare-Object $expected $names -CaseSensitive) -or
+                ($archive.Entries | Where-Object Length -lt 1)) {
+              throw 'ZIP must match the updater manifest exactly'
             }
           } finally { $archive.Dispose() }
           $hash = (Get-FileHash 'out/EasyVibrance-win-x64.zip' -Algorithm SHA256).Hash
           ./.github/release-notes/render.ps1 -Tag "v$version" -Hash $hash |
             Set-Content -Encoding utf8 -LiteralPath 'out/release-notes.md'
 
-          if ($env:GITHUB_REF_TYPE -eq 'branch') {
-            $preview = "EasyVibrance-$version-win-x64-preview.zip"
-            Copy-Item 'out/EasyVibrance-win-x64.zip' "out/$preview"
-            "preview=out/$preview" >> $env:GITHUB_OUTPUT
-            "$preview  SHA-256  $hash" >> $env:GITHUB_STEP_SUMMARY
-          }
+          "sha256=$($hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "attempt=$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "Windows x64 $version  SHA-256  $hash" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Save tested Windows ZIP for review
-        if: github.ref_type == 'branch'
+      - name: Share the tested harness with isolated measurement runners
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ${{ steps.build.outputs.preview }}
-          archive: false
+          name: probes-${{ github.run_attempt }}
+          path: |
+            out/tests/Checks.exe
+            out/tests/NvAPIWrapper.dll
+            tools/Measure-Background.ps1
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
+
+      - name: Stage the exact package used by upgrade tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ github.run_attempt }}
+          path: |
+            out/EasyVibrance-win-x64.zip
+            out/release-notes.md
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
 
       - name: Save UI screenshots with fixed examples
         if: github.ref_type == 'branch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: game-picker-preview
+          overwrite: true
+          compression-level: 0
           path: |
             out/tests/preset-*.png
             out/tests/updates-*.png
@@ -95,20 +117,99 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish a release for a pushed version tag
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+  # Each probe owns the desktop, process counters and recovery mutex on its
+  # own VM. Keep the original sampling windows and run the same test binary.
+  measure:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [commit-probe, window-only, background]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: probes-${{ needs.windows.outputs.attempt }}
+          digest-mismatch: error
+      - name: Measure ${{ matrix.scenario }}
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          SCENARIO: ${{ matrix.scenario }}
         run: |
-          $zip = 'out/EasyVibrance-win-x64.zip'
-          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          gh release create "$env:GITHUB_REF_NAME" $zip --draft --verify-tag --title "EasyVibrance $env:GITHUB_REF_NAME" --notes-file 'out/release-notes.md'
-          if ($LASTEXITCODE) { throw 'Could not stage GitHub release' }
-          $release = gh release view "$env:GITHUB_REF_NAME" --json databaseId | ConvertFrom-Json
-          if (!$release.databaseId) { throw 'Missing draft release ID' }
-          $assets = gh api "repos/$env:GITHUB_REPOSITORY/releases/$($release.databaseId)/assets" | ConvertFrom-Json
-          $asset = @($assets | Where-Object name -eq 'EasyVibrance-win-x64.zip')
-          if ($asset.Count -ne 1 -or $asset[0].digest -ne "sha256:$hash") { throw 'GitHub digest mismatch' }
-          gh release edit "$env:GITHUB_REF_NAME" --draft=false
-          if ($LASTEXITCODE) { throw 'Could not publish verified release' }
+          Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { "EV_BENCH adapter=$($_.Name)" }
+          $report = [Collections.Generic.List[string]]::new()
+          & ./out/tests/Checks.exe $env:SCENARIO $PID | ForEach-Object {
+            $_
+            if ($_ -match '^EV_(BENCH|COMMIT) ') { $report.Add($_) }
+            if ($_ -eq 'EV_BENCH resource-window') {
+              $metrics = ./tools/Measure-Background.ps1 -Seconds 5 -ProcessName Checks
+              $resource = "EV_BENCH resources=$($metrics | ConvertTo-Json -Compress)"
+              $resource
+              $report.Add($resource)
+            }
+          }
+          if ($LASTEXITCODE -or !$report.Count) { throw "Probe failed or no measurements recorded" }
+          (@('~~~') + $report.ToArray() + @('~~~')) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+
+  preview:
+    if: github.ref_type == 'branch'
+    needs: [windows, measure]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-${{ needs.windows.outputs.attempt }}
+          digest-mismatch: error
+      - id: review
+        env:
+          SHA256: ${{ needs.windows.outputs.sha256 }}
+          VERSION: ${{ needs.windows.outputs.version }}
+        run: |
+          echo "$SHA256  EasyVibrance-win-x64.zip" | sha256sum --check --strict
+          file="EasyVibrance-$VERSION-win-x64-preview.zip"
+          mv EasyVibrance-win-x64.zip "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+      - name: Save tested Windows ZIP for review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.review.outputs.file }}
+          archive: false
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, measure]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-${{ needs.windows.outputs.attempt }}
+          digest-mismatch: error
+      - name: Verify tag and package, then publish the verified draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA256: ${{ needs.windows.outputs.sha256 }}
+          VERSION: ${{ needs.windows.outputs.version }}
+        run: |
+          set -euo pipefail
+          zip=EasyVibrance-win-x64.zip
+          tag="$GITHUB_REF_NAME"
+          test "$tag" = "v$VERSION"
+          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          echo "$SHA256  $zip" | sha256sum --check --strict
+          test -s release-notes.md
+          gh release create "$tag" "$zip" --draft --verify-tag --title "EasyVibrance $tag" --notes-file release-notes.md
+          id=$(gh release view "$tag" --json apiUrl,isDraft --jq 'select(.isDraft) | .apiUrl | split("/") | last')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/releases/$id/assets" | jq -e --arg zip "$zip" --arg hash "sha256:$SHA256" \
+            'length == 1 and .[0].name == $zip and .[0].state == "uploaded" and .[0].digest == $hash'
+          gh api --method PATCH "repos/$GH_REPO/releases/$id" -F draft=false --silent
