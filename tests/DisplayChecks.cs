@@ -62,12 +62,14 @@ namespace EasyVibrance
                 output.Maintain();
                 Assert(errors==1 && driver.saturation==32 && driver.boosts==1, "no fight with external calibration");
                 output.Reset();
+                Assert(driver.saturation==32 && store.Empty && errors==2,
+                    "preserve a verified external change on exit and report it");
                 int writes=driver.writes, boosts=driver.boosts;
                 driver.ignoreBoost=driver.ignoreGamma=true;
                 output.Set(preset);
                 for (int i=0; i<240; i++) { time+=250; output.Maintain(); }
                 output.Set(preset);
-                Assert(driver.writes-writes==2 && driver.boosts-boosts==2 && errors==3, "one retry per ignored change");
+                Assert(driver.writes-writes==2 && driver.boosts-boosts==2 && errors==4, "one retry per ignored change");
                 driver.ignoreBoost=driver.ignoreGamma=false;
                 output.Reset();
                 foreach (var mode in new[] { ColorMode.Hdr, ColorMode.Unknown, ColorMode.Wide })
@@ -83,7 +85,7 @@ namespace EasyVibrance
                 output.Set(preset);
                 driver.Mode=ColorMode.Hdr;
                 output.Reset();
-                Assert(store.Find("primary").Gamma!=null && driver.saturation==11, "defer HDR recovery, release color");
+                Assert(store.Find("primary").Gamma!=null && driver.saturation==32, "defer HDR recovery, release color");
                 time+=2001;
                 driver.Mode=ColorMode.Sdr;
                 output.Maintain();
@@ -336,6 +338,7 @@ namespace EasyVibrance
             FaultIsolation(scratch);
             HdrChecks.Run(scratch);
             MirrorRecovery(scratch);
+            ProtectionChecks.Run(scratch);
             int starts=0;
             var guardStore=new RecoveryStore(scratch+".lost",()=>{ starts++; return true; },()=>false);
             var monitor=new Driver();

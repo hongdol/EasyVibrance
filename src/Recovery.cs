@@ -14,7 +14,7 @@ namespace EasyVibrance
     // Hardware readings only. No references to games, profiles or editable presets.
     internal sealed class OriginalColors
     {
-        public string Monitor, Driver;
+        public string Monitor, Driver, Receipt;
         // Legacy Gamma is always SDR. Keep HDR data out of that field even on downgrade.
         public ushort[] Gamma, HdrGamma;
         internal ushort[] Ramp => Gamma ?? HdrGamma;
@@ -52,7 +52,25 @@ namespace EasyVibrance
 
         // A panel that was part of another topology may still carry its
         // changes. Do not capture those as a fresh desktop baseline.
-        internal bool HasConflict(MonitorInfo m) => entries.Any(e=>m.Overlaps(e.Monitor));
+        internal bool HasConflict(MonitorInfo m) => !m.HasStableId || entries.Any(e=>m.Overlaps(e.Monitor));
+
+        internal DisplayReceipt OpenReceipt(string id,bool create) =>
+            new DisplayReceipt(path+"."+id+".bin",create);
+
+        // Remember the most recent conflict independently of active recovery.
+        // Never replay this diagnostic backup on another display.
+        internal bool Archive(OriginalColors state)
+        {
+            try
+            {
+                string saved=path+".external.bak";
+                File.WriteAllText(saved+".new",new JavaScriptSerializer().Serialize(state));
+                if (File.Exists(saved)) File.Replace(saved+".new",saved,null);
+                else File.Move(saved+".new",saved);
+                return true;
+            }
+            catch (Exception e) { AppLog.Error("recovery.archive",e); return false; }
+        }
 
         internal RecoveryStore(string path, Func<bool> ensureWatcher, Func<bool> watcherAlive = null, Action releaseWatcher = null)
         {
@@ -69,6 +87,7 @@ namespace EasyVibrance
             }
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (entries == null || entries.Any(x => x == null || String.IsNullOrWhiteSpace(x.Monitor) ||
+                (x.Receipt!=null && !Guid.TryParseExact(x.Receipt,"N",out _)) ||
                 !seen.Add(x.Monitor) || x.Empty || (x.Gamma != null && x.Gamma.Length != 768) ||
                 (x.HdrGamma != null && (x.Gamma != null || !OriginalColors.ValidHdr(x.HdrGamma))) ||
                 (x.Saturation.HasValue && x.Driver != "AMD" && x.Driver != "NVIDIA")))
@@ -126,7 +145,7 @@ namespace EasyVibrance
             if (Empty) return;
             foreach (var monitor in monitors)
             {
-                if (!Contains(monitor.Id)) continue;
+                if (!Contains(monitor.Id) || HasConflict(monitor)) continue;
                 try
                 {
                     using (var output = new Output(monitor.Id, new DisplayDriver(monitor.Device), this, _ => { }))

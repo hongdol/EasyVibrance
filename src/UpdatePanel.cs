@@ -17,6 +17,8 @@ namespace EasyVibrance
         readonly DispatcherTimer gameExitRetry=new DispatcherTimer { Interval=TimeSpan.FromSeconds(15) };
         CancellationTokenSource updateCheck;
         bool manualCheck, cachedUpdate;
+        Version pendingVersion;
+        string pauseKey, blockingProcess;
         Version waitingForChoice;
         ReleaseFeed staged;
         enum UpdateState { Checking, Downloading, Current, Ready, NoRelease, Blocked, Failed, VerificationFailed, InstallFailed }
@@ -104,6 +106,7 @@ namespace EasyVibrance
 
         bool GameRunning()
         {
+            blockingProcess=null;
             if (session?.Active==true) return true;
             if (data.games.Count==0) return false;
             try
@@ -113,7 +116,18 @@ namespace EasyVibrance
                 {
                     var games=new System.Collections.Generic.HashSet<string>(
                         data.games.Select(g=>g.process),StringComparer.OrdinalIgnoreCase);
-                    return running.Any(p=>games.Contains(p.ProcessName));
+                    foreach (var process in running)
+                    {
+                        try
+                        {
+                            string name=process.ProcessName;
+                            if (!games.Contains(name)) continue;
+                            blockingProcess=name;
+                            return true;
+                        }
+                        catch (InvalidOperationException) { } // process exited during enumeration
+                    }
+                    return false;
                 }
                 finally { foreach (var p in running) p.Dispose(); }
             }
@@ -254,8 +268,9 @@ namespace EasyVibrance
                     detail.Text=T("VerificationStopped");
                     break;
                 case UpdateState.Blocked:
-                    title.Text=T("PausedUpdate");
-                    detail.Text=T("UpdateBlocked");
+                    title.Text=pendingVersion==null ? T("PausedUpdate") : T("Available",pendingVersion.ToString(3));
+                    detail.Text=pauseKey=="RegisteredRunning" && blockingProcess!=null ?
+                        T("RegisteredRunning",blockingProcess) : T(pauseKey ?? "UpdateBlocked");
                     break;
                 default:
                     title.Text=T(state==UpdateState.InstallFailed ? "InstallIssue" : "CheckIssue");
@@ -288,9 +303,10 @@ namespace EasyVibrance
             if (preview || disposed || updateCheck!=null || CanInstallAutomatically) return;
             updateTimer.Stop();
             if (!manual && InDialog && page==DialogPage.Update) { ScheduleCheck(10); return; }
-            if (InstallBlocked(gamesChecked))
+            pendingVersion=null;
+            bool metadataOnly=InstallBlocked(gamesChecked);
+            if (metadataOnly && !manual)
             {
-                if (manual) UpdateStatus(UpdateState.Blocked);
                 ScheduleCheck(10);
                 return;
             }
@@ -310,9 +326,18 @@ namespace EasyVibrance
                 });
                 try
                 {
-                    var result=await Task.Run(()=>ReleaseFeed.Refresh(Installer.Root,source.Token,progress,previous),source.Token);
+                    var result=await Task.Run(()=>metadataOnly
+                        ? ReleaseFeed.Check(Installer.Root,source.Token,null,metadataOnly:true)
+                        : ReleaseFeed.Refresh(Installer.Root,source.Token,progress,previous),source.Token);
                     if (disposed || source.IsCancellationRequested) return;
                     if (result==null) { UpdateStatus(UpdateState.Current); return; }
+                    if (metadataOnly)
+                    {
+                        // Metadata has no verified ZIP. Never pass it to AcceptUpdate.
+                        pendingVersion=result.Version;
+                        UpdateStatus(UpdateState.Blocked);
+                        return;
+                    }
                     if (result.RequiresRetry && !manual)
                     {
                         UpdateStatus(UpdateState.InstallFailed);
@@ -351,6 +376,7 @@ namespace EasyVibrance
 
         void AcceptUpdate(ReleaseFeed result)
         {
+            pendingVersion=null;
             staged=result;
             bool visible=InDialog && page==DialogPage.Update;
             if (visible) HideDigest();
@@ -389,8 +415,13 @@ namespace EasyVibrance
 
         // The startup guide has just checked the game list on this dispatcher
         // turn. Never reuse that result after awaiting a download or on install.
-        bool InstallBlocked(bool gamesChecked=false) =>
-            data.NeedsReview || File.Exists(RecoveryGuard.Journal) || (!gamesChecked && GameRunning());
+        bool InstallBlocked(bool gamesChecked=false)
+        {
+            pauseKey=data.NeedsReview ? "ReviewFirst" :
+                File.Exists(RecoveryGuard.Journal) ? "RecoveryFirst" :
+                !gamesChecked && GameRunning() ? (blockingProcess==null ? "UpdateBlocked" : "RegisteredRunning") : null;
+            return pauseKey!=null;
+        }
 
         void UpdateAction()
         {

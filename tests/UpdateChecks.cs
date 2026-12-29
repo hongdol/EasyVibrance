@@ -54,7 +54,7 @@ namespace EasyVibrance
             var installed=new Version(1,0,0,0);
             var history=ReleaseHistory.Entries;
             Assert(history.Select(c=>c.Version).Distinct().SequenceEqual(
-                new[] { "1.5.1","1.5.0","1.4.0","1.3.0","1.2.0","1.1.1","1.1.0","1.0.0" }) &&
+                new[] { "1.5.2","1.5.1","1.5.0","1.4.0","1.3.0","1.2.0","1.1.1","1.1.0","1.0.0" }) &&
                 history.All(c=>c.Text.Length==Locale.Codes.Length && c.Text.All(t=>!String.IsNullOrWhiteSpace(t))),
                 "published history includes localized updates without unreleased 1.1.2");
             string Body(string text) => "<summary><strong>한국어</strong></summary>\r\n\r\n"+text+"\n\nSetup";
@@ -112,6 +112,32 @@ namespace EasyVibrance
                     .GetAwaiter().GetResult();
             try
             {
+                var idle=scratch+".idle";
+                var unused=Installer.Folder(idle);
+                try
+                {
+                    var query=new UpdateChecks { json=good };
+                    var offered=ReleaseFeed.Check(idle,CancellationToken.None,null,query,metadataOnly:true)
+                        .GetAwaiter().GetResult();
+                    Assert(query.calls==1 && offered.Version>ReleaseFeed.Installed &&
+                        !Directory.EnumerateFileSystemEntries(unused).Any(),"busy manual check never downloads");
+                    var currentQuery=new UpdateChecks { json=good.Replace("v65000.0.0","v"+ReleaseFeed.Installed.ToString(3)) };
+                    File.WriteAllText(Installer.Failure(idle),"Keep");
+                    Assert(ReleaseFeed.Check(idle,CancellationToken.None,null,currentQuery,metadataOnly:true)
+                        .GetAwaiter().GetResult()==null && currentQuery.calls==1 && File.Exists(Installer.Failure(idle)),
+                        "background registered app can see current version without mutating staging");
+                    Installer.CleanIdleFolder(idle);
+                    Assert(File.Exists(Installer.Failure(idle)),"never clean a pending failure");
+                    File.Delete(Installer.Failure(idle));
+                    var unknown=Path.Combine(unused,"personal.txt");
+                    File.WriteAllText(unknown,"Keep");
+                    Installer.CleanIdleFolder(idle);
+                    Assert(File.Exists(unknown),"idle cleanup does not remove unrelated files");
+                    File.Delete(unknown);
+                    Installer.CleanIdleFolder(idle);
+                    Assert(!Directory.Exists(unused),"retire the empty update directory");
+                }
+                finally { if (Directory.Exists(idle)) Directory.Delete(idle,true); }
                 var corrupt=new UpdateChecks { json=good, bytes=new byte[] { 0,1,2 } };
                 Assert(Reject(()=>ReleaseFeed.Check(root,CancellationToken.None,null,corrupt).GetAwaiter().GetResult()) &&
                     Directory.GetFiles(dir).Length==0, "digest mismatch removes partial download");
@@ -186,7 +212,7 @@ namespace EasyVibrance
                 File.Delete(file);
                 File.Delete(failure);
                 File.Delete(marker);
-                Directory.Delete(dir);
+                if (Directory.Exists(dir)) Directory.Delete(dir);
                 Directory.Delete(root);
             }
         }

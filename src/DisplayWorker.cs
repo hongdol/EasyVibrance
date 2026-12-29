@@ -135,7 +135,7 @@ namespace EasyVibrance
                 if (store.HasConflict(m))
                 {
                     capability(m,null,ColorMode.Unknown);
-                    report(m,Locale.T("MirrorRecovery"),true);
+                    report(m,Locale.T(m.HasStableId ? "MirrorRecovery" : "UnidentifiedDisplay"),true);
                     continue;
                 }
                 IDisplayDriver driver = null;

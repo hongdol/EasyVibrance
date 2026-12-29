@@ -157,6 +157,8 @@ namespace EasyVibrance
             var borrowed=new Dictionary<Look,string>();
             foreach (var rule in copy.monitors.screens)
             {
+                // Borrow the layout, never opt a different game into experimental HDR.
+                rule.hdrCompatibility=false;
                 if (rule.preset==null) continue;
                 var colors=source.presets.Find(p=>String.Equals(p.name,rule.preset,StringComparison.OrdinalIgnoreCase));
                 if (colors==null || colors==original) { rule.preset=null; continue; }

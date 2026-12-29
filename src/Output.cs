@@ -10,6 +10,9 @@ namespace EasyVibrance
         readonly RecoveryStore store;
         readonly string id;
         OriginalColors original;
+        DisplayReceipt receipt;
+        bool external;
+        readonly bool unsafeAddress;
         readonly Func<long> now;
         readonly Func<bool> connected, current;
         readonly Action<string> status;
@@ -36,6 +39,8 @@ namespace EasyVibrance
             this.status = status;
             this.now = now ?? (() => (long)(System.Diagnostics.Stopwatch.GetTimestamp() *
                 (1000d / System.Diagnostics.Stopwatch.Frequency)));
+            // Also protect direct recovery calls that do not go through the worker.
+            unsafeAddress = String.IsNullOrWhiteSpace(id) || id.StartsWith(@"\\.\DISPLAY",StringComparison.OrdinalIgnoreCase);
             original = store.Find(id);
         }
 
@@ -97,7 +102,7 @@ namespace EasyVibrance
             catch (Exception) { return null; }
         }
 
-        static bool Same(ushort[] a, ushort[] b)
+        internal static bool Same(ushort[] a, ushort[] b)
         {
             if (a==b) return true;
             if (a==null || b==null || a.Length!=b.Length) return false;
@@ -107,11 +112,20 @@ namespace EasyVibrance
 
         bool Save(OriginalColors state)
         {
+            bool fresh=!state.Empty && original==null;
+            if (fresh)
+            {
+                state.Receipt=Guid.NewGuid().ToString("N");
+                try { receipt=store.OpenReceipt(state.Receipt,true); }
+                catch (Exception e) { Report("RecoverySave",e); return false; }
+            }
             if (!store.Save(state))
             {
+                if (fresh) { receipt.Retire(); receipt=null; }
                 Report("RecoverySave");
                 return false;
             }
+            if (state.Empty && receipt!=null) { receipt.Retire(); receipt=null; }
             original = state.Empty ? null : state;
             return true;
         }
@@ -156,10 +170,11 @@ namespace EasyVibrance
             verifiedRamp = null;
             try
             {
+                receipt?.Begin(true);
                 if (driver.WriteGamma(ramp, ColorMode.Hdr) && Online &&
                     Same(Gamma(), ramp) && Online && driver.Mode == ColorMode.Hdr)
                 {
-                    verifiedRamp = ramp;
+                    receipt?.Confirm(ramp); verifiedRamp = ramp;
                     return;
                 }
             }
@@ -170,7 +185,7 @@ namespace EasyVibrance
         void StopHdr()
         {
             hdrStopped = true;
-            if (Release(true, false)) Report("HdrStopped");
+            if (Release(true, false) && !external) Report("HdrStopped");
         }
 
         // Retry once only when a driver reported success but did not change the
@@ -185,10 +200,11 @@ namespace EasyVibrance
                 {
                     requestedRamp = ramp;
                     verifiedRamp = null;
+                    receipt?.Begin(true);
                     if (!driver.WriteGamma(ramp, ColorMode.Sdr)) { Report("GammaFailed"); return; }
                     var actual = Gamma();
                     if (actual == null) { Report("VerifyRead"); return; }
-                    if (Same(actual, ramp)) { verifiedRamp = ramp; return; }
+                    if (Same(actual, ramp)) { receipt?.Confirm(ramp); verifiedRamp = ramp; return; }
                     if (!Same(actual, before)) break;
                 }
                 if (Valid) Report("GammaMismatch");
@@ -214,6 +230,7 @@ namespace EasyVibrance
                 {
                     requestedBoost = boost;
                     verifiedColor = null;
+                    receipt?.Begin(false);
                     if (!driver.WriteSaturation(target.Value))
                     {
                         Report(driver.Vendor == "AMD" ? "AmdRejected" : "SaturationFailed");
@@ -221,7 +238,7 @@ namespace EasyVibrance
                     }
                     var actual = Color();
                     if (!actual.HasValue) { Report("VerifyRead"); return; }
-                    if (actual == target) { verifiedColor = actual; return; }
+                    if (actual == target) { receipt?.Confirm(actual.Value); verifiedColor = actual; return; }
                     if (actual != before) break;
                 }
                 if (Valid) Report("ColorMismatch");
@@ -232,6 +249,7 @@ namespace EasyVibrance
         public void Set(Look preset)
         {
             if (!Valid) return;
+            if (unsafeAddress) { Report("UnidentifiedDisplay"); return; }
             failed = false;
             if (!engaged && original != null)
             {
@@ -324,7 +342,7 @@ namespace EasyVibrance
             if (hdrStopped && original.HdrGamma != null && retries > 0 && now() >= retryAt)
             {
                 retries--;
-                if (Release(true, false)) Report("HdrStopped");
+                if (Release(true, false) && !external) Report("HdrStopped");
                 if (original == null) return;
             }
             // One settling check. Idle ticks do not poll drivers or reapply.
@@ -362,8 +380,17 @@ namespace EasyVibrance
             {
                 var mode = state.RampMode;
                 if (driver.Mode != mode) return false;
-                if (!Same(Gamma(), state.Ramp))
+                var actual=Gamma();
+                if (actual?.Length!=768 || !Online || driver.Mode!=mode) return false;
+                if (!Same(actual, state.Ramp))
                 {
+                    // A broken HDR ramp must still be rolled back.
+                    if (receipt?.Changed(actual)==true &&
+                        (mode!=ColorMode.Hdr || OriginalColors.ValidHdr(actual)))
+                    {
+                        external=true;
+                        return true;
+                    }
                     if (!Online || !driver.WriteGamma(state.Ramp, mode)) return false;
                     if (!Online || !Same(Gamma(), state.Ramp)) return false;
                 }
@@ -377,7 +404,10 @@ namespace EasyVibrance
             try
             {
                 if (driver.Vendor != original.Driver || !Online) return false;
-                if (Color() == value) return Online;
+                var current=Color();
+                if (!Online || !current.HasValue) return false;
+                if (current == value) return true;
+                if (receipt?.Changed(current.Value)==true) { external=true; return true; }
                 return Online && driver.WriteSaturation(value) && Online && Color() == value && Online;
             }
             catch (Exception) { return false; }
@@ -385,14 +415,21 @@ namespace EasyVibrance
 
         bool Release(bool gamma, bool color)
         {
+            external=false;
+            if (unsafeAddress) { Report("UnidentifiedDisplay"); return false; }
             if (gamma) requestedRamp = verifiedRamp = null;
             if (color) requestedBoost = verifiedColor = null;
             if (original == null) return true;
             if (!Online) return false;
             if ((!gamma || original.Ramp == null) && (!color || original.Saturation == null)) return true;
+            retryAt = now() + 2000;
+            if (receipt==null && original.Receipt!=null)
+            {
+                try { receipt=store.OpenReceipt(original.Receipt,false); }
+                catch (Exception e) { Report("RecoverySave",e); return false; }
+            }
             var state = original.Copy();
             bool changed = false;
-            retryAt = now() + 2000;
             if (color && state.Saturation.HasValue && RestoreColor(state.Saturation.Value))
             {
                 state.Saturation = null;
@@ -402,6 +439,11 @@ namespace EasyVibrance
             {
                 state.Gamma = state.HdrGamma = null;
                 changed = true;
+            }
+            if (external)
+            {
+                if (!store.Archive(original)) { Report("RecoverySave"); return false; }
+                Report("ExternalColor");
             }
             if (changed && !Save(state)) return false;
             if (gamma && state.Ramp != null)
@@ -417,7 +459,7 @@ namespace EasyVibrance
             hdrStopped = false;
             engaged = false;
             bool owned = original != null;
-            if (Release(true, true) && owned)
+            if (Release(true, true) && owned && !external)
             {
                 lastWarning = null;
                 status?.Invoke("Original");
@@ -429,7 +471,7 @@ namespace EasyVibrance
         public void Dispose()
         {
             try { Reset(); }
-            finally { driver.Dispose(); }
+            finally { receipt?.Dispose(); driver.Dispose(); }
         }
     }
 }

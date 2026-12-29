@@ -125,7 +125,16 @@ namespace EasyVibrance
                     "unreadable HDR result rolls back immediately");
                 trial.Reset();
                 trial.Set(request);
-                driver.ramp[200]++;
+                driver.ramp=Output.Curve(new Look { gamma=1.2 });
+                var outside=driver.ramp;
+                time+=1100;
+                trial.Maintain();
+                Assert(driver.ramp==outside && pending.Find(a.Id).Ramp==null,
+                    "valid third-party HDR calibration survives late mismatch");
+                trial.Reset();
+                driver.ramp=baseline;
+                trial.Set(request);
+                driver.ramp[200]=0; // malformed, non-monotonic output
                 driver.ignoreGamma=true;
                 time+=1100;
                 trial.Maintain();

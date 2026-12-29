@@ -78,6 +78,8 @@ namespace EasyVibrance
             int extras=other ? target.PlanCopy(data.Current,copyOriginal,next).Count-1 : 0;
             Label("PresetHint").Text=!other ? T("CopyPresetHelp") :
                 extras==0 ? T("CopyGameHelp") : T("CopyLinked",extras);
+            if (other && copyOriginal.monitors.screens.Any(r=>r.hdrCompatibility))
+                Label("PresetHint").Text+=" "+T("CopyHdrOff");
             ValidatePresetName();
         }
 

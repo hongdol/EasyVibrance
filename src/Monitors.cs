@@ -39,7 +39,8 @@ namespace EasyVibrance
         // physical paths so that reassignment of DISPLAYn cannot reuse its backup.
         internal static string Identity(string device, params string[] paths)
         {
-            if (paths.Length==0 || paths.Any(String.IsNullOrWhiteSpace)) return device;
+            if (paths.Length==0 || paths.Any(String.IsNullOrWhiteSpace) ||
+                paths.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=paths.Length) return device;
             if (paths.Length==1) return paths[0];
             return MirrorPrefix + String.Join("|",paths.OrderBy(p=>p,StringComparer.OrdinalIgnoreCase));
         }

@@ -48,6 +48,30 @@ namespace EasyVibrance
             catch (Exception e) { AppLog.Error("update.clearFailure",e); }
         }
 
+        // UpdateHost runs from the work directory and cannot remove itself.
+        // Only retire an older copy after a successful check. Never recurse
+        // into a transaction, remove an archive or delete an unknown file.
+        internal static void CleanIdleFolder(string root)
+        {
+            try
+            {
+                var dir=Path.Combine(root,Work);
+                if (!Directory.Exists(dir)) return;
+                CheckPath(dir);
+                var host=Path.Combine(dir,Runner);
+                if (Directory.EnumerateFileSystemEntries(dir).Any(x=>!String.Equals(x,host,StringComparison.OrdinalIgnoreCase))) return;
+                if (File.Exists(host))
+                {
+                    CheckPath(host);
+                    var name=AssemblyName.GetAssemblyName(host);
+                    if (name.Name!="EasyVibrance" || name.Version>=ReleaseFeed.Installed) return;
+                    File.Delete(host);
+                }
+                Directory.Delete(dir,false);
+            }
+            catch (Exception e) { AppLog.Error("update.cleanup",e); }
+        }
+
         static void RecordFailure(string root,string reason,Version attempted)
         {
             CheckPath(Path.Combine(root,Work));

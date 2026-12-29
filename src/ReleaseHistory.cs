@@ -20,6 +20,21 @@ namespace EasyVibrance
         }
 
         internal static readonly Change[] Entries = {
+            new Change("1.5.2","Fixed",
+                "외부에서 바뀐 색상은 유지합니다.",
+                "Keep color changes made by other apps.",
+                "他のアプリによる色の変更を維持します。",
+                "Внешние изменения цвета сохраняются."),
+            new Change("1.5.2","Fixed",
+                "등록한 앱이 실행 중이어도 버전을 확인할 수 있습니다.",
+                "Check for updates while a registered app is running.",
+                "登録アプリの実行中でもバージョンを確認できます。",
+                "Проверяйте версию при запущенном приложении."),
+            new Change("1.5.2","Improved",
+                "다른 게임에 복사하면 HDR 실험 옵션은 꺼집니다.",
+                "Copies to other games start with experimental HDR off.",
+                "別のゲームにコピーすると実験的な HDR 設定はオフになります。",
+                "При копировании в другую игру экспериментальный HDR отключён."),
             new Change("1.5.1","Improved",
                 "HDR 안내와 업데이트 배너의 용량을 줄였습니다.",
                 "Smaller banners for HDR tips and update notices.",
