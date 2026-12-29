@@ -1,7 +1,6 @@
 using static EasyVibrance.Locale;
 using System;
 using System.IO;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -14,8 +13,7 @@ namespace EasyVibrance
             var game=data.Current;
             Open(T("ExportTitle"));
             Note(game.title+"   /   "+game.Active.name);
-            var all=new CheckBox { Content=T("ExportAll",game.presets.Count),
-                Margin=new Thickness(0,10,0,14) };
+            var all=new CheckBox { Content=T("ExportAll",game.presets.Count), Margin=new Thickness(0,10,0,14) };
             if (game.presets.Count>1) Fields.Children.Add(all);
             Note(T("ShareHint"));
             ActionButton(T("SaveFile"),()=>{
@@ -60,23 +58,22 @@ namespace EasyVibrance
                 Open(T("Preview"));
                 Note(T("SourceGame",bundle.game));
                 var target=FieldTarget();
+                var header=ColorRow(T("PresetName"),null);
+                header.Margin=new Thickness(0,12,0,0);
+                Fields.Children.Add(header);
                 var items=new StackPanel();
-                Fields.Children.Add(new ScrollViewer { MaxHeight=210, VerticalScrollBarVisibility=ScrollBarVisibility.Auto, Content=items });
+                var scroll=new ScrollViewer { MaxHeight=182, VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+                    HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled, Content=items };
+                Fields.Children.Add(scroll);
+                // Keep the headings aligned when a large import needs a scrollbar.
+                items.SizeChanged+=(s,e)=>header.Width=e.NewSize.Width;
+                header.HorizontalAlignment=HorizontalAlignment.Left;
                 Action update=()=>{
                     if(target.SelectedIndex<0) return;
                     items.Children.Clear();
-                    foreach(var look in bundle.Preview(data.games[target.SelectedIndex]))
-                    {
-                        var name=Text(look.name,15,"#C4B6FF");
-                        name.ToolTip=look.name;
-                        name.Margin=new Thickness(0,12,0,3);
-                        items.Children.Add(name);
-                        var values = new[] { look.brightness, look.contrast, look.gamma, look.saturation };
-                        var details = Text(String.Join("    ", ColorKeys.Select((key,i) =>
-                            T(key) + " " + (look.Uses(i) ? values[i].ToString(i == 3 ? "0" : "F2", Locale.Culture) : T("Off")))),13,"#B7C2DE");
-                        details.TextWrapping = TextWrapping.Wrap;
-                        items.Children.Add(details);
-                    }
+                    foreach (var look in bundle.Preview(data.games[target.SelectedIndex]))
+                        items.Children.Add(ColorRow(look.name,look));
+                    scroll.ScrollToTop();
                 };
                 target.SelectionChanged+=(s,e)=>update();
                 update();
@@ -90,15 +87,37 @@ namespace EasyVibrance
             });
         }
 
+        static Grid ColorRow(string title,Look look)
+        {
+            var row=Columns(28,0,0,0,0,0);
+            row.ColumnDefinitions[0].Width=new GridLength(1.6,GridUnitType.Star);
+            var label=Text(title,13,look==null ? "#B7C2DE" : "#D1C8FF");
+            label.ToolTip=title;
+            row.Children.Add(label);
+            var values=look==null ? null : new[] { look.brightness,look.contrast,look.gamma,look.saturation };
+            for (int i=0;i<ColorKeys.Length;i++)
+            {
+                string key=T(ColorKeys[i]);
+                bool enabled=look!=null && look.Uses(i);
+                string value=look==null ? key : enabled ? values[i].ToString(i==3 ? "0" : "F2",Locale.Culture) : T("Off");
+                var cell=Text(value,13,look==null ? "#B7C2DE" : enabled ? "#F0F4FF" : "#9AA8BD");
+                cell.TextAlignment=TextAlignment.Right;
+                cell.ToolTip=look==null ? key : key+"  "+value;
+                System.Windows.Automation.AutomationProperties.SetName(cell,(string)cell.ToolTip);
+                Grid.SetColumn(cell,i+1);
+                row.Children.Add(cell);
+            }
+            return row;
+        }
+
         ListBox FieldTarget()
         {
             Note(T("TargetGame"));
             var list=new ListBox { MaxHeight=98 };
             foreach(var game in data.games)
             {
-                var item=Text(game.title+"    /    "+game.process+".exe",13);
-                item.ToolTip=item.Text;
-                item.Height=35;
+                var item=GameRow(game,null,35);
+                item.ToolTip=game.title+"    /    "+game.process+".exe";
                 list.Items.Add(item);
             }
             Fields.Children.Add(list);

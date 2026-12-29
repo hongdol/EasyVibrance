@@ -275,7 +275,7 @@ namespace EasyVibrance
                 Switch("AutomaticUpdates").IsChecked!=data.autoUpdates ||
                 draftKeys.Any(pair=>data.appKeys[pair.Key]!=pair.Value);
             Btn("SaveSettings").IsEnabled=changed && recording==null;
-            Find<StackPanel>("PendingSettings").Visibility=changed ? Visibility.Visible : Visibility.Collapsed;
+            Find<StackPanel>("PendingSettings").Visibility=VisibleIf(changed && recording==null);
         }
 
         void SetUpSettings()

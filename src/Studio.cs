@@ -33,6 +33,27 @@ namespace EasyVibrance
             }
         }
 
+        // Leave the title flexible. A short executable should not reserve half the row.
+        static Grid GameRow(Game game,Image picture,int height)
+        {
+            var row=Columns(height,picture==null ? 1 : 40,0,0);
+            row.ColumnDefinitions[2].Width=GridLength.Auto;
+            string file=game.process+".exe";
+            var executable=Text(file,13,"#B6BFD6");
+            executable.MaxWidth=192;
+            executable.Margin=new Thickness(12,0,0,0);
+            executable.Visibility=VisibleIf(!String.Equals(game.title,file,StringComparison.OrdinalIgnoreCase) &&
+                !String.Equals(game.title,game.process,StringComparison.OrdinalIgnoreCase));
+            if (picture!=null) row.Children.Add(picture);
+            var name=Text(game.title);
+            Grid.SetColumn(name,1);
+            Grid.SetColumn(executable,2);
+            row.Children.Add(name);
+            row.Children.Add(executable);
+            AutomationProperties.SetName(row,game.title+", "+file);
+            return row;
+        }
+
         internal void DrawGames()
         {
             updating = true;
@@ -40,20 +61,8 @@ namespace EasyVibrance
             var icons=new ApplicationIcons();
             foreach (Game g in data.games)
             {
-                Grid row = Columns(30,40,0,165);
-                var picture=icons.Picture(g.executable,24,g.process);
-                var file=g.process+".exe";
-                var executable=Text(file,13,"#B6BFD6");
-                executable.TextAlignment=TextAlignment.Right;
-                executable.Margin=new Thickness(10,0,0,0);
-                if (String.Equals(g.title,file,StringComparison.OrdinalIgnoreCase))
-                {
-                    executable.Visibility=Visibility.Collapsed;
-                    row.ColumnDefinitions[2].Width=new GridLength(0);
-                }
-                Put(row,picture,Text(g.title),executable);
+                var row=GameRow(g,icons.Picture(g.executable,24,g.process),30);
                 row.ToolTip = g.title + "\n" + (g.executable ?? g.process) + "\n" + T("DragHint");
-                AutomationProperties.SetName(row, g.title + ", " + g.process);
                 games.Items.Add(row);
             }
             Label("GameCount").Text = games.Items.Count.ToString();

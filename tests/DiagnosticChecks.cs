@@ -253,11 +253,15 @@ namespace EasyVibrance
             Click(Btn("Settings"));
             Assert(keyButtons.Count==AppCommand.All.Length && Find<ListBox>("Languages")==null,
                 "all commands visible in settings without language selector");
+            var keyList=Find<ScrollViewer>("CommandScroll");
+            Root.UpdateLayout();
+            var initialTop=keyList.TranslatePoint(new Point(),Root).Y;
             Click(keyButtons["NewGame"]);
             Press(Key.F1);
             Assert(recording=="NewGame" && Label("ShortcutHint").IsVisible && Label("ShortcutHint").Text.Contains(Locale.T("Settings")),
                 "duplicate shortcut names the conflicting action");
             shot("settings-conflict");
+            Assert(Math.Abs(keyList.TranslatePoint(new Point(),Root).Y-initialTop)<1,"recording does not shift shortcut rows");
             Press(Key.Escape);
             Assert(!Label("ShortcutHint").IsVisible,"hide key help after capture");
             Assert(InDialog && recording==null && !Btn("SaveSettings").IsEnabled,"escape stops recording without closing settings");

@@ -527,7 +527,6 @@
                 Data="M1,5 H23 V19 H1 Z M5,9 H6 M9,9 H10 M13,9 H14 M17,9 H18 M5,12 H6 M9,12 H10 M13,12 H14 M17,12 H18 M8,15 H16"/>
           <TextBlock Style="{StaticResource settingName}" VerticalAlignment="Center" Text="{DynamicResource Loc.AppKeys}" ToolTip="{DynamicResource Loc.AppKeysHint}"/>
         </DockPanel>
-        <TextBlock x:Name="ShortcutHint" FontSize="13" TextWrapping="Wrap" LineHeight="19" Margin="12,0,12,10" Visibility="Collapsed"/>
         <Border Margin="12,0,12,18" BorderBrush="#333B50" Background="#10151F" BorderThickness="1" CornerRadius="12" Padding="12,5,6,5">
           <ScrollViewer x:Name="CommandScroll" Height="230" AutomationProperties.HelpText="{DynamicResource Loc.AppKeysHint}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel x:Name="CommandRows" Margin="0,0,6,0"/>
@@ -540,6 +539,8 @@
                   MinWidth="102" Height="40" Margin="10,0,0,0"/>
           <Button x:Name="CancelSettings" DockPanel.Dock="Right" Content="{DynamicResource Loc.Cancel}" MinWidth="90" Height="40"/>
           <Grid>
+            <TextBlock x:Name="ShortcutHint" FontSize="13" TextWrapping="Wrap" LineHeight="19"
+                       VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed"/>
             <StackPanel x:Name="PendingSettings" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
               <Ellipse Width="7" Height="7" Fill="#FFCA82" Margin="0,0,9,0"/>
               <TextBlock FontSize="13" Foreground="#E6C79B" Text="{DynamicResource Loc.PendingSettings}"/>

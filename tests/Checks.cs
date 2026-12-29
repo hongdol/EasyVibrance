@@ -573,6 +573,7 @@ namespace EasyVibrance
                 Click(confirm);
                 Assert(model.Current.Active.Shortcut==Keys.None,"remove assignment");
                 view.LoadShare(()=>Bundle.From(model.games[0],true));
+                Shot(view,"import");
                 Shot(view,"preset-import-preview");
                 DiagnosticChecks.IconButton(view,"Cancel","Close");
                 Click((System.Windows.Controls.Button)actions.Children[1]);
@@ -590,7 +591,13 @@ namespace EasyVibrance
                         (string)view.Find<System.Windows.Controls.Button>("Reset").Content==Locale.ForLanguage("Reset",i) &&
                         view.Find<System.Windows.Controls.TextBlock>("Chord").Text==Locale.T("Unbound"),"quick language applies and persists "+code);
                     Shot(view,"preview-"+code);
-                    if (code!="ko") Shot(view,"preset-dashboard-"+code);
+                    if (code!="ko")
+                    {
+                        Shot(view,"preset-dashboard-"+code);
+                        view.LoadShare(()=>Bundle.From(model.games[0],true));
+                        Shot(view,"preset-import-preview-"+code);
+                        Click(view.Find<System.Windows.Controls.Button>("Cancel"));
+                    }
                     DiagnosticChecks.Tooltips(view);
                     DiagnosticChecks.GameLayout(view,code,name=>Shot(view,name));
                     view.CheckUpdateView(code,name=>Shot(view,name));
@@ -652,6 +659,7 @@ namespace EasyVibrance
                 model.games.Clear();
                 model.selectedGame=0;
                 view.DrawGames();
+                Shot(view,"welcome");
                 Shot(view,"add-game-welcome");
                 Assert(view.Find<System.Windows.Controls.Border>("Welcome").IsVisible &&
                     !view.Find<System.Windows.Controls.Grid>("Workspace").IsVisible,"empty dashboard");
