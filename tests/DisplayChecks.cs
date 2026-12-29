@@ -16,7 +16,7 @@ namespace EasyVibrance
             public ushort[] ramp = Enumerable.Range(0,768).Select(i =>
                 Convert.ToUInt16(65535 * Math.Pow((i%256)/255d,1.12))).ToArray();
             public int saturation=11, writes, boosts, restores, reads, colorReads;
-            public bool ignoreGamma, ignoreBoost;
+            public bool ignoreGamma, ignoreBoost, percentSteps;
             public Action BeforeWrite, OnColorRead, OnDispose;
             public Func<int,bool> failRead;
             public Func<int,bool> rejectAfterWrite;
@@ -31,7 +31,12 @@ namespace EasyVibrance
             }
             public int? ReadSaturation() { colorReads++; OnColorRead?.Invoke(); return saturation; }
             public ColorMode Mode { get; set; } = ColorMode.Sdr;
-            public int? TargetSaturation(int n) => Vendor=="AMD" ? AmdSaturation.Level(n,100,200,5) : n;
+            public int NormalizeSaturation(int preset) => percentSteps ? DisplayDriver.NvidiaStep(preset) : preset;
+            public int? TargetSaturation(int n, out int current)
+            {
+                current=saturation;
+                return Vendor=="AMD" ? AmdSaturation.Level(n,100,200,5) : n;
+            }
             public bool WritePresetSaturation(int value) => WriteSaturation(value);
             public bool WriteSaturation(int n)
             {
@@ -55,7 +60,7 @@ namespace EasyVibrance
                 var preset = new Look { gamma=1.6, saturation=26 };
                 output.Set(preset);
                 for (int i=0; i<240; i++) { time+=250; output.Maintain(); }
-                Assert(driver.writes==1 && driver.boosts==1 && driver.reads==3 && driver.colorReads==3 &&
+                Assert(driver.writes==1 && driver.boosts==1 && driver.reads==4 && driver.colorReads==3 &&
                     checks==241 && errors==0, "60 simulated seconds: no recurring driver traffic after settling");
                 driver.saturation=32;
                 output.Set(new Look { gamma=1.7, saturation=26 });
@@ -247,6 +252,58 @@ namespace EasyVibrance
             }
         }
 
+        static void NvidiaSteps(string scratch)
+        {
+            var levels=Enumerable.Range(0,64).Select(DisplayDriver.NvidiaStep).ToArray();
+            Assert(levels.Take(13).SequenceEqual(new[]{0,1,3,3,4,5,6,8,8,9,10,11,13}) &&
+                levels[63]==63 && levels.Distinct().Count()==51 &&
+                levels.Select((v,i)=>Math.Abs(i-v)<=1 && levels[v]==v).All(ok=>ok),
+                "NVIDIA percentage steps round trip and match hardware samples");
+            var driver=new Driver { percentSteps=true, saturation=7 };
+            var store=new RecoveryStore(scratch+".percent",()=>true);
+            int warnings=0;
+            string status=null;
+            using (var output=new Output("test",driver,store,_=>warnings++,status:s=>status=s))
+            {
+                var p=new Look { saturation=2 };
+                output.Set(p);
+                Assert(p.saturation==2 && driver.saturation==3 && status=="NvidiaStep" && warnings==0,
+                    "NVIDIA rounding keeps the requested preset and verifies the physical step");
+                int reads=driver.colorReads;
+                for (int i=0;i<200;i++) output.Set(new Look { saturation=3-i%2 });
+                Assert(driver.boosts==1 && driver.colorReads==reads && warnings==0,
+                    "200 equivalent changes issue no additional driver reads or writes");
+                driver.ignoreBoost=true;
+                output.Set(new Look { saturation=4 });
+                Assert(warnings==1 && driver.saturation==3,"a one-step mismatch outside the mapping is still an error");
+                driver.ignoreBoost=false;
+                output.Reset();
+                Assert(driver.saturation==7 && store.Empty,"NVIDIA steps restore the raw original");
+                driver.percentSteps=false;
+                output.Set(p);
+                Assert(driver.saturation==2 && status=="Verified","classic-only NVIDIA preserves exact levels");
+            }
+            driver=new Driver { saturation=3, percentSteps=true };
+            using (var output=new Output("test",driver,store,_=>warnings++))
+            {
+                output.Set(new Look { saturation=2 });
+                Assert(driver.boosts==0 && driver.colorReads==1,
+                    "matching desktop skips the initial write and redundant readback");
+                driver.saturation=9;
+                output.Reset();
+                Assert(driver.saturation==9 && driver.boosts==0 && store.Empty,
+                    "no-op activation preserves later external changes");
+                File.Delete(scratch+".percent.external.bak");
+                output.Set(new Look { saturation=3 });
+                driver.saturation=5;
+                output.Set(new Look { saturation=5 });
+                output.Reset();
+                Assert(driver.boosts==1 && driver.saturation==5 && store.Empty,
+                    "matching an external change does not take ownership of it");
+                File.Delete(scratch+".percent.external.bak");
+            }
+        }
+
         static void Switching(string scratch)
         {
             Assert(DisplayDriver.NvidiaTarget(63,0,50)==50 && DisplayDriver.NvidiaTarget(0,5,63)==5 &&
@@ -370,6 +427,7 @@ namespace EasyVibrance
 
         public static void Run(string scratch)
         {
+            NvidiaSteps(scratch);
             Switching(scratch);
             SaturationChanges(scratch);
             FaultIsolation(scratch);

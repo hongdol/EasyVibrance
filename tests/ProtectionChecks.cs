@@ -41,6 +41,8 @@ namespace EasyVibrance
                 live.Set(preset);
                 time+=1100;
                 live.Maintain();
+                time+=3000;
+                live.Maintain();
                 int reads=driver.colorReads+driver.reads;
                 driver.saturation=21;
                 for (int i=0;i<240;i++) { time+=250; live.Maintain(); }
@@ -81,6 +83,25 @@ namespace EasyVibrance
             }
 
             var external=Output.Curve(new Look { gamma=1.1 });
+            long clock=0;
+            int alerts=0;
+            driver=new Driver();
+            using (var live=new Output("panel",driver,new RecoveryStore(path,()=>true),_=>alerts++,now:()=>clock))
+            {
+                live.Set(preset);
+                clock=1100;
+                live.Maintain();
+                driver.ramp=external;
+                clock=4100;
+                live.Maintain();
+                int reads=driver.reads;
+                for (int i=0;i<240;i++) { clock+=250; live.Maintain(); }
+                Assert(alerts==1 && reads==4 && driver.reads==reads && driver.writes==1 && driver.ramp==external,
+                    "late SDR override detected once without rewriting or polling");
+                live.Reset();
+                Assert(driver.ramp==external && driver.saturation==11,"late external calibration survives reset");
+                File.Delete(path+".external.bak");
+            }
             driver=new Driver();
             using (var live=new Output("panel",driver,store=new RecoveryStore(path,()=>true),_=>{}))
             {

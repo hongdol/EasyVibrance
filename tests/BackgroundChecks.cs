@@ -269,7 +269,7 @@ namespace EasyVibrance
                     }
                     Sample("tray",()=>Pump(15000));
                     TimeGame("first-game");
-                    Pump(2500);
+                    Pump(4700); // Include the delayed SDR verification in warm-up.
                     for (int i=1;i<=3;i++) Sample("game"+i,()=>Pump(20000));
                     Assert(checks>0 && view.pulse.Interval.TotalMilliseconds==250,"guard remains monitored while active");
                     if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true")

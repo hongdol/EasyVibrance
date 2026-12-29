@@ -33,6 +33,11 @@ Requires Windows x64 and .NET Framework 4.7.2 or later. The game list is empty o
 > [!TIP]
 > Select your daytime preset and click **Duplicate** to make a night version. Turn on **In-game shortcuts** and switch between them using the keys beside each preset. The defaults run from `Ctrl + Alt + 1` to `Ctrl + Alt + 9`.
 
+## If two saturation levels look the same or gamma reverts
+
+- **NVIDIA saturation** — Some drivers map adjacent values such as 2 and 3 to the same level. EasyVibrance saves the value you chose, applies the nearest supported level and verifies the result.
+- **SDR gamma** — If gamma reverts after a few seconds, check your calibration software. With DisplayCAL Profile Loader, you can [add an exception](https://hub.displaycal.net/forums/topic/quick-question-about-profile-loader-exceptions/) for the game executable. The gray option pauses calibration loading while the game runs, including when you switch away. EasyVibrance leaves your calibration software settings untouched.
+
 ## If only saturation changes in HDR
 
 With Windows HDR on, EasyVibrance skips **brightness, contrast and gamma** by default. **Saturation** works separately on displays supported by NVIDIA or AMD Radeon drivers. To preserve your gamma calibration, enable saturation alone.
@@ -59,7 +64,7 @@ To hide the guide, select **Don’t show again** and click **OK**. Closing the d
 - **The option is missing.** In Windows, open **Settings → System → Display** and check that HDR is on for that display. Select it in EasyVibrance. The app must be able to identify the display and confirm HDR. With mirrored displays, Windows must report HDR on every output.
 - **The values match but the picture looks the same.** A driver can report the requested values without changing the image. If verification fails, EasyVibrance tries to restore the original gamma and stops adjusting HDR for this activation.
 
-Testing covered mirrored NVIDIA SDR displays. AMD hardware, extended displays and HDR switching still need hardware testing.
+Testing covered mirrored NVIDIA SDR displays and an extended NVIDIA HDR/SDR pair. The extended setup verified saturation on both displays and gamma restoration on the SDR display. AMD hardware and HDR mode switching still need hardware testing.
 
 </details>
 

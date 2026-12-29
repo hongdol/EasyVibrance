@@ -33,7 +33,7 @@ namespace EasyVibrance
                                     var mode=probe.Mode;
                                     var ramp=probe.ReadGamma();
                                     int? color=probe.ReadSaturation();
-                                    bool range=color.HasValue && probe.TargetSaturation(0)<probe.TargetSaturation(63);
+                                    bool range=color.HasValue && probe.TargetSaturation(0,out _)<probe.TargetSaturation(63,out _);
                                     Console.WriteLine("Output {0} primary={1} resolution={2} targets={3} stable={4} mode={5} "+
                                         "saturationAPI={6} readable={7} usableRange={8} gammaReadable={9} neutral={10} saturation={11}",
                                         display.Device,display.Primary,display.Resolution,display.TargetCount,display.HasStableId,
@@ -72,8 +72,10 @@ namespace EasyVibrance
                         Assert(!Process.GetProcessesByName("EscapeFromTarkov").Any() &&
                             !Process.GetProcessesByName("EscapeFromTarkovArena").Any() &&
                             before == driver.ReadSaturation() && gamma.SequenceEqual(driver.ReadGamma()), "stable desktop");
+                        int step=driver.NormalizeSaturation(before.Value==63 ? 62 : before.Value+1);
+                        if (step==before.Value) step=driver.NormalizeSaturation(before.Value+2);
                         var look = action == "gamma" ? new Look { gamma=1.01 }
-                            : new Look { saturation=before.Value == 63 ? 62 : before.Value+1 };
+                            : new Look { saturation=step };
                         output.Set(look);
                         var saved = store.Find(monitor.Id);
                         var actual = driver.ReadGamma();

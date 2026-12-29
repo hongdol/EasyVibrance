@@ -20,7 +20,7 @@ namespace EasyVibrance
         string lastWarning;
         ushort[] requestedRamp, verifiedRamp;
         int? requestedBoost, verifiedColor;
-        long retryAt, checkAt;
+        long retryAt, checkAt, lateSdrAt = long.MaxValue;
         int retries = 3;
         bool Online => !disconnected && connected();
         bool Valid => Online && current();
@@ -217,7 +217,14 @@ namespace EasyVibrance
                     if (!driver.WriteGamma(ramp, ColorMode.Sdr)) { Report("GammaFailed"); return; }
                     var actual = Gamma();
                     if (actual == null) { Report("VerifyRead"); return; }
-                    if (Same(actual, ramp)) { receipt?.Confirm(ramp); verifiedRamp = ramp; return; }
+                    if (Same(actual, ramp))
+                    {
+                        receipt?.Confirm(ramp);
+                        verifiedRamp = ramp;
+                        // A profile loader can restore the desktop LUT several seconds later.
+                        lateSdrAt = now() + 4000;
+                        return;
+                    }
                     if (!Same(actual, before)) break;
                 }
                 if (Valid) Report("GammaMismatch");
@@ -227,16 +234,22 @@ namespace EasyVibrance
 
         void ApplyColor(int boost)
         {
+            boost = driver.NormalizeSaturation(boost);
             if (requestedBoost == boost) return;
-            var before = verifiedColor ?? original.Saturation;
             try
             {
-                int? target = driver.TargetSaturation(boost);
+                int? target = driver.TargetSaturation(boost, out int before);
                 if (!Valid) return;
                 if (!target.HasValue) { Report("ColorRead"); return; }
-                if (target == verifiedColor)
+                // The range query also reports the live level. If the desktop
+                // already matches, avoid a driver write and its readback.
+                if (target == before)
                 {
+                    // A different app may have reached this target since our
+                    // previous write. Do not claim its change on recovery.
+                    if (before == original.Saturation) receipt?.Confirm(before);
                     requestedBoost = boost;
+                    verifiedColor = before;
                     return;
                 }
                 for (int i=0; i<2 && Valid; i++)
@@ -331,7 +344,8 @@ namespace EasyVibrance
             if (!failed && (!gamma || verifiedRamp != null) && (!color || verifiedColor.HasValue))
             {
                 lastWarning = null;
-                status?.Invoke(gamma && mode == ColorMode.Hdr ? "HdrReadback" : "Verified");
+                status?.Invoke(gamma && mode == ColorMode.Hdr ? "HdrReadback" :
+                    color && driver.Vendor == "NVIDIA" && verifiedColor != preset.saturation ? "NvidiaStep" : "Verified");
             }
         }
 
@@ -360,9 +374,14 @@ namespace EasyVibrance
                 if (Release(true, false) && !external) Report("HdrStopped");
                 if (original == null) return;
             }
-            // One settling check. Idle ticks do not poll drivers or reapply.
-            if (!Valid || now() < checkAt) return;
-            checkAt = long.MaxValue;
+            // One normal check and a single delayed SDR read. A late change is
+            // reported, never overwritten. No polling after the settling window.
+            if (!Valid) return;
+            long time = now();
+            bool settling = time >= checkAt;
+            if (!settling && time < lateSdrAt) return;
+            if (settling) checkAt = long.MaxValue;
+            if (time >= lateSdrAt) lateSdrAt = long.MaxValue;
             if (verifiedRamp != null)
             {
                 var actual = Gamma();
@@ -376,7 +395,7 @@ namespace EasyVibrance
                     Report(actual==null ? "VerifyRead" : "GammaMismatch");
                 }
             }
-            if (Valid && verifiedColor.HasValue)
+            if (settling && Valid && verifiedColor.HasValue)
             {
                 var actual = Color();
                 if (verifiedColor!=actual)
@@ -432,7 +451,11 @@ namespace EasyVibrance
         {
             external=false;
             if (unsafeAddress) { Report("UnidentifiedDisplay"); return false; }
-            if (gamma) alternateRamp = requestedRamp = verifiedRamp = null;
+            if (gamma)
+            {
+                lateSdrAt = long.MaxValue;
+                alternateRamp = requestedRamp = verifiedRamp = null;
+            }
             if (color) requestedBoost = verifiedColor = null;
             if (original == null) return true;
             if (!Online) return false;
