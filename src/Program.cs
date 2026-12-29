@@ -110,7 +110,8 @@ namespace EasyVibrance
                         throw;
                     }
                     var app=new System.Windows.Application();
-                    using (var view = new Dashboard(model, file, recovery: recovery))
+                    using (var trace = args.Length==1 && args[0]=="--measure-switch" ? new SwitchTrace() : null)
+                    using (var view = new Dashboard(model, file, recovery: recovery) { SwitchTiming=trace })
                     {
                         AppLog.Step(view.StartInTray ? "startup.tray" : "startup.window");
                         try { Run(app,view); }

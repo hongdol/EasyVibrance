@@ -34,6 +34,7 @@ namespace EasyVibrance
         ListBox games, looks;
         internal RowDrag GameDrag, PresetDrag;
         Session session;
+        internal SwitchTrace SwitchTiming;
         readonly DisplayWorker output;
         MonitorInfo[] monitors;
         readonly DispatcherTimer displayChange = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -329,6 +330,7 @@ namespace EasyVibrance
             if (msg == 0x007E && !disposed) QueueDisplayRefresh(); // WM_DISPLAYCHANGE
             if (msg == 0x0312 && session != null && !disposed)
             {
+                long entry=SwitchTiming==null ? 0 : Stopwatch.GetTimestamp();
                 MarkHotkey(1);
                 string foreground=front.Read();
                 MarkHotkey(2);
@@ -336,6 +338,7 @@ namespace EasyVibrance
                 MarkHotkey(3);
                 if (game != null)
                 {
+                    SwitchTiming?.Record(entry);
                     AppLog.Step("preset.hotkey");
                     MarkHotkey(4);
                     if (game==data.Current)

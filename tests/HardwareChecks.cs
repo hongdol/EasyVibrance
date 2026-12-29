@@ -19,6 +19,37 @@ namespace EasyVibrance
                     throw new Exception("Active app or pre-existing recovery journal. No test.");
                 try
                 {
+                    if (action=="inspect")
+                    {
+                        var displays=MonitorInfo.Connected();
+                        if (displays.Length==0) throw new Exception("No connected display");
+                        bool failed=false;
+                        foreach (var display in displays)
+                        {
+                            try
+                            {
+                                using (var probe=new DisplayDriver(display.Device))
+                                {
+                                    var mode=probe.Mode;
+                                    var ramp=probe.ReadGamma();
+                                    int? color=probe.ReadSaturation();
+                                    bool range=color.HasValue && probe.TargetSaturation(0)<probe.TargetSaturation(63);
+                                    Console.WriteLine("Output {0} primary={1} resolution={2} targets={3} stable={4} mode={5} "+
+                                        "saturationAPI={6} readable={7} usableRange={8} gammaReadable={9} neutral={10} saturation={11}",
+                                        display.Device,display.Primary,display.Resolution,display.TargetCount,display.HasStableId,
+                                        mode,probe.Vendor ?? "none",color.HasValue,range,ramp?.Length==768,
+                                        Output.Same(ramp,Output.Curve(new Look())),color);
+                                }
+                            }
+                            catch (Exception e)
+                            {
+                                failed=true;
+                                Console.WriteLine("Output {0} failed ({1})",display.Device,e.GetType().Name);
+                            }
+                        }
+                        if (failed) throw new Exception("Incomplete display inspection");
+                        return;
+                    }
                     var monitor = MonitorInfo.Connected().Single(m => m.Primary);
                     var store = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure, guard.Alive);
                     var driver = new DisplayDriver(monitor.Device);
@@ -32,7 +63,6 @@ namespace EasyVibrance
                         Console.WriteLine("{0} {1} {2} {3} gamma={4} neutral={5} saturation={6}",
                             monitor.Device, monitor.Resolution, driver.Vendor, driver.Mode, gamma?.Length, neutral, before);
                         Console.WriteLine("Physical targets={0}, path identity={1}",monitor.TargetCount,monitor.Id!=monitor.Device);
-                        if (action == "inspect") return;
                         if (action != "color" && action != "gamma" && action != "crash" && action != "watcher")
                             throw new ArgumentException("Expected inspect, color, gamma, watcher or crash");
                         Assert(driver.Vendor == "NVIDIA" && driver.Mode == ColorMode.Sdr &&

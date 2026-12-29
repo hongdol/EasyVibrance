@@ -61,7 +61,20 @@ namespace EasyVibrance
                 brightness == other.brightness && contrast == other.contrast && gamma == other.gamma;
         }
 
-        CurveInputs verifiedInputs;
+        // Keep only the last alternate LUT. This caches math, never display mode,
+        // driver success or recovery state. Every change still requires readback.
+        CurveInputs verifiedInputs, alternateInputs;
+        ushort[] alternateRamp;
+
+        ushort[] NextCurve(CurveInputs inputs)
+        {
+            var ramp = alternateRamp != null && alternateInputs.Matches(inputs)
+                ? alternateRamp : Curve(inputs);
+            alternateInputs = verifiedInputs;
+            alternateRamp = verifiedRamp;
+            return ramp;
+        }
+
         public static ushort[] Curve(Look p) => Curve(new CurveInputs(p));
 
         static ushort[] Curve(CurveInputs p)
@@ -231,7 +244,9 @@ namespace EasyVibrance
                     requestedBoost = boost;
                     verifiedColor = null;
                     receipt?.Begin(false);
-                    if (!driver.WriteSaturation(target.Value))
+                    // TargetSaturation just validated this value for this output.
+                    // Retry and recovery always recheck the live device range.
+                    if (!(i == 0 ? driver.WritePresetSaturation(target.Value) : driver.WriteSaturation(target.Value)))
                     {
                         Report(driver.Vendor == "AMD" ? "AmdRejected" : "SaturationFailed");
                         return;
@@ -264,7 +279,7 @@ namespace EasyVibrance
             bool deferred = original?.Ramp != null && mode != original.RampMode;
             if (deferred)
             {
-                requestedRamp = verifiedRamp = null;
+                alternateRamp = requestedRamp = verifiedRamp = null;
                 Report(PendingMode);
                 gamma = false;
             }
@@ -304,7 +319,7 @@ namespace EasyVibrance
                 var inputs = new CurveInputs(preset);
                 if (verifiedRamp == null || !verifiedInputs.Matches(inputs))
                 {
-                    var ramp = Curve(inputs);
+                    var ramp = NextCurve(inputs);
                     if (mode == ColorMode.Hdr) ApplyHdr(ramp);
                     else ApplyGamma(ramp);
                     if (verifiedRamp != null && Same(verifiedRamp, ramp)) verifiedInputs = inputs;
@@ -417,7 +432,7 @@ namespace EasyVibrance
         {
             external=false;
             if (unsafeAddress) { Report("UnidentifiedDisplay"); return false; }
-            if (gamma) requestedRamp = verifiedRamp = null;
+            if (gamma) alternateRamp = requestedRamp = verifiedRamp = null;
             if (color) requestedBoost = verifiedColor = null;
             if (original == null) return true;
             if (!Online) return false;

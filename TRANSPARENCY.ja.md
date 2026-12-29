@@ -30,6 +30,7 @@ Windows マニフェストでは `asInvoker` と `uiAccess=false` を指定し�
 | ゲームの選択とアイコン表示 | 現在の Windows セッション内のプロセス名とメインウィンドウのタイトルを一覧表示します。権限があれば `PROCESS_QUERY_LIMITED_INFORMATION`（`0x1000`）と `QueryFullProcessImageName` で実行ファイルのパスを取得し、`ExtractIconEx` でアイコンを読み取ります。[RunningApps.cs](src/RunningApps.cs)、[ApplicationIcons.cs](src/ApplicationIcons.cs) |
 | Tarkov と Arena の識別 | `EscapeFromTarkov` と `EscapeFromTarkovArena` の表示名を補完します。保存された実行ファイルが見つからない場合は、システムドライブ上の Battlestate Games の既定のインストール先も確認します。[Library.cs](src/Library.cs#L78-L91) |
 | プリセットの切り替え | ゲーム内ショートカットが有効で、最前面のゲームにプリセットが 2 つ以上ある場合、割り当てたキーの組み合わせを `RegisterHotKey` で登録します。切り替えの直前に対象のゲームが最前面にあることを再確認します。[Shortcuts.cs](src/Shortcuts.cs)、[Session.cs](src/Session.cs) |
+| 任意の切り替え計測 | `--measure-switch` で起動した場合のみ、プリセットが変わったショートカットの処理開始時刻をセッションの共有メモリに最大 1,024 件保持します。キーやゲーム名は記録しません。別の[計測ツール](tools/Measure-Game.ps1)は PresentMon の CSV と集計 JSON をローカルに保存します。 |
 
 対象のコードにはゲームメモリの読み書き、コードの注入、描画処理のフック、ゲームファイルの変更、プレイ画面の解析、ゲーム通信の傍受を行う機能はありません。プレイヤーの入力の代行、ゲーム操作の自動化、アンチチートの回避も行いません。
 

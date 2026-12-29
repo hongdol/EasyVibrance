@@ -148,7 +148,7 @@ namespace EasyVibrance
                 out int min, out int max, out _) == 0 && value >= min && value <= max && Write(value);
         }
 
-        bool Write(int value) => ADL2_Display_Color_Set(context, adapter, display, Saturation, value) == 0;
+        internal bool Write(int value) => ADL2_Display_Color_Set(context, adapter, display, Saturation, value) == 0;
 
         public void Dispose()
         {

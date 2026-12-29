@@ -9,6 +9,10 @@ param(
     [ValidateSet('Steady','Switch')][string]$Phase='Steady',
     [string]$PresentMon="$env:ProgramFiles\NVIDIA Corporation\FrameViewSDK\bin\PresentMon_x64.exe",
     [string]$Folder=(Join-Path $PSScriptRoot '..\out\bench'),
+    [string]$CsvPath,
+    [int]$GamePid,
+    [long]$QpcFrequency=[Diagnostics.Stopwatch]::Frequency,
+    [long[]]$SwitchTicks=@(),
     [switch]$Summary,
     [switch]$SelfTest
 )
@@ -18,6 +22,7 @@ function Get-FrameResult([double[]]$Intervals) {
     if ($Intervals.Count -lt 100 -or ($Intervals | Where-Object { !($_ -gt 0) -or [double]::IsInfinity($_) })) {
         throw 'Insufficient or invalid frame times'
     }
+    $Intervals=$Intervals.Clone()
     [Array]::Sort($Intervals)
     $n=$Intervals.Count
     $k=[int][Math]::Ceiling($n/100.0)
@@ -28,6 +33,10 @@ function Get-FrameResult([double[]]$Intervals) {
         Seconds=$sum/1000
         MeanFPS=1000*$n/$sum
         Low1=1000*$k/$slow
+        MeanMs=$sum/$n
+        P95ms=$Intervals[[int][Math]::Ceiling(.95*$n)-1]
+        P999ms=$Intervals[[int][Math]::Ceiling(.999*$n)-1]
+        MaxMs=$Intervals[-1]
         P99ms=$Intervals[[int][Math]::Ceiling(.99*$n)-1]
         Over50ms=@($Intervals | Where-Object { $_ -gt 50 }).Count
     }
@@ -38,20 +47,135 @@ function Get-Median([double[]]$Values) {
     if ($Values.Count%2) { return $Values[$i] }
     return ($Values[$i-1]+$Values[$i])/2
 }
+# QPCTime in --v1_metrics --qpc_time is the end of msBetweenPresents.
+# Include the frame straddling the switch in the AFTER window only.
+function Get-SwitchWindows([long[]]$Ticks,[double[]]$Ms,[long[]]$Events,[long]$Frequency) {
+    $half=[long]($Frequency/2)
+    $last=$null
+    foreach ($eventTick in $Events) {
+        if ($eventTick -lt $Ticks[0] -or $eventTick -gt $Ticks[-1]) { continue }
+        if ($eventTick-$half -lt $Ticks[0] -or $eventTick+$half -gt $Ticks[-1] -or
+            ($null -ne $last -and $eventTick-$last -lt $Frequency)) {
+            throw 'Incomplete or overlapping switch windows. Leave a second between changes and at each edge.'
+        }
+        $last=$eventTick
+        $index=[Array]::BinarySearch($Ticks,$eventTick)
+        if ($index -lt 0) { $index=-bnot $index }
+        $before=0.0
+        $after=0.0
+        $over50=0
+        for ($i=$index-1; $i -gt 0 -and $Ticks[$i] -ge $eventTick-$half; $i--) {
+            $before=[Math]::Max($before,$Ms[$i-1])
+        }
+        for ($i=$index; $i -lt $Ticks.Count -and $Ticks[$i-1] -lt $eventTick+$half; $i++) {
+            $after=[Math]::Max($after,$Ms[$i-1])
+            if ($Ms[$i-1] -gt 50) { $over50++ }
+        }
+        if ($before -le 0 -or $after -le 0) { throw 'Missing frames near switch' }
+        [pscustomobject]@{
+            AtSeconds=($eventTick-$Ticks[0])/[double]$Frequency
+            BeforeMaxMs=$before; AfterMaxMs=$after; DeltaMs=$after-$before; Over50ms=$over50
+        }
+    }
+}
+
+function Read-FrameCapture([string]$Path,[int]$GameId,[long]$Frequency,[long[]]$Events,[bool]$Switches) {
+    if ($GameId -le 0 -or $Frequency -le 0) { throw 'Invalid PID or QPC frequency' }
+    $chains=@(Import-Csv -LiteralPath $Path | Where-Object { $_.ProcessID -eq "$GameId" -and $_.SwapChainAddress } |
+        Group-Object SwapChainAddress | Sort-Object Count -Descending)
+    if (!$chains.Count -or $chains[0].Count -lt 101) { throw 'Missing frame data' }
+    if ($chains.Count -gt 1 -and $chains[1].Count -ge .9*$chains[0].Count) {
+        throw 'Ambiguous primary swap chain'
+    }
+    $frames=$chains[0].Group
+    $ticks=[long[]]::new($frames.Count)
+    $ms=[double[]]::new($frames.Count-1)
+    $inv=[Globalization.CultureInfo]::InvariantCulture
+    $dropped=0
+    for ($i=0;$i -lt $frames.Count;$i++) {
+        $row=$frames[$i]
+        $ticks[$i]=[long]::Parse($row.QPCTime,$inv)
+        if ($ticks[$i] -le 0) { throw 'Expected PresentMon v1 QPCTime ticks' }
+        if (!$i) { continue }
+        if ($row.Dropped -eq '1') { $dropped++ }
+        if ($row.Dropped -notin '0','1') { throw 'Missing dropped-frame flag' }
+        $value=[double]::Parse($row.MsBetweenPresents,[Globalization.NumberStyles]::Float,$inv)
+        $delta=($ticks[$i]-$ticks[$i-1])*1000.0/$Frequency
+        if ($delta -le 0 -or [Math]::Abs($value-$delta) -gt .05) {
+            throw 'Inconsistent timestamps, missing frame or wrong QPC frequency'
+        }
+        $ms[$i-1]=$value
+    }
+    $windows=@(Get-SwitchWindows $ticks $ms $Events $Frequency)
+    if ($Switches -and $windows.Count -lt 5) { throw 'Need at least five confirmed switches during capture' }
+    if (!$Switches -and $windows.Count) { throw 'Preset switched during steady capture' }
+    $metrics=Get-FrameResult $ms
+    $metrics | Add-Member -NotePropertyMembers @{
+        Dropped=$dropped; SwitchCount=$windows.Count; Windows=$windows
+        SwitchPeakMs=($windows.AfterMaxMs | Measure-Object -Maximum).Maximum
+        SwitchDeltaMs=($windows.DeltaMs | Measure-Object -Maximum).Maximum
+    }
+    return $metrics
+}
+
+function Get-SwitchTicks($Processes,[bool]$Required=$true) {
+    foreach ($app in $Processes) {
+        try {
+            $map=[IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting("Local\EasyVibrance-Switch-$($app.Id)",
+                [IO.MemoryMappedFiles.MemoryMappedFileRights]::Read)
+        } catch [IO.FileNotFoundException] { continue }
+        try {
+            $view=$map.CreateViewAccessor(0,0,[IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read)
+            try {
+                if ($view.ReadInt64(8) -ne [Diagnostics.Stopwatch]::Frequency) { throw 'Wrong switch clock' }
+                $count=$view.ReadInt32(0)
+                if ($count -lt 0 -or $count -gt 1024) { throw 'Trace full. Restart with --measure-switch.' }
+                $ticks=[long[]]::new($count)
+                for ($j=0;$j -lt $count;$j++) { $ticks[$j]=$view.ReadInt64(16+8*$j) }
+                if ($view.ReadInt32(0) -ne $count) {
+                    throw 'Unstable switch data'
+                }
+                return $ticks
+            } finally { $view.Dispose() }
+        } finally { $map.Dispose() }
+    }
+    if ($Required) { throw 'Start the measured app with --measure-switch for this test' }
+}
+
+function Get-Fingerprint($Value) {
+    $json=ConvertTo-Json -InputObject $Value -Compress -Depth 12
+    [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($json)))
+}
+
 function Get-Comparison($Runs,[bool]$Pair=$false) {
     $variants=if ($Pair) { 'Off','Candidate' } else { 'Off','Baseline','Candidate' }
     $Runs=@($Runs | Where-Object { $_.Variant -in $variants })
+    if (@($Runs | Where-Object { $_.Schema -ne 2 -or !$_.Environment -or !$_.Game -or
+        $_.Phase -notin 'Steady','Switch' -or ($_.Phase -eq 'Switch' -and $_.Variant -ne 'Off' -and
+        ($_.SwitchCount -lt 5 -or $_.Windows.Count -ne $_.SwitchCount)) }).Count -or
+        @($Runs.Environment | Sort-Object -Unique).Count -ne 1 -or
+        @($Runs.Game | Sort-Object -Unique).Count -ne 1 -or @($Runs.Phase | Sort-Object -Unique).Count -ne 1) {
+        throw 'Incomplete, legacy or mixed hardware/scene measurements. Start a fresh folder.'
+    }
     $rows=foreach ($v in $variants) {
         $set=@($Runs | Where-Object Variant -eq $v)
         if ($set.Count -lt 3) { throw "Need at least three runs per variant. $v has $($set.Count)" }
         if (@($set.ExeHash | Sort-Object -Unique).Count -ne 1) { throw "Different binaries in $v" }
         [pscustomobject]@{
             Variant=$v; N=$set.Count; FPS=Get-Median $set.MeanFPS; Low=Get-Median $set.Low1
+            MeanMs=Get-Median $set.MeanMs; P95=Get-Median $set.P95ms
+            P999=Get-Median $set.P999ms; WorstMs=($set.MaxMs | Measure-Object -Maximum).Maximum
+            SwitchPeakMs=($set.SwitchPeakMs | Measure-Object -Maximum).Maximum
+            SwitchDeltaMs=($set.SwitchDeltaMs | Measure-Object -Maximum).Maximum
             P99=Get-Median $set.P99ms; Over50=Get-Median $set.Over50ms; CpuPct=Get-Median $set.CpuPct
         }
     }
     if (@($Runs | Where-Object Variant -ne 'Off' | Select-Object -ExpandProperty Colors -Unique).Count -ne 1) {
         throw 'Preset values differ between runs'
+    }
+    if ($Runs[0].Phase -eq 'Switch' -and
+        @($Runs | Where-Object Variant -ne 'Off' | Select-Object -ExpandProperty SwitchCount -Unique).Count -ne 1) {
+        throw 'Repeat the same number of preset changes in each run'
     }
     $off=$rows[0]
     $test=$rows[-1]
@@ -59,6 +183,8 @@ function Get-Comparison($Runs,[bool]$Pair=$false) {
     if ($test.FPS -lt .99*$off.FPS -or $test.Low -lt .97*$off.Low -or $test.P99 -gt $off.P99+.5) {
         $decision='REVIEW'
     }
+    if ($test.Over50 -gt $off.Over50 -or $test.P999 -gt $off.P999+2 -or
+        $test.SwitchDeltaMs -gt 5 -or $test.SwitchPeakMs -gt 50) { $decision='REVIEW' }
     foreach ($sample in ($Runs | Where-Object Variant -eq 'Off')) {
         if ([Math]::Abs($sample.MeanFPS-$off.FPS) -gt .01*$off.FPS -or
             [Math]::Abs($sample.Low1-$off.Low) -gt .03*$off.Low -or
@@ -68,11 +194,24 @@ function Get-Comparison($Runs,[bool]$Pair=$false) {
 }
 
 if ($SelfTest) {
+    if ($IsWindows) {
+        $map=[IO.MemoryMappedFiles.MemoryMappedFile]::CreateNew("Local\EasyVibrance-Switch-$PID",8208)
+        try {
+            $view=$map.CreateViewAccessor()
+            try {
+                $view.Write(8,[Diagnostics.Stopwatch]::Frequency)
+                $view.Write(16,[long]50400000000)
+                $view.Write(0,[int]1)
+                $mock=@([pscustomobject]@{Id=0},[pscustomobject]@{Id=$PID})
+                if ((Get-SwitchTicks $mock) -ne 50400000000) { throw 'Switch reader failed' }
+            } finally { $view.Dispose() }
+        } finally { $map.Dispose() }
+    }
     $result=Get-FrameResult ((@(10.0)*99)+@(60.0))
     if ($result.P99ms -ne 10 -or $result.Over50ms -ne 1 -or [Math]::Abs($result.Low1-1000/60) -gt .001 -or
         [Math]::Abs($result.MeanFPS-100000/1050) -gt .001) { throw 'Frame metrics error' }
     $runs=foreach($v in 'Off','Baseline','Candidate') {
-        foreach($i in 1..3) { [pscustomobject]@{Variant=$v; MeanFPS=100; Low1=80; P99ms=12; Over50ms=0; CpuPct=0; ExeHash=$v; Colors='same'} }
+        foreach($i in 1..3) { [pscustomobject]@{Schema=2; Environment='gpu'; Game='test'; Phase='Steady'; MeanMs=10; P95ms=11; P999ms=13; MaxMs=14; Variant=$v; MeanFPS=100; Low1=80; P99ms=12; Over50ms=0; CpuPct=0; ExeHash=$v; Colors='same'} }
     }
     if ((Get-Comparison $runs).Decision -ne 'PASS') { throw 'Median comparison failed' }
     $pair=Get-Comparison @($runs | Where-Object Variant -ne 'Baseline') $true
@@ -81,16 +220,72 @@ if ($SelfTest) {
     if ((Get-Comparison $runs).Decision -ne 'REVIEW') { throw 'Regression missed' }
     $runs[0].P99ms=15
     if ((Get-Comparison $runs).Decision -ne 'INCONCLUSIVE') { throw 'Baseline noise missed' }
-    Write-Output 'PASS synthetic frame metrics and three verdicts'
+    $runs[0].P99ms=12
+    $runs[6].Low1=$runs[7].Low1=80
+    foreach ($run in $runs) {
+        $run.Phase='Switch'
+        if ($run.Variant -ne 'Off') {
+            $run | Add-Member SwitchCount 5
+            $run | Add-Member Windows @(1..5)
+        }
+    }
+    $runs[6] | Add-Member SwitchDeltaMs 12
+    if ((Get-Comparison $runs).Decision -ne 'REVIEW') { throw 'Switch spike missed' }
+    $runs[6].Environment='another driver'
+    $threw=$false
+    try { $null=Get-Comparison $runs } catch { $threw=$true }
+    if (!$threw) { throw 'Mixed environments accepted' }
+    $file=[IO.Path]::GetTempFileName()
+    try {
+        $events=[Collections.Generic.List[long]]::new()
+        $q=[long]50000000000
+        $lines=foreach ($i in 0..700) {
+            $length=10
+            if ($i -in 100,220,340,460,580) {
+                $events.Add($q+50000)
+                if ($i -eq 340) { $length=80 }
+            }
+            $q+=$length*10000
+            "42,0x0100,$length,$q,0"
+        }
+        @('ProcessID,SwapChainAddress,msBetweenPresents,QPCTime,Dropped','23,0x0100,1,0,0',
+          '42,0x0002,1,0,0')+$lines | Set-Content -LiteralPath $file
+        $sample=Read-FrameCapture $file 42 10000000 $events $true
+        if ($sample.Frames -ne 700 -or $sample.P99ms -ne 10 -or $sample.P999ms -ne 80 -or
+            $sample.MeanMs -ne 10.1 -or $sample.SwitchCount -ne 5 -or $sample.SwitchPeakMs -ne 80 -or
+            $sample.Windows[2].DeltaMs -ne 70 -or $sample.Windows[2].Over50ms -ne 1) { throw 'Bad switch metrics' }
+        foreach ($case in 'missing','overlap','clock','ambiguous','steady') {
+            $threw=$false
+            try {
+                switch ($case) {
+                    missing { $null=Read-FrameCapture $file 42 10000000 @() $true }
+                    overlap { $null=Read-FrameCapture $file 42 10000000 (@($events[0])+$events.ToArray()) $true }
+                    clock { $null=Read-FrameCapture $file 42 1000 $events $true }
+                    steady { $null=Read-FrameCapture $file 42 10000000 $events $false }
+                    ambiguous {
+                        $lines -replace '0x0100','0x0200' | Add-Content -LiteralPath $file
+                        $null=Read-FrameCapture $file 42 10000000 $events $true
+                    }
+                }
+            } catch { $threw=$true }
+            if (!$threw) { throw "Invalid $case capture accepted" }
+        }
+    } finally { Remove-Item -LiteralPath $file }
+    Write-Output 'PASS frame metrics, switch timing, invalid capture rejection and verdicts'
+
     return
 }
 
+if ($CsvPath) {
+    Read-FrameCapture $CsvPath $GamePid $QpcFrequency $SwitchTicks ($Phase -eq 'Switch')
+    return
+}
 $Game=$Game.Trim() -replace '\.exe$',''
 $dir=Join-Path $Folder "$Game\$Phase"
 if ($Summary) {
-    $runs=Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json }
+    $runs=Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json }
     $result=Get-Comparison $runs $OffVsCandidate.IsPresent
-    $result.Metrics | Format-Table
+    $result.Metrics | Format-List
     "Frame thresholds $($result.Decision). Inspect transition spikes and check scene consistency separately."
     return
 }
@@ -111,17 +306,10 @@ if ($apps.Count) {
     $config=Get-Content -LiteralPath (Join-Path (Split-Path $paths[0]) 'profiles.json') -Raw | ConvertFrom-Json
     $profile=$config.games | Where-Object process -eq $Game
     if (!$profile -or $config.autoApply -eq $false) { throw 'Profile missing or automatic application disabled' }
-    $look=$profile.presets[[int]$profile.selected]
-    $colors=@($look.brightness,$look.contrast,$look.gamma,$look.saturation) -join ','
-    if ($look.monitors -and $look.monitors.mode -ne 'primary') {
-        $colors+='|'+($look.monitors | ConvertTo-Json -Depth 6 -Compress)
-    }
-    if ($null -ne $look.effects -and $look.effects -ne 15) {
-        throw 'Use the same four enabled adjustments for a comparable baseline'
-    }
-    $expected=if ($BuildPath) { (Get-FileHash -LiteralPath $BuildPath).Hash }
-              elseif ($Variant -eq 'Baseline') { 'F51A90A7B725DC96AB24BD81CF0A73E16133037B469B2A27A8E44531AF7CEA00' }
-              else { (Get-FileHash (Join-Path $PSScriptRoot '..\out\staging\EasyVibrance.exe')).Hash }
+    if (@($profile).Count -ne 1) { throw 'Ambiguous profile' }
+    $colors=Get-Fingerprint ([ordered]@{ Presets=$profile.presets; Start=$profile.selected })
+    if (!$BuildPath) { throw 'Specify -BuildPath for the exact executable under test' }
+    $expected=(Get-FileHash -LiteralPath $BuildPath).Hash
     if ($hash -ne $expected) { throw 'Unexpected application build' }
 }
 if (!('EVFrameWindow' -as [type])) {
@@ -135,6 +323,12 @@ public static class EVFrameWindow {
 }
 '@
 }
+$hardware=@(Get-CimInstance Win32_VideoController | Sort-Object Name |
+    Select-Object Name,DriverVersion,CurrentHorizontalResolution,CurrentVerticalResolution,CurrentRefreshRate)
+if (!$hardware.Count) { throw 'Cannot identify graphics configuration' }
+$environment=Get-Fingerprint @($hardware,$target[0].FileVersion,(Get-FileHash -LiteralPath $PresentMon).Hash)
+$measureSwitch=$Phase -eq 'Switch' -and $Variant -ne 'Off'
+if ($measureSwitch) { $null=Get-SwitchTicks $apps }
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $prefix=Join-Path (Resolve-Path $dir) ("{0}-{1:yyyyMMdd-HHmmss}" -f $Variant,(Get-Date))
 Write-Output "Focus $Game within 20 seconds and keep the same scene active. The capture takes 122 seconds."
@@ -147,9 +341,12 @@ Start-Sleep -Seconds 5
 $journal=Join-Path $env:LOCALAPPDATA 'hongdol\EasyVibrance\recovery-v1.json'
 if ((Test-Path $journal) -ne ($Variant -ne 'Off')) { throw 'Display activation does not match requested variant' }
 $token=[Guid]::NewGuid().ToString('N')
-$arguments="--session_name EV$token --process_id $gameId --timed 122 --terminate_after_timed --v1_metrics --no_track_input --no_track_gpu --no_console_stats --output_file "+[char]34+"$prefix.csv"+[char]34
+$arguments="--session_name EV$token --process_id $gameId --timed 122 --terminate_after_timed --v1_metrics --qpc_time --no_track_input --no_track_gpu --no_console_stats --output_file "+[char]34+"$prefix.csv"+[char]34
+$initial=$apps
 $apps=@(Get-Process -Name EasyVibrance -ErrorAction SilentlyContinue)
-if (($Variant -eq 'Off') -ne ($apps.Count -eq 0)) { throw 'App state changed before capture' }
+if (($Variant -eq 'Off') -ne ($apps.Count -eq 0) -or
+    ($initial.Count -and !@($initial | Where-Object { !$_.HasExited }).Count) -or
+    @($apps | Where-Object { $_.Path -ne $paths[0] }).Count) { throw 'App state changed before capture' }
 $cpu0=($apps | Measure-Object CPU -Sum).Sum
 $clock=[Diagnostics.Stopwatch]::StartNew()
 $capture=Start-Process -FilePath $PresentMon -ArgumentList $arguments -PassThru -WindowStyle Hidden -RedirectStandardError "$prefix.err"
@@ -161,15 +358,16 @@ while (!$capture.WaitForExit(500)) {
 $elapsed=$clock.Elapsed.TotalSeconds
 if ($capture.ExitCode -ne 0) { throw "PresentMon failed ($($capture.ExitCode)). Check ETW permissions and $prefix.err" }
 $end=@(Get-Process -Name EasyVibrance -ErrorAction SilentlyContinue)
-if (!$valid -or (($apps.Id | Sort-Object) -join ',') -ne (($end.Id | Sort-Object) -join ',') -or
+if (!$valid -or $target[0].HasExited -or [EVFrameWindow]::Active() -ne $gameId -or (($apps.Id | Sort-Object) -join ',') -ne (($end.Id | Sort-Object) -join ',') -or
     (Test-Path $journal) -ne ($Variant -ne 'Off')) { throw 'Lost focus or app state changed. Discarding run.' }
 $cpu=(($end | Measure-Object CPU -Sum).Sum-$cpu0)*100/($elapsed*[Environment]::ProcessorCount)
-$chain=Import-Csv "$prefix.csv" | Where-Object ProcessID -eq $gameId |
-    Group-Object SwapChainAddress | Sort-Object Count -Descending | Select-Object -First 1
-$frames=@($chain.Group | ForEach-Object { [double]::Parse($_.MsBetweenPresents,[Globalization.CultureInfo]::InvariantCulture) })
-if ($frames.Count -lt 101) { throw 'Missing frame data' }
-$result=Get-FrameResult $frames[1..($frames.Count-1)]
+$events=@(Get-SwitchTicks $end $measureSwitch)
+$frequency=[Diagnostics.Stopwatch]::Frequency
+$result=Read-FrameCapture "$prefix.csv" $gameId $frequency $events $measureSwitch
 if ($result.Seconds -lt 120 -or $result.Seconds -gt 125) { throw 'Not a complete 120 second capture' }
-$result | Add-Member -NotePropertyMembers @{ Variant=$Variant; Game=$Game; Phase=$Phase; CpuPct=$cpu; ExeHash=$hash; Colors=$colors }
-$result | ConvertTo-Json | Set-Content "$prefix.json"
+$result | Add-Member -NotePropertyMembers @{
+    Schema=2; Environment=$environment; Adapters=$hardware; Variant=$Variant; Game=$Game; Phase=$Phase
+    CpuPct=$cpu; ExeHash=$hash; Colors=$colors; GamePid=$gameId; QpcFrequency=$frequency
+}
+$result | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath "$prefix.json"
 $result

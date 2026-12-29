@@ -39,6 +39,34 @@ namespace EasyVibrance
         // ordering, not a wall-clock threshold on a shared VM, proves isolation.
         void CheckHotkeyBurst(DisplayChecks.Driver driver)
         {
+            using (var trace=new SwitchTrace())
+            using (var self=Process.GetCurrentProcess())
+            using (var reader=System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(SwitchTrace.Name(self.Id),
+                System.IO.MemoryMappedFiles.MemoryMappedFileRights.Read))
+            using (var view=reader.CreateViewAccessor(0,0,System.IO.MemoryMappedFiles.MemoryMappedFileAccess.Read))
+            {
+                SwitchTiming=trace;
+                try
+                {
+                    long start=Stopwatch.GetTimestamp();
+                    bool handled=false;
+                    Message(IntPtr.Zero,0x0312,new IntPtr(1),IntPtr.Zero,ref handled);
+                    Checks.Assert(handled && view.ReadInt32(0)==0,"same selection produces no timing event");
+                    HeldDisplayBurst(driver);
+                    int n=view.ReadInt32(0);
+                    Checks.Assert(n==135 && view.ReadInt64(8)==Stopwatch.Frequency &&
+                        view.ReadInt64(16)>=start && view.ReadInt64(16+8*(n-1))<=Stopwatch.GetTimestamp(),
+                        "one QPC timestamp per accepted preset change");
+                    for (int i=0;i<SwitchTrace.Capacity;i++) trace.Record(i+1);
+                    Checks.Assert(view.ReadInt32(0)==n+SwitchTrace.Capacity && view.ReadInt64(16+8*n)==1,
+                        "bounded switch trace wraps safely");
+                }
+                finally { SwitchTiming=null; }
+            }
+        }
+
+        void HeldDisplayBurst(DisplayChecks.Driver driver)
+        {
             var game=data.Current;
             void Key(int slot)
             {

@@ -1,6 +1,6 @@
 # EasyVibrance 성능 측정
 
-Windows의 PowerShell 7에서 실행합니다. 도구는 게임을 실행하거나 설정을 바꾸지 않습니다. 모의 검사 수치와 실제 게임 결과를 구분하세요.
+Windows의 PowerShell 7.4 이상에서 실행합니다. 도구는 게임을 실행하거나 설정을 바꾸지 않습니다. 모의 검사 수치와 실제 게임 결과를 구분하세요.
 
 ## 자동 회귀 검사
 
@@ -49,7 +49,7 @@ $exe = 'C:\EasyVibrance\EasyVibrance.exe'
 1. 트레이에서 EasyVibrance를 완전히 종료한 상태로 Off를 측정합니다.
 2. 같은 게임을 등록한 시험 빌드에서 자동 적용과 네 색상 항목을 켜고 Candidate를 측정합니다.
 3. 두 조건을 번갈아 각 3회 이상 실행합니다. 매번 20초 안에 게임으로 돌아가 약 2분간 같은 장면을 유지합니다. 다른 장면이나 빌드는 새 `-Folder`에 저장하세요.
-4. Summary로 중앙값을 비교합니다. 단축키 전환 시험은 모든 명령에 `-Phase Switch`를 붙여 분리하고 매번 같은 시점에 전환하세요.
+4. Summary로 중앙값을 비교합니다. 단축키 전환은 아래 방법으로 따로 측정하세요.
 
 ```powershell
 ./Measure-Game.ps1 -Game $game -PresentMon $pm -Variant Off
@@ -58,3 +58,33 @@ $exe = 'C:\EasyVibrance\EasyVibrance.exe'
 ```
 
 Off 대비 평균 FPS 감소 1%, 1% Low 감소 3%, p99 프레임 시간 증가 0.5ms 중 하나라도 넘으면 REVIEW입니다. Off 자체의 변동이 크면 INCONCLUSIVE입니다. PASS도 모든 게임에서 영향이 없다는 보장은 아닙니다.
+
+### 단축키 전환과 프레임 지연
+
+[PresentMon 콘솔](https://github.com/GameTechDev/PresentMon/releases)의 `--v1_metrics --qpc_time` 지원 버전을 사용합니다. 게임에 다른 색상이나 감마를 가진 프리셋 두 개를 등록하고 각각 단축키를 지정합니다. 전환 시험 전에 트레이에서 앱을 종료합니다. 프로필의 시작 프리셋과 게임의 그래픽 설정을 매번 같게 유지하세요.
+
+1. 아래 Off 명령을 실행한 뒤 게임으로 돌아갑니다. 같은 장면에서 122초 동안 플레이합니다.
+2. 측정이 끝나면 아래 Start-Process 명령으로 앱을 실행하고 준비가 끝난 뒤 Candidate를 측정합니다. 측정 옵션은 이 실행에만 적용됩니다.
+3. 게임에 돌아가서 15초 후부터 10초 간격으로 두 프리셋을 번갈아 10회 전환합니다. 첫 프리셋으로 마칩니다. 측정 중에는 메뉴를 열거나 창을 전환하지 마세요.
+4. 앱을 종료해 원래 화면으로 돌아온 것을 확인하고 위 순서를 총 3회 이상 반복합니다. Summary를 실행하세요.
+
+```powershell
+./Measure-Game.ps1 -Game $game -PresentMon $pm -Variant Off -Phase Switch
+Start-Process -FilePath $exe -ArgumentList '--measure-switch'
+./Measure-Game.ps1 -Game $game -PresentMon $pm -Variant Candidate -Phase Switch -BuildPath $exe
+./Measure-Game.ps1 -Game $game -Phase Switch -Summary -OffVsCandidate
+```
+
+측정 옵션을 켜면 앱은 프리셋이 바뀐 단축키의 처리 시작 시각만 세션 공유 메모리에 기록합니다. 키 입력을 가로채거나 게임에 코드를 넣지 않습니다. 1,024회를 초과하면 앱을 다시 시작하세요. 시각은 실제 키를 누른 시점이나 모니터가 색상을 바꾼 시점과 차이가 있습니다.
+
+- 평균 FPS와 1% Low는 주 스왑 체인에서 Present 호출 사이의 시간으로 계산합니다. 1% Low는 가장 오래 걸린 1%의 평균 시간을 FPS로 환산합니다. 실제 화면에 표시된 프레임 수와 차이가 날 수 있습니다. JSON에 Dropped도 별도로 기록합니다.
+- 각 전환 전후 500ms 구간의 최장 프레임과 차이를 Windows 성능 카운터 시각으로 비교합니다. 전환 시각을 가로지르는 프레임은 전환 후 구간에만 포함합니다. 앱을 끈 Off에는 전환 시각이 없습니다.
+- 전환이 5회 미만이거나 측정 경계에서 500ms 이내, 전환 간격이 1초 미만인 표본은 다시 측정합니다. 조건별 전환 횟수가 다르거나 드라이버, 실행 파일, 측정 도구, 프리셋 구성이 달라진 결과는 한 폴더에서 비교하지 마세요. 해상도, HDR, 프레임 제한과 장면은 직접 확인합니다.
+- 기존 기준 외에 P99.9가 2ms 넘게 증가하거나 50ms 초과 건수의 중앙값이 늘어나면 REVIEW입니다. 전환 직후 최장 프레임이 직전보다 5ms 넘게 증가하거나 50ms를 초과한 경우도 검토합니다. 원인을 단정하는 기준은 아닙니다. Off 변동이 큰 경우 INCONCLUSIVE가 우선합니다.
+- CSV에는 프로세스 이름, PID 등이 들어갑니다. 공유 전 내용을 검토하고 우선 결과 JSON만 공유하세요. 이전 형식은 별도 폴더에 보관하세요.
+
+기존 PresentMon v1 CSV도 아래처럼 읽을 수 있습니다. GamePid와 QpcFrequency는 측정 당시 값을 사용합니다. 짧은 파일은 분석만 가능하며 자동 비교 대상에서 제외됩니다.
+
+```powershell
+./Measure-Game.ps1 -CsvPath .\capture.csv -GamePid 1234 -QpcFrequency 10000000
+```

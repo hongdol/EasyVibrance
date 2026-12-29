@@ -13,6 +13,7 @@ namespace EasyVibrance
         int? ReadSaturation();
         ColorMode Mode { get; }
         int? TargetSaturation(int preset);
+        bool WritePresetSaturation(int target);
         bool WriteSaturation(int original);
     }
 
@@ -76,13 +77,28 @@ namespace EasyVibrance
 
         public int? TargetSaturation(int preset)
         {
+            if (Vendor == null) return null;
             if (amd != null) return amd.Target(preset);
             var info = DisplayApi.GetDVCInfo(handle);
-            return Math.Min(info.MaximumLevel, Math.Max(info.MinimumLevel, preset));
+            return NvidiaTarget(preset, info.MinimumLevel, info.MaximumLevel);
+        }
+
+        internal static int? NvidiaTarget(int preset, int min, int max) =>
+            min >= max ? (int?)null : Math.Min(max, Math.Max(min, preset));
+
+        // Called only with the immediately preceding target. No persistent range
+        // cache: modes and ADL step sizes can change between two requests.
+        public bool WritePresetSaturation(int target)
+        {
+            if (Vendor == null) return false;
+            if (amd != null) return amd.Write(target);
+            DisplayApi.SetDVCLevel(handle, target);
+            return true;
         }
 
         public bool WriteSaturation(int original)
         {
+            if (Vendor == null) return false;
             if (amd != null) return amd.Restore(original);
             var info = DisplayApi.GetDVCInfo(handle);
             if (original < info.MinimumLevel || original > info.MaximumLevel) return false;

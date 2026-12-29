@@ -12,7 +12,7 @@ namespace EasyVibrance
     {
         internal sealed class Driver : IDisplayDriver
         {
-            public string Vendor => "NVIDIA";
+            public string Vendor { get; set; } = "NVIDIA";
             public ushort[] ramp = Enumerable.Range(0,768).Select(i =>
                 Convert.ToUInt16(65535 * Math.Pow((i%256)/255d,1.12))).ToArray();
             public int saturation=11, writes, boosts, restores, reads, colorReads;
@@ -31,7 +31,8 @@ namespace EasyVibrance
             }
             public int? ReadSaturation() { colorReads++; OnColorRead?.Invoke(); return saturation; }
             public ColorMode Mode { get; set; } = ColorMode.Sdr;
-            public int? TargetSaturation(int n) => n;
+            public int? TargetSaturation(int n) => Vendor=="AMD" ? AmdSaturation.Level(n,100,200,5) : n;
+            public bool WritePresetSaturation(int value) => WriteSaturation(value);
             public bool WriteSaturation(int n)
             {
                 if (n==11) restores++; else boosts++;
@@ -246,6 +247,41 @@ namespace EasyVibrance
             }
         }
 
+        static void Switching(string scratch)
+        {
+            Assert(DisplayDriver.NvidiaTarget(63,0,50)==50 && DisplayDriver.NvidiaTarget(0,5,63)==5 &&
+                DisplayDriver.NvidiaTarget(20,30,20)==null && DisplayDriver.NvidiaTarget(20,0,0)==null,
+                "NVIDIA clamps to live range and rejects unusable limits");
+            foreach (var vendor in new[] { "NVIDIA", "AMD", null })
+            foreach (var mode in new[] { ColorMode.Sdr, ColorMode.Hdr, ColorMode.Wide, ColorMode.Unknown })
+            {
+                var driver=new Driver { Vendor=vendor, Mode=mode, saturation=vendor=="AMD" ? 100 : 11 };
+                var initial=driver.ramp;
+                int color=driver.saturation;
+                var store=new RecoveryStore(scratch+".toggle",()=>true);
+                var a=new Look { gamma=1.25, brightness=.63, saturation=32, AllowHdr=true };
+                var b=new Look { gamma=1.8, contrast=.72, saturation=55, AllowHdr=true };
+                bool curve=mode==ColorMode.Sdr || mode==ColorMode.Hdr;
+                using (var output=new Output("test",driver,store,_=>{}))
+                {
+                    for (int i=0;i<32;i++)
+                    {
+                        if (i==14) a.brightness=.67;
+                        var p=(i%2==0) ? a : b;
+                        output.Set(p);
+                        int target=vendor==null ? color : vendor=="AMD" ? (p==a ? 150 : 185) : p.saturation;
+                        if (!Output.Same(driver.ramp,curve ? Output.Curve(p) : initial) || driver.saturation!=target)
+                            throw new Exception("Incorrect output after switching "+vendor+" "+mode);
+                    }
+                    Assert(driver.writes==(curve ? 32 : 0) && driver.boosts==(vendor==null ? 0 : 32),
+                        "verified switches with "+(vendor ?? "no native saturation")+" "+mode);
+                    output.Reset();
+                    Assert(store.Empty && driver.saturation==color && Output.Same(driver.ramp,initial),
+                        "restore after switching "+(vendor ?? "gamma only")+" "+mode);
+                }
+            }
+        }
+
         // No filesystem or native calls inside the measurement. Gate correctness
         // on traffic, not elapsed time on an arbitrary hosted runner.
         static void SaturationChanges(string scratch)
@@ -334,6 +370,7 @@ namespace EasyVibrance
 
         public static void Run(string scratch)
         {
+            Switching(scratch);
             SaturationChanges(scratch);
             FaultIsolation(scratch);
             HdrChecks.Run(scratch);
