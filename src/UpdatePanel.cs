@@ -285,14 +285,13 @@ namespace EasyVibrance
             submit.IsEnabled=!busy;
             submit.Content=T(ready ? "RestartUpdate" : state==UpdateState.Current || busy ? "CheckUpdates" : "TryAgain");
             Btn("EditorCancel").Content=T(staged!=null ? "UpdateLater" : "Close");
-            var package=Find<StackPanel>("PackageInfo");
-            package.Visibility=ready ? Visibility.Visible : Visibility.Collapsed;
-            Find<StackPanel>("Verification").Visibility=package.Visibility;
+            submit.ToolTip=ready ? T("KeepProfiles") : null;
             if (!ready) HideDigest();
             if (ready)
             {
+                var package=Find<StackPanel>("PackageInfo");
                 Label("PackageLabel").Text=T("VerifiedZip")+"  /  "+Math.Ceiling(staged.Size/1024d)+" KiB";
-                package.ToolTip=T("UnsignedZip")+"\nSHA-256\n"+staged.Digest;
+                package.ToolTip=T("DigestMatch")+"\nSHA-256\n"+staged.Digest;
                 System.Windows.Automation.AutomationProperties.SetHelpText(package,(string)package.ToolTip);
             }
             UpdatePresentation(ready);

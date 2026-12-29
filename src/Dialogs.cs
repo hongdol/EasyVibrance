@@ -102,7 +102,7 @@ namespace EasyVibrance
                 var context=Label("EditorGame");
                 context.Visibility=page==DialogPage.Game || page==DialogPage.Update ? Visibility.Collapsed : Visibility.Visible;
                 context.ToolTip=context.Text=data.Current?.title ?? "";
-                Find<StackPanel>("PackageInfo").Visibility=Visibility.Collapsed;
+                Btn("EditorSubmit").ToolTip=null;
                 Btn("ClearPresetKey").Visibility=page==DialogPage.Shortcut ? Visibility.Visible : Visibility.Collapsed;
                 Btn("IdentifyScreens").Visibility=page==DialogPage.Monitor ? Visibility.Visible : Visibility.Collapsed;
                 Btn("EditorCancel").Content=T(page==DialogPage.Update ? "Close" : "Cancel");
