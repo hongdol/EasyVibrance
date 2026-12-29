@@ -355,7 +355,7 @@ namespace EasyVibrance
                     HardwareChecks.Run(args[1]);
                     return 0;
                 }
-                if (args.Length==2 && (args[0]=="background" || args[0]=="window-only" || args[0]=="commit-probe"))
+                if (args.Length==2 && (args[0]=="hotkey" || args[0]=="background" || args[0]=="window-only" || args[0]=="commit-probe"))
                 {
                     Dashboard.MeasureBackground(scratch,Int32.Parse(args[1]),args[0]);
                     return 0;
@@ -371,6 +371,7 @@ namespace EasyVibrance
                     return 0;
                 }
                 RecoveryChecks.OwnerExit();
+                Dashboard.ColdHotkeys();
                 DiagnosticChecks.Log(scratch);
                 CheckAmd();
                 ListChecks.Placement();

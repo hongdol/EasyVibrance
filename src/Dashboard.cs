@@ -303,6 +303,9 @@ namespace EasyVibrance
             Changed();
         }
 
+        // Only Checks.exe supplies the phase clock. Calls disappear from the app.
+        partial void MarkHotkey(int phase);
+
         IntPtr Message(IntPtr hwnd, int msg, IntPtr wp, IntPtr lp, ref bool handled)
         {
             // Restore before logoff or suspend. Resume from fresh readings if shutdown is cancelled.
@@ -324,15 +327,22 @@ namespace EasyVibrance
             if (msg == 0x007E && !disposed) QueueDisplayRefresh(); // WM_DISPLAYCHANGE
             if (msg == 0x0312 && session != null && !disposed)
             {
-                var game = session.Switch(front.Read(), wp.ToInt32(), lp);
+                MarkHotkey(1);
+                string foreground=front.Read();
+                MarkHotkey(2);
+                var game = session.Switch(foreground, wp.ToInt32(), lp);
+                MarkHotkey(3);
                 if (game != null)
                 {
                     AppLog.Step("preset.hotkey");
+                    MarkHotkey(4);
                     if (game==data.Current)
                     {
                         if (CanDraw) DrawLooks(); else deferredLook=true;
                     }
+                    MarkHotkey(5);
                     QueueSave();
+                    MarkHotkey(6);
                 }
                 handled = true;
             }
