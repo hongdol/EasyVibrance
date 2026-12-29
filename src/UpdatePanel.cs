@@ -268,7 +268,7 @@ namespace EasyVibrance
                     detail.Text=T("VerificationStopped");
                     break;
                 case UpdateState.Blocked:
-                    title.Text=pendingVersion==null ? T("PausedUpdate") : T("Available",pendingVersion.ToString(3));
+                    title.Text=pendingVersion==null ? T("PausedUpdate") : T("NewVersionFound",pendingVersion.ToString(3));
                     detail.Text=pauseKey=="RegisteredRunning" && blockingProcess!=null ?
                         T("RegisteredRunning",blockingProcess) : T(pauseKey ?? "UpdateBlocked");
                     break;
@@ -364,6 +364,7 @@ namespace EasyVibrance
                     if (source.IsCancellationRequested && !disposed)
                     {
                         delay=10;
+                        pauseKey="UpdateBlocked";
                         UpdateStatus(UpdateState.Blocked);
                     }
                     updateCheck=null;
@@ -419,7 +420,8 @@ namespace EasyVibrance
         {
             pauseKey=data.NeedsReview ? "ReviewFirst" :
                 File.Exists(RecoveryGuard.Journal) ? "RecoveryFirst" :
-                !gamesChecked && GameRunning() ? (blockingProcess==null ? "UpdateBlocked" : "RegisteredRunning") : null;
+                !gamesChecked && GameRunning() ? (blockingProcess!=null ? "RegisteredRunning" :
+                    session?.Active==true ? "UpdateBlocked" : "CheckRunning") : null;
             return pauseKey!=null;
         }
 

@@ -71,8 +71,12 @@ namespace EasyVibrance
                 var choices=(Popup)CopyGame.Template.FindName("PART_Popup",CopyGame);
                 DiagnosticChecks.WaitFor(()=>choices.IsOpen && choices.Child.IsVisible &&
                     choices.Child.RenderSize.Height>0 && CopyGame.Items.Count==data.games.Count,"game choices open");
+                look.monitors=original.Copy();
+                look.monitors.screens.Add(new MonitorRule { id="opted-in",hdrCompatibility=true });
                 CopyGame.SelectedIndex=1;
                 CopyGame.IsDropDownOpen=false;
+                Assert(Label("PresetHint").Text.Contains(T("CopyHdrOff")),"explain HDR permission reset before copying");
+                look.monitors=original;
                 var suggestion=destination.SuggestedName(look.name,80);
                 Assert(save.IsEnabled && PresetInput.Text==suggestion &&
                     Label("PreviewKey").Text==KeyChord.Label(destination.NextPresetKey()),"preview uses destination names and keys");

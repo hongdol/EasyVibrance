@@ -134,6 +134,15 @@ namespace EasyVibrance
                     Installer.CleanIdleFolder(idle);
                     Assert(File.Exists(unknown),"idle cleanup does not remove unrelated files");
                     File.Delete(unknown);
+                    File.WriteAllText(Installer.Marker(idle),"pending");
+                    Installer.CleanIdleFolder(idle);
+                    Assert(File.Exists(Installer.Marker(idle)),"preserve interrupted installation");
+                    File.Delete(Installer.Marker(idle));
+                    var pending=Path.Combine(unused,ReleaseFeed.Archive);
+                    File.WriteAllBytes(pending,source);
+                    Installer.CleanIdleFolder(idle);
+                    Assert(File.ReadAllBytes(pending).SequenceEqual(source),"preserve staged ZIP");
+                    File.Delete(pending);
                     Installer.CleanIdleFolder(idle);
                     Assert(!Directory.Exists(unused),"retire the empty update directory");
                 }

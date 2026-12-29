@@ -60,6 +60,26 @@ namespace EasyVibrance
                 File.Delete(path+".external.bak");
             }
 
+            // A delayed or missing receipt is not proof that the current
+            // hardware belongs to this session. Do not clear the backup.
+            store=new RecoveryStore(path,()=>true);
+            driver=new Driver();
+            using (var lost=new Output("panel",driver,store,_=>{}))
+            {
+                lost.Set(preset);
+                lost.Disconnect();
+            }
+            var mapping=path+"."+store.Find("panel").Receipt+".bin";
+            File.Move(mapping,mapping+".offline");
+            using (var retry=new Output("panel",driver,store,_=>{}))
+            {
+                retry.Reset();
+                Assert(driver.saturation==45 && !store.Empty,"missing confirmation file blocks unsafe replay");
+                File.Move(mapping+".offline",mapping);
+                retry.Reset();
+                Assert(store.Empty && driver.saturation==11 && !File.Exists(mapping),"reconnected receipt retires after recovery");
+            }
+
             var external=Output.Curve(new Look { gamma=1.1 });
             driver=new Driver();
             using (var live=new Output("panel",driver,store=new RecoveryStore(path,()=>true),_=>{}))

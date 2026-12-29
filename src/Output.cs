@@ -426,7 +426,7 @@ namespace EasyVibrance
             if (receipt==null && original.Receipt!=null)
             {
                 try { receipt=store.OpenReceipt(original.Receipt,false); }
-                catch (Exception e) { Report("RecoverySave",e); return false; }
+                catch (Exception e) { Report("ReceiptMissing",e); return false; }
             }
             var state = original.Copy();
             bool changed = false;

@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -261,21 +262,29 @@ namespace EasyVibrance
                         Console.Out.Flush();
                         Pump(12000); // Windows counters are queried outside the CPU timing windows.
                     }
+                    var handoff=new double[40];
                     Sample("switch",()=>{
                         for (int i=0;i<40;i++)
                         {
                             bool handled=false;
+                            long start=Stopwatch.GetTimestamp();
                             view.Message(IntPtr.Zero,0x0312,new IntPtr(i%2),IntPtr.Zero,ref handled);
+                            handoff[i]=(Stopwatch.GetTimestamp()-start)*1000d/Stopwatch.Frequency;
                             Pump(100);
                         }
                         Pump(600);
                     });
+                    Array.Sort(handoff);
+                    Console.WriteLine("EV_BENCH hotkey-dispatch count=40 medianMs={0:F3} p95Ms={1:F3} maxMs={2:F3}",
+                        (handoff[19]+handoff[20])/2,handoff[37],handoff[39]);
                     Assert(view.output.WaitIdle(4000) && driver.saturation==40 && Library.Open(file).Current.selected==1,
                         "forty hidden switches persist the last preset");
                     Assert(view.Root==null && view.Window.Content==null,"hidden switching never creates the dashboard");
                     game.process="Fixture";
                     view.TrackForeground();
                     Assert(view.output.WaitIdle(4000) && store.Empty && driver.saturation==11,"fixture restores on focus loss");
+                    Assert(!Directory.EnumerateFiles(Path.GetDirectoryName(file),Path.GetFileName(file)+".*.bin").Any(),
+                        "released display does not keep a mapped receipt");
                     view.Window.ShowActivated=false;
                     view.Window.ShowInTaskbar=false;
                     view.Window.Opacity=0;

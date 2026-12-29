@@ -2,7 +2,7 @@
 
 [English](TRANSPARENCY.md) | [한국어](TRANSPARENCY.ko.md) | **日本語** | [Русский](TRANSPARENCY.ru.md) | [README](README.ja.md)
 
-**対象** | [Windows x64 v1.1.1](https://github.com/hongdol/EasyVibrance/releases/tag/v1.1.1) | [ソースコード `5b11033`](https://github.com/hongdol/EasyVibrance/tree/5b11033e830fa3a4e06a9815aa367d03902f4461)
+**対象** | Windows x64 1.5.2 | [VERSION](VERSION) | [build.ps1](build.ps1)
 
 > **1.4.0** | 一時的な通信障害時は、今回の起動中に取得した SHA-256 で保存済みの ZIP を再検証します。アプリでハッシュの表示とコピーができます。 変更履歴はアプリに同梱されます。新バージョンの概要は通常の更新確認に対する GitHub の応答から取得し、プレーンテキストで表示します。GitHub ボタンで選択したリリースのページが開きます。延期したバージョンは `profiles.json` の `deferredUpdate` に保存され、終了時にはインストールされません。ZIP の SHA-256 の一致はファイルの整合性を確認するもので、発行元の身元を保証しません。 [ReleaseFeed.cs](src/ReleaseFeed.cs) [UpdatePanel.cs](src/UpdatePanel.cs)
 
@@ -15,10 +15,10 @@ EasyVibrance は選択したモニターの色出力を調整します。ゲー�
 ## プリセットの適用と復元
 
 1. ゲームごとの自動適用が有効な場合、最前面のウィンドウの**プロセス名**を登録済みのゲームと照合します。実行ファイルが異なっても、名前が同じなら同じプロファイルが適用される場合があります。
-2. 指定したモニターに選択中のプリセットを適用します。明るさ、コントラスト、ガンマは SDR モードを確認できた場合に限り、Windows のガンマランプ（`GetDeviceGammaRamp`、`SetDeviceGammaRamp`）で調整します。彩度の調整には、対応する環境で NVIDIA NVAPI のデジタルバイブランスまたは AMD ADL の色調整機能を使います。
+2. 明るさ、コントラスト、ガンマは SDR で Windows のガンマランプ（`GetDeviceGammaRamp`、`SetDeviceGammaRamp`）を使用します。HDR ではプリセットと画面ごとに実験的な設定を許可した場合のみ試行します。彩度は対応する NVIDIA NVAPI または AMD ADL で調整します。別のゲームにコピーすると HDR の実験設定はオフになります。
 3. 別の登録済みゲームに切り替えると、そのゲームのプロファイルが適用されます。デスクトップや未登録のアプリに切り替えた場合や自動適用をオフにした場合は、元の表示設定への復元を試みます。保存したプリセットは変わりません。
 
-[Session.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Session.cs) | [Output.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Output.cs) | [DisplayDriver.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/DisplayDriver.cs) | [AmdSaturation.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/AmdSaturation.cs)
+[Session.cs](src/Session.cs) | [Output.cs](src/Output.cs) | [DisplayDriver.cs](src/DisplayDriver.cs) | [AmdSaturation.cs](src/AmdSaturation.cs)
 
 ## プロセスへのアクセスとショートカット
 
@@ -26,45 +26,45 @@ Windows マニフェストでは `asInvoker` と `uiAccess=false` を指定し�
 
 | 目的 | 処理とソースコード |
 | --- | --- |
-| ウィンドウの切り替えと終了の検出 | ゲームのプロセス外で `SetWinEventHook` を使って `EVENT_SYSTEM_FOREGROUND` を受け取り、最前面のウィンドウと PID を定期的に確認します。プロセスの終了確認には `SYNCHRONIZE`（`0x00100000`）を使い、ハンドルを取得できない場合は .NET の `HasExited` も使います。[Session.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Session.cs)、[Dashboard.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Dashboard.cs) |
-| ゲームの選択とアイコン表示 | 現在の Windows セッション内のプロセス名とメインウィンドウのタイトルを一覧表示します。権限があれば `PROCESS_QUERY_LIMITED_INFORMATION`（`0x1000`）と `QueryFullProcessImageName` で実行ファイルのパスを取得し、`ExtractIconEx` でアイコンを読み取ります。[RunningApps.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/RunningApps.cs)、[ApplicationIcons.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/ApplicationIcons.cs) |
-| Tarkov と Arena の識別 | `EscapeFromTarkov` と `EscapeFromTarkovArena` の表示名を補完します。保存された実行ファイルが見つからない場合は、システムドライブ上の Battlestate Games の既定のインストール先も確認します。[Library.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Library.cs#L78-L91) |
-| プリセットの切り替え | ゲーム内ショートカットが有効で、最前面のゲームにプリセットが 2 つ以上ある場合、割り当てたキーの組み合わせを `RegisterHotKey` で登録します。切り替えの直前に対象のゲームが最前面にあることを再確認します。[Shortcuts.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Shortcuts.cs)、[Session.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Session.cs) |
+| ウィンドウの切り替えと終了の検出 | ゲームのプロセス外で `SetWinEventHook` を使って `EVENT_SYSTEM_FOREGROUND` を受け取り、最前面のウィンドウと PID を定期的に確認します。プロセスの終了確認には `SYNCHRONIZE`（`0x00100000`）を使い、ハンドルを取得できない場合は .NET の `HasExited` も使います。[Session.cs](src/Session.cs)、[Dashboard.cs](src/Dashboard.cs) |
+| ゲームの選択とアイコン表示 | 現在の Windows セッション内のプロセス名とメインウィンドウのタイトルを一覧表示します。権限があれば `PROCESS_QUERY_LIMITED_INFORMATION`（`0x1000`）と `QueryFullProcessImageName` で実行ファイルのパスを取得し、`ExtractIconEx` でアイコンを読み取ります。[RunningApps.cs](src/RunningApps.cs)、[ApplicationIcons.cs](src/ApplicationIcons.cs) |
+| Tarkov と Arena の識別 | `EscapeFromTarkov` と `EscapeFromTarkovArena` の表示名を補完します。保存された実行ファイルが見つからない場合は、システムドライブ上の Battlestate Games の既定のインストール先も確認します。[Library.cs](src/Library.cs#L78-L91) |
+| プリセットの切り替え | ゲーム内ショートカットが有効で、最前面のゲームにプリセットが 2 つ以上ある場合、割り当てたキーの組み合わせを `RegisterHotKey` で登録します。切り替えの直前に対象のゲームが最前面にあることを再確認します。[Shortcuts.cs](src/Shortcuts.cs)、[Session.cs](src/Session.cs) |
 
 対象のコードにはゲームメモリの読み書き、コードの注入、描画処理のフック、ゲームファイルの変更、プレイ画面の解析、ゲーム通信の傍受を行う機能はありません。プレイヤーの入力の代行、ゲーム操作の自動化、アンチチートの回避も行いません。
 
 ## ローカルデータと異常終了時の復元
 
-- **プロファイル**は実行ファイルと同じフォルダーの `profiles.json` とそのバックアップに保存されます。ゲーム名、実行ファイルのパス、プリセット、モニターの割り当て、ショートカットが含まれる場合があります。共有コードと `.evpreset` にはゲーム名、プリセット名、設定値、有効な効果が含まれます。実行ファイルのパス、モニターの割り当て、ショートカットは含まれません。共有前に名前を確認してください。[Sharing.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Sharing.cs) | [Transfer.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Transfer.cs)
-- **復元用の記録**として、変更前の値とモニターの識別情報を `%LOCALAPPDATA%\hongdol\EasyVibrance\recovery-v1.json` に保存します。別プロセスの `EasyVibrance.exe --watch` がアプリの終了を待ち、異常終了時に復元を試みます。モニターの切断、HDR、ドライバーのエラーで復元が遅れる場合があります。ファイルを消さずにモニターを再接続し、必要に応じて SDR に戻してからアプリを再起動してください。[Recovery.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Recovery.cs)
-- **診断ログ**は `%LOCALAPPDATA%\hongdol\EasyVibrance\logs` に保存されます。バージョン、日時、プロセス ID、スレッド ID、内部イベント、エラーのスタックトレースを含みます。公開する前に内容を確認してください。[AppLog.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/AppLog.cs)
+- **プロファイル**は実行ファイルと同じフォルダーの `profiles.json` とそのバックアップに保存されます。ゲーム名、実行ファイルのパス、プリセット、モニターの割り当て、ショートカットが含まれる場合があります。共有コードと `.evpreset` にはゲーム名、プリセット名、設定値、有効な効果が含まれます。実行ファイルのパス、モニターの割り当て、ショートカットは含まれません。共有前に名前を確認してください。[Sharing.cs](src/Sharing.cs) | [Transfer.cs](src/Transfer.cs)
+- 画面を識別できない場合は適用と復元を保留します。復元時に彩度とガンマを個別に確認し、最後の確認後に外部で変更された値は維持します。元の画面と SDR または HDR モードに戻して再試行してください。 変更前に元の値を `%LOCALAPPDATA%\hongdol\EasyVibrance\recovery-v1.json` に保存します。異常終了時は別の監視プロセスが復元を試みます。同じ場所の `.bin` に最後に確認した出力を、`.external.bak` に直近の競合時の元の値を保存します。書き込み中の終了で確認値がない場合や旧形式の記録では元の値を使用します。復元完了まで削除しないでください。 [Recovery.cs](src/Recovery.cs) / [DisplayReceipt.cs](src/DisplayReceipt.cs) / [Output.cs](src/Output.cs)
+- **診断ログ**は `%LOCALAPPDATA%\hongdol\EasyVibrance\logs` に保存されます。バージョン、日時、プロセス ID、スレッド ID、内部イベント、エラーのスタックトレースを含みます。公開する前に内容を確認してください。[AppLog.cs](src/AppLog.cs)
 
 ## 通信と更新
 
-自動更新は既定で有効です。設定でオフにしても手動で確認できます。更新の確認前にプロセス名を調べ、登録済みのゲームが起動している場合は確認を延期します。HTTPS で `api.github.com` から最新リリースの情報を取得し、新しいバージョンの ZIP をダウンロードすることがあります。GitHub にはユーザーエージェントに含まれるアプリのバージョンと、IP アドレスなどの通常の接続情報が伝わります。更新機能はプロセス一覧、プロファイル、ログを送信しません。
+自動更新は既定で有効です。設定でオフにしても手動で確認できます。プロセス名を調べ、登録アプリの起動中は自動ダウンロードとインストールを延期します。HTTPS で `api.github.com` から最新リリースの情報を取得し、新しいバージョンの ZIP をダウンロードすることがあります。GitHub にはユーザーエージェントに含まれるアプリのバージョンと、IP アドレスなどの通常の接続情報が伝わります。更新機能はプロセス一覧、プロファイル、ログを送信しません。
 
-ZIP の SHA-256 を GitHub が提供する値と照合し、内容とバージョンを検証します。自動更新は通常、トレイメニューからアプリを終了するときに適用されます。外部リンクをクリックすると既定のブラウザーで開きます。
+登録アプリの実行中や復元またはプリセット確認の待機中は自動ダウンロードとインストールを保留し、手動確認ではバージョン情報のみ取得します。 ZIP のハッシュと内容を検証します。「後で」を選ぶと終了時にインストールされません。
 
-ZIP のダウンロード時に許可するリダイレクト先は `release-assets.githubusercontent.com` と `objects.githubusercontent.com` のみです。更新ファイルは実行ファイルと同じ場所にある `.easyvibrance-update` フォルダーに保存されます。
+登録したアプリがバックグラウンドで動作中でも、手動で最新版を確認できます。更新がある場合は表示されたアプリを終了し、画面の復元後に再試行してください。`.easyvibrance-update` は更新用の作業フォルダーです。存在するだけで更新が停止することはありません。 ZIP のリダイレクト先 — `release-assets.githubusercontent.com`, `objects.githubusercontent.com`.
 
-[UpdatePanel.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/UpdatePanel.cs) | [ReleaseFeed.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/ReleaseFeed.cs) | [Installer.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Installer.cs) | [Artwork.cs](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/Artwork.cs)
+[UpdatePanel.cs](src/UpdatePanel.cs) | [ReleaseFeed.cs](src/ReleaseFeed.cs) | [Installer.cs](src/Installer.cs) | [Artwork.cs](src/Artwork.cs)
 
-## v1.1.1 の検証方法
+## v1.5.2 の検証方法
 
-実行ファイルは未署名です。PowerShell で `Get-FileHash .\EasyVibrance-win-x64.zip -Algorithm SHA256` を実行し、以下の配布 ZIP のハッシュ値と比較してください。一致すれば、ダウンロードしたファイルが配布物と同一であることを確認できます。
-
-```text
-4323f68e3783accd4523246e6019830864897839c4eeadaeb26f82536be7f929
-```
-
-Windows で Git、PowerShell、.NET Framework 4.7.2 以降を使います。ビルド前に HEAD が `5b11033e830fa3a4e06a9815aa367d03902f4461` であることを確認してください。[build.ps1](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/build.ps1) は NuGet から依存パッケージを取得し、ハッシュ値を検証します。ローカルでのビルド結果は配布 ZIP と異なる場合があります。
+実行ファイルは未署名です。正式リリースの SHA-256 と以下のコマンドで求めた ZIP のハッシュを比較してください。一致はファイルの整合性のみを示します。この文書と同じコミットのソースを確認してください。 [Releases](https://github.com/hongdol/EasyVibrance/releases)
 
 ```powershell
-git clone --branch v1.1.1 --depth 1 https://github.com/hongdol/EasyVibrance.git
+Get-FileHash .\EasyVibrance-win-x64.zip -Algorithm SHA256
+```
+
+Windows x64 / Git / PowerShell / .NET Framework 4.7.2+
+
+```powershell
+git clone --branch release/1.5.2 --depth 1 https://github.com/hongdol/EasyVibrance.git
 Set-Location EasyVibrance
 git rev-parse HEAD
 .\build.ps1 -Test
 .\build.ps1 -Staging
 ```
 
-[Windows マニフェスト](https://github.com/hongdol/EasyVibrance/blob/5b11033e830fa3a4e06a9815aa367d03902f4461/src/EasyVibrance.manifest) | [サードパーティーに関する表記](notices/Components.md)
+[Windows マニフェスト](src/EasyVibrance.manifest) | [サードパーティーに関する表記](notices/Components.md)

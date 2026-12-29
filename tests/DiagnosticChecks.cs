@@ -38,7 +38,7 @@ namespace EasyVibrance
             blockingProcess="Codex";
             UpdateStatus(UpdateState.Blocked);
             Assert(staged==null && Label("UpdateDetail").Text.Contains("Codex.exe") &&
-                Label("UpdateHeadline").Text.Contains("1.5.3") && !InstallOnExit,
+                Label("UpdateHeadline").Text==Locale.T("NewVersionFound","1.5.3") && !InstallOnExit,
                 "metadata only shows the blocking executable and never offers install "+code);
             shot("updates-wait-"+code);
             pendingVersion=null;
