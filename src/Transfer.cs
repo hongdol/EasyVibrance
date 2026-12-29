@@ -15,8 +15,8 @@ namespace EasyVibrance
             Open(T("ExportTitle"));
             Note(game.title+"   /   "+game.Active.name);
             var all=new CheckBox { Content=T("ExportAll",game.presets.Count),
-                Margin=new Thickness(0,10,0,14), IsEnabled=game.presets.Count>1 };
-            Fields.Children.Add(all);
+                Margin=new Thickness(0,10,0,14) };
+            if (game.presets.Count>1) Fields.Children.Add(all);
             Note(T("ShareHint"));
             ActionButton(T("SaveFile"),()=>{
                 var bundle=Bundle.From(game,all.IsChecked==true);
@@ -41,8 +41,9 @@ namespace EasyVibrance
         {
             Open(T("ImportTitle"));
             var code=Field(T("Paste"),"",131072);
-            Note(T("Drop"));
-            ActionButton(T("OpenFile"),()=>PickFile(".evpreset",null,file=>LoadShare(()=>Bundle.Read(file))));
+            code.ToolTip=T("Drop");
+            System.Windows.Automation.AutomationProperties.SetHelpText(code,T("Drop"));
+            ActionButton(T("OpenFile"),()=>PickFile(".evpreset",null,file=>LoadShare(()=>Bundle.Read(file)))).ToolTip=T("Drop");
             ActionButton(T("CheckCode"),()=>LoadShare(()=>Bundle.Decode(code.Text)),true);
         }
 
@@ -95,7 +96,7 @@ namespace EasyVibrance
             var list=new ListBox { MaxHeight=98 };
             foreach(var game in data.games)
             {
-                var item=Text(game.title+"    /    "+game.process,13);
+                var item=Text(game.title+"    /    "+game.process+".exe",13);
                 item.ToolTip=item.Text;
                 item.Height=35;
                 list.Items.Add(item);

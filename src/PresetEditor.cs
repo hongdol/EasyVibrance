@@ -21,7 +21,7 @@ namespace EasyVibrance
             internal Game Game;
             public Image Icon { get; set; }
             public string Title => Game.title;
-            public string Process => Game.process;
+            public string Process => Game.process+".exe";
             public override string ToString() => Title+"  /  "+Process;
         }
 
@@ -58,7 +58,9 @@ namespace EasyVibrance
         {
             if (page!=DialogPage.Preset || !InDialog) return;
             string name=PresetInput.Text.Trim();
-            Label("NameCount").Text=PresetInput.Text.Length+" / "+PresetInput.MaxLength;
+            int length=PresetInput.Text.Length;
+            Label("NameCount").Visibility=VisibleIf(length>=PresetInput.MaxLength-10);
+            Label("NameCount").Text=length+" / "+PresetInput.MaxLength;
             string issue=name.Length==0 ? T("NameRequired") : PresetTarget.HasPresetName(name) ? T("NameTaken") : "";
             Label("Error").Text=issue;
             Btn("EditorSubmit").IsEnabled=issue.Length==0;
@@ -76,10 +78,12 @@ namespace EasyVibrance
             Btn("EditorSubmit").Content=T(other ? "CopyText" : "Duplicate");
             Label("PreviewKey").Text=KeyChord.Label(target.NextPresetKey());
             int extras=other ? target.PlanCopy(data.Current,copyOriginal,next).Count-1 : 0;
-            Label("PresetHint").Text=!other ? T("CopyPresetHelp") :
-                extras==0 ? T("CopyGameHelp") : T("CopyLinked",extras);
-            if (other && copyOriginal.monitors.screens.Any(r=>r.hdrCompatibility))
-                Label("PresetHint").Text+=" "+T("CopyHdrOff");
+            bool resetHdr=other && copyOriginal.monitors.screens.Any(r=>r.hdrCompatibility);
+            string notice=extras>0 ? T("CopyLinked",extras) : "";
+            if (resetHdr) notice=(notice+" "+T("CopyHdrOff")).Trim();
+            Label("PresetHint").Text=notice;
+            Label("PresetHint").Visibility=VisibleIf(notice.Length>0);
+            Btn("EditorSubmit").ToolTip=T(other ? "CopyGameHelp" : "CopyPresetHelp");
             ValidatePresetName();
         }
 
@@ -115,7 +119,8 @@ namespace EasyVibrance
             {
                 PresetInput.Text=game.SuggestedName(T("FreshPreset"),PresetInput.MaxLength);
                 Btn("EditorSubmit").Content=T("CreatePreset");
-                Label("PresetHint").Text=T("AddPresetHelp");
+                Label("PresetHint").Visibility=Visibility.Collapsed;
+                Btn("EditorSubmit").ToolTip=T("AddPresetHelp");
                 Label("PreviewKey").Text=KeyChord.Label(game.NextPresetKey());
                 ValidatePresetName();
             }
@@ -196,6 +201,7 @@ namespace EasyVibrance
                 Btn("EditorSubmit").IsEnabled=valid && conflict==null && chord!=target.Shortcut;
                 if (!valid) return;
                 if (candidate!=chord) Fade(Find<WrapPanel>("KeyCaps"),.6,115);
+                Label("SavedKey").Visibility=VisibleIf(chord!=target.Shortcut && target.Shortcut!=Keys.None);
                 candidate=chord;
                 ShowKeyCaps(chord);
                 Label("CaptureHint").Text=T(chord==Keys.None && target.Shortcut!=Keys.None ? "ClearHint" : "CaptureHint");

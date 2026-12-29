@@ -21,6 +21,9 @@ namespace EasyVibrance
             Btn("Update").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var submit=Btn("EditorSubmit");
             Assert(!submit.IsEnabled && staged==null,"no install action while checking");
+            Assert(!Label("UpdateDetail").IsVisible && !Label("UpdatePolicy").IsVisible &&
+                Label("EditorGame").Text==Locale.T("InstalledVersion",ReleaseFeed.Installed.ToString(3)) &&
+                Find<Image>("UpdateLogo").IsVisible,"one update header while checking "+code);
             UpdateStatus(UpdateState.Downloading,64);
             shot("download-"+code);
             var progress=Find<ProgressBar>("UpdateProgress");
@@ -30,6 +33,8 @@ namespace EasyVibrance
                 UpdateStatus(state);
                 Assert(submit.IsEnabled && (string)submit.Content==Locale.T("TryAgain") && !progress.IsVisible,
                     "retry without offering installation "+state);
+                Assert(Label("UpdateDetail").IsVisible && Label("UpdatePolicy").IsVisible==(state==UpdateState.InstallFailed),
+                    "show error details and installation policy when relevant "+state+" "+code);
                 if (code=="ko" && state==UpdateState.Failed) shot("update-failed");
                 if (state==UpdateState.VerificationFailed) shot("updates-verification-"+code);
             }
@@ -250,9 +255,11 @@ namespace EasyVibrance
                 "all commands visible in settings without language selector");
             Click(keyButtons["NewGame"]);
             Press(Key.F1);
-            Assert(recording=="NewGame" && Label("ShortcutHint").Text.Contains(Locale.T("Settings")),
+            Assert(recording=="NewGame" && Label("ShortcutHint").IsVisible && Label("ShortcutHint").Text.Contains(Locale.T("Settings")),
                 "duplicate shortcut names the conflicting action");
+            shot("settings-conflict");
             Press(Key.Escape);
+            Assert(!Label("ShortcutHint").IsVisible,"hide key help after capture");
             Assert(InDialog && recording==null && !Btn("SaveSettings").IsEnabled,"escape stops recording without closing settings");
             Click(keyButtons["NewGame"]);
             Press(Key.F6);
@@ -449,6 +456,9 @@ namespace EasyVibrance
             WaitFor(()=>results.Items.Count==4 && ((Image)((Grid)results.Items[0]).Children[0]).Source is BitmapSource,
                 "fixed process examples loaded "+code);
             shot("add-game-"+code);
+            Assert(view.Find<TextBlock>("SourceHint").Text==Locale.T("GameSource") &&
+                view.Find<TextBlock>("TitleHint").IsVisible && !view.Find<TextBlock>("EditorGame").IsVisible &&
+                !view.Find<Image>("UpdateLogo").IsVisible,"picker keeps file and optional name clear "+code);
             IconButton(view,"EditorClose","Close");
             IconButton(view,"RefreshProcesses","Refresh");
             Assert(view.Find<ScrollViewer>("EditorBody").ScrollableHeight==0 &&

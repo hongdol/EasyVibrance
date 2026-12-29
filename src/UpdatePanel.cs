@@ -234,6 +234,7 @@ namespace EasyVibrance
             Label("UpdatePolicy").Text=T(!data.autoUpdates ? "ManualUpdates" :
                 staged?.RequiresRetry==true || state==UpdateState.InstallFailed ? "RetryPolicy" :
                 ready ? "LaterPolicy" : "UpdateHelp");
+            Label("UpdatePolicy").Visibility=VisibleIf(state==UpdateState.InstallFailed);
             var color=ColorOf(busy ? "#BDAEFF" : success ? "#66E6CA" : "#FFCA82");
             Find<Border>("UpdateMark").Background=ColorOf(busy ? "#342D55" : success ? "#173A38" : "#412F24");
             var mark=Find<System.Windows.Shapes.Path>("UpdateSymbol");
@@ -244,11 +245,12 @@ namespace EasyVibrance
             var title=Label("UpdateHeadline");
             title.Foreground=color;
             var detail=Label("UpdateDetail");
+            detail.Visibility=VisibleIf(state!=UpdateState.Checking);
             switch (state)
             {
                 case UpdateState.Checking:
                     title.Text=T("UpdateChecking");
-                    detail.Text=T("CheckHint");
+                    detail.Text="";
                     break;
                 case UpdateState.Downloading:
                     title.Text=T("Downloading",downloadPercent);
@@ -396,7 +398,7 @@ namespace EasyVibrance
         {
             gameExitRetry.Stop();
             Open(T("Updates"),DialogPage.Update);
-            Label("InstalledVersion").Text=T("InstalledVersion",ReleaseFeed.Installed.ToString(3));
+            Label("EditorGame").ToolTip=Label("EditorGame").Text=T("InstalledVersion",ReleaseFeed.Installed.ToString(3));
             Label("UpdateMode").Text=T(data.autoUpdates ? "On" : "Off");
             Label("UpdateMode").Foreground=ColorOf(data.autoUpdates ? "#65E6CC" : "#BEC7DB");
             LoadHistory();

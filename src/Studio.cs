@@ -40,9 +40,18 @@ namespace EasyVibrance
             var icons=new ApplicationIcons();
             foreach (Game g in data.games)
             {
-                Grid row = Columns(30,48,200,0);
+                Grid row = Columns(30,40,0,165);
                 var picture=icons.Picture(g.executable,24,g.process);
-                Put(row,picture,Text(g.title),Text(g.process,13,"#B6BFD6"));
+                var file=g.process+".exe";
+                var executable=Text(file,13,"#B6BFD6");
+                executable.TextAlignment=TextAlignment.Right;
+                executable.Margin=new Thickness(10,0,0,0);
+                if (String.Equals(g.title,file,StringComparison.OrdinalIgnoreCase))
+                {
+                    executable.Visibility=Visibility.Collapsed;
+                    row.ColumnDefinitions[2].Width=new GridLength(0);
+                }
+                Put(row,picture,Text(g.title),executable);
                 row.ToolTip = g.title + "\n" + (g.executable ?? g.process) + "\n" + T("DragHint");
                 AutomationProperties.SetName(row, g.title + ", " + g.process);
                 games.Items.Add(row);
@@ -86,6 +95,11 @@ namespace EasyVibrance
                     };
                     var key=Text(KeyChord.Label(p.Shortcut),13,"#C9CFE4");
                     key.HorizontalAlignment=HorizontalAlignment.Right;
+                    if (p.Shortcut==System.Windows.Forms.Keys.None)
+                    {
+                        key.Visibility=Visibility.Collapsed;
+                        row.ColumnDefinitions[2].Width=new GridLength(0);
+                    }
                     Put(row,mark,Text(p.name,14),key);
                     AutomationProperties.SetName(row,p.name+" "+key.Text);
                     row.ToolTip=p.name+"    "+key.Text+"\n"+T("DragHint");
@@ -116,7 +130,6 @@ namespace EasyVibrance
         readonly CheckBox[] switches=new CheckBox[4];
         void PaintEffect(int i)
         {
-            Label("ChannelCount").Text = T("ActiveCount", switches.Count(x => x?.IsChecked == true));
             double opacity=switches[i].IsChecked==true ? 1 : .55;
             if (bars[i].GetAnimationBaseValue(UIElement.OpacityProperty).Equals(opacity)) return;
             double old=bars[i].Opacity;

@@ -160,7 +160,7 @@ namespace EasyVibrance
                             if (game==data.Current) ScreenLabel();
                             Changed();
                         }
-                    }), monitor==null ? KeyChord.Label(p.Shortcut) : null,p==current));
+                    }), monitor==null && p.Shortcut!=WF.Keys.None ? KeyChord.Label(p.Shortcut) : null,p==current));
                 }
                 if (monitor==null && plan.mode!=MonitorPlan.Primary && game.presets.Count>1)
                     foreach (var m in monitors.Where(m=>plan.Resolve(game,m)!=null))

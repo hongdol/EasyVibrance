@@ -180,7 +180,8 @@ namespace EasyVibrance
             summary.Text = targets.Any(m => plan.Resolve(game,m) != game.Active)
                 ? String.Join("   /   ", targets.Select(m => m.Number + " → " + plan.Resolve(game,m).name)) : "";
             summary.ToolTip = Btn("Screen").ToolTip;
-            Label("DeviceDetail").Text = targets.Length == 0 ? T("Offline") :
+            Label("DeviceDetail").Visibility=VisibleIf(targets.Length>0);
+            Label("DeviceDetail").Text = targets.Length == 0 ? "" :
                 String.Join("    /    ", targets.Select(m => Detail(m).Replace(m.Title+"   /   ","")));
             Label("DeviceDetail").ToolTip = Btn("Screen").ToolTip;
             if (!outputsReady) return;
@@ -218,6 +219,7 @@ namespace EasyVibrance
                 bool invalid=manual && selected.Count==0;
                 int count=monitors.Count(m=>draft.mode==MonitorPlan.Primary ? m.Primary : !manual || selected.Contains(m.Id));
                 var counter=Label("TargetCount");
+                counter.Visibility=VisibleIf(manual || count==0);
                 counter.Text=T("TargetCount",count+" / "+monitors.Length);
                 counter.Foreground=ColorOf(count==0 ? "#FFCA82" : "#72EBD4");
                 Label("Error").Text=invalid ? T("SelectOne") : "";
@@ -228,8 +230,6 @@ namespace EasyVibrance
                 SelectMode(mode==MonitorPlan.Primary ? 0 : mode==MonitorPlan.All ? 1 : 2,draft.mode!=mode);
                 draft.mode=mode;
                 list.Children.Clear();
-                Label("ModeHint").Text=T(mode==MonitorPlan.Primary ? "PrimaryHint" :
-                    mode==MonitorPlan.All ? "PlanHint" : "ManualHint");
                 foreach (var m in monitors)
                     list.Children.Add(MonitorRow(game,look,mode,selected,draft.Find(m.Id),m,Summary));
                 if (mode!=MonitorPlan.Primary)
@@ -343,7 +343,7 @@ namespace EasyVibrance
                 if (hdr!=null) hdr.Visibility=enabled ? Visibility.Visible : Visibility.Collapsed;
                 bool choose=enabled && !primary;
                 source.Visibility=choose ? Visibility.Visible : Visibility.Collapsed;
-                fixedValue.Visibility=choose ? Visibility.Collapsed : Visibility.Visible;
+                fixedValue.Visibility=VisibleIf(!choose && !manual);
                 fixedValue.ToolTip=fixedValue.Text=enabled ? look.name : T("Off");
                 card.Background=ColorOf(enabled ? "#1C2435" : "#121721");
                 card.BorderBrush=ColorOf(enabled ? "#384663" : "#292F40");
