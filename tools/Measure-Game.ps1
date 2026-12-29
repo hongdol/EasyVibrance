@@ -10,6 +10,8 @@ param(
     [string]$PresentMon="$env:ProgramFiles\NVIDIA Corporation\FrameViewSDK\bin\PresentMon_x64.exe",
     [string]$Folder=(Join-Path $PSScriptRoot '..\out\bench'),
     [string]$CsvPath,
+    [string]$ReplayPath,
+    [ValidateRange(0,300)][int]$WarmupSeconds=5,
     [int]$GamePid,
     [long]$QpcFrequency=[Diagnostics.Stopwatch]::Frequency,
     [long[]]$SwitchTicks=@(),
@@ -116,6 +118,35 @@ function Read-FrameCapture([string]$Path,[int]$GameId,[long]$Frequency,[long[]]$
         SwitchDeltaMs=($windows.DeltaMs | Measure-Object -Maximum).Maximum
     }
     return $metrics
+}
+
+# The standalone D3D11 scene timestamps its own Present calls. Keep this
+# diagnostic separate from the PresentMon comparison and its displayed flags.
+function Read-ReplayCapture([string]$Path,[int]$Warmup,[long[]]$Events) {
+    $rows=@(Import-Csv -LiteralPath $Path)
+    if ($rows.Count -lt 101) { throw 'Incomplete replay' }
+    $hz=[long]$rows[0].Frequency
+    $start=[long]$rows[0].Ticks
+    if ($hz -le 0 -or $start -le 0) { throw 'Invalid replay clock' }
+    $prev=0L
+    $ticks=[long[]]@(foreach ($row in $rows) {
+        $q=[long]$row.Ticks
+        if ($q -le $prev -or [long]$row.Frequency -ne $hz) { throw 'Inconsistent replay clock' }
+        $prev=$q
+        if (($q-$start)/$hz -lt $Warmup) { continue }
+        if ($row.Foreground -ne '1') { throw 'Replay lost focus. Discarding run.' }
+        $q
+    })
+    if ($ticks.Count -lt 101) { throw 'Not enough frames after warm-up' }
+    $ms=[double[]]::new($ticks.Count-1)
+    for ($i=1;$i -lt $ticks.Count;$i++) { $ms[$i-1]=1000.0*($ticks[$i]-$ticks[$i-1])/$hz }
+    $windows=@(Get-SwitchWindows $ticks $ms $Events $hz)
+    if ($windows.Count -ne $Events.Count) { throw 'Switch outside measured replay' }
+    $result=Get-FrameResult $ms
+    $result | Add-Member -NotePropertyMembers @{
+        Source='OrbitDash'; WarmupSeconds=$Warmup; SwitchCount=$windows.Count; Windows=$windows
+    }
+    $result
 }
 
 function Get-SwitchTicks($Processes,[bool]$Required=$true) {
@@ -270,12 +301,29 @@ if ($SelfTest) {
             } catch { $threw=$true }
             if (!$threw) { throw "Invalid $case capture accepted" }
         }
+        $replay=@('Ticks,Foreground,Frequency')+@(0..400 | ForEach-Object { "$(100000+$_*10),1,1000" })
+        $replay | Set-Content -LiteralPath $file
+        $test=Read-ReplayCapture $file 1 @(102000)
+        if ($test.Frames -ne 300 -or $test.Low1 -ne 100 -or $test.Windows[0].AfterMaxMs -ne 10) {
+            throw 'Invalid D3D11 replay metrics'
+        }
+        foreach ($bad in '104010,0,1000','104000,1,1000','104010,1,2500') {
+            ($replay + $bad) | Set-Content -LiteralPath $file
+            $threw=$false
+            try { $null=Read-ReplayCapture $file 1 @() } catch { $threw=$true }
+            if (!$threw) { throw 'Invalid D3D11 replay accepted' }
+        }
     } finally { Remove-Item -LiteralPath $file }
     Write-Output 'PASS frame metrics, switch timing, invalid capture rejection and verdicts'
 
     return
 }
 
+if ($ReplayPath) {
+    if ($CsvPath -or $Summary -or $OffVsCandidate) { throw 'Replay metrics are standalone diagnostics' }
+    Read-ReplayCapture $ReplayPath $WarmupSeconds $SwitchTicks
+    return
+}
 if ($CsvPath) {
     Read-FrameCapture $CsvPath $GamePid $QpcFrequency $SwitchTicks ($Phase -eq 'Switch')
     return

@@ -36,6 +36,23 @@ GitHub Actions의 `measure` 작업은 같은 테스트 실행 파일로 세 가�
 2. 마지막으로 숨긴 직후와 1분 후를 비교합니다. Windows 자동 검사의 `EV_COMMIT`에서 `cycle-5`와 `cycles-idle`도 함께 확인합니다.
 3. `managedMiB`는 .NET 관리 메모리의 추정치입니다. `privateMiB`에 이미 포함되므로 합산하지 않습니다.
 
+## Direct3D 11 반복 부하 시험
+
+게임을 설치하지 않은 PC에서는 Orbit Dash로 동일한 장면을 반복할 수 있습니다. Visual Studio의 x64 개발자 PowerShell에서 저장소 루트를 열고 실행합니다. 빌드에는 C++ 도구와 Windows SDK가 필요합니다. 이 프로그램은 배포용 ZIP에 들어가지 않습니다.
+
+```powershell
+New-Item -ItemType Directory -Path out/replay -Force | Out-Null
+cl /nologo /O2 /EHsc tools\OrbitDash.cpp /Fo:out\replay\OrbitDash.obj /Fe:out\replay\OrbitDash.exe /link d3d11.lib user32.lib d3dcompiler.lib
+if ($LASTEXITCODE) { throw 'Build failed' }
+$scene = Start-Process -FilePath (Resolve-Path out/replay/OrbitDash.exe) -WorkingDirectory (Resolve-Path out/replay) -ArgumentList '128 1400' -PassThru -Wait
+if ($scene.ExitCode) { throw "Replay exited with code $($scene.ExitCode)" }
+./tools/Measure-Game.ps1 -ReplayPath "out/replay/OrbitDash-$($scene.Id).csv" -WarmupSeconds 5
+```
+
+첫 인수는 실행 시간(1~300초), 두 번째 인수는 픽셀 셰이더 반복 상한(1~2048, 기본값 52)입니다. 낮은 부하는 `128 52`, 높은 부하는 `128 1400`으로 비교합니다. 실제 부하는 GPU와 주사율에 따라 달라집니다. Esc로 중단할 수 있습니다. 같은 PID의 파일이 남아 있으면 기존 파일을 덮어쓰지 않고 저장을 중단합니다.
+
+1280×720 렌더링과 수직 동기화를 사용합니다. 앱을 완전히 종료한 조건과 OrbitDash.exe에 프리셋을 적용한 조건을 같은 부하로 번갈아 3회 이상 측정합니다. 처음 5초 이후 포커스를 잃은 기록은 제외합니다. CSV에는 Present 호출 직전의 QPC 시각, 포커스 여부, QPC 주파수가 기록됩니다. 같은 실행에서 얻은 `-SwitchTicks`를 넘기면 전환 전후 500ms도 확인할 수 있습니다. 이 결과는 프레임 제출 간격만 측정하므로 실제 표시 누락이나 특정 게임 성능은 별도로 확인합니다.
+
 ## 게임 프레임
 
 실시간 추적 권한이 있는 Windows 세션과 PresentMon 콘솔이 필요합니다. 자원 측정 스크립트는 따로 실행합니다. 현재 게임의 실행 파일 이름, PresentMon과 시험할 앱의 실제 경로를 사용하세요. 한 장면에서 워밍업을 마친 뒤 그래픽 옵션, FPS 제한과 모니터를 고정합니다.
