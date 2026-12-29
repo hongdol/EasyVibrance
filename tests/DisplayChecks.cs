@@ -188,6 +188,7 @@ namespace EasyVibrance
                 Assert(forced.Current.Active.Mask==Look.AllBits, "legacy force-default choice");
                 var safe = Library.Open(path);
                 Assert(safe.NeedsReview && safe.Current.Active.Mask==Look.ColorBit, "neutral legacy curve starts off");
+                Dashboard.CheckPowerTransitions(Library.Open(path),path);
                 safe.FinishMigration(false);
                 safe.Write(path);
                 Assert(!Library.Open(path).NeedsReview && File.ReadAllText(path+".before-effects.bak")==old,
@@ -427,6 +428,16 @@ namespace EasyVibrance
 
         public static void Run(string scratch)
         {
+            var panels=new[] { new MonitorInfo { Number=1, Primary=true }, new MonitorInfo { Number=2 } };
+            Assert(HardwareChecks.SelectOutput(panels,null)==panels[0] &&
+                HardwareChecks.SelectOutput(panels,"2")==panels[1],"explicit hardware test output, primary by default");
+            foreach (var bad in new[] { "0", "-1", "2 ", "3", "all", "" })
+            {
+                bool rejected=false;
+                try { HardwareChecks.SelectOutput(panels,bad); }
+                catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException) { rejected=true; }
+                Assert(rejected,"invalid hardware target never falls back to primary: "+bad);
+            }
             NvidiaSteps(scratch);
             Switching(scratch);
             SaturationChanges(scratch);

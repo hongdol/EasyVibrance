@@ -350,9 +350,11 @@ namespace EasyVibrance
                     catch (ReleaseFeed.Unpublished) { Console.WriteLine("HTTP 404: no public stable release"); }
                     return 0;
                 }
-                if (args.Length==2 && args[0]=="hardware")
+                if (args.Length>0 && args[0]=="hardware")
                 {
-                    HardwareChecks.Run(args[1]);
+                    if (args.Length!=2 && args.Length!=3)
+                        throw new ArgumentException("Expected hardware <action> [display number]");
+                    HardwareChecks.Run(args[1],args.Length==3 ? args[2] : null);
                     return 0;
                 }
                 if (args.Length==2 && (args[0]=="hotkey" || args[0]=="background" || args[0]=="window-only" || args[0]=="commit-probe"))

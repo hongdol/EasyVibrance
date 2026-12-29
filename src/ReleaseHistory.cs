@@ -20,6 +20,21 @@ namespace EasyVibrance
         }
 
         internal static readonly Change[] Entries = {
+            new Change("1.5.2","Improved",
+                "NVIDIA 채도가 같은 단계로 적용되면 중복 쓰기를 건너뜁니다.",
+                "Skip redundant NVIDIA writes for equivalent saturation levels.",
+                "NVIDIA で同じ彩度になる場合は重複した書き込みを省きます。",
+                "Одинаковый уровень насыщенности NVIDIA не записывается повторно."),
+            new Change("1.5.2","Improved",
+                "SDR 감마를 적용하고 4초 뒤에 변경 여부를 다시 확인합니다.",
+                "Recheck SDR gamma four seconds after applying it.",
+                "SDR のガンマを適用してから 4 秒後に再確認します。",
+                "Гамма SDR проверяется повторно через четыре секунды."),
+            new Change("1.5.2","Fixed",
+                "절전 복귀 후에도 기존 프리셋 검토를 마칠 때까지 자동 적용을 보류합니다.",
+                "After wake-up, auto-apply waits for review of older presets.",
+                "スリープから復帰しても、既存プリセットの確認が終わるまで自動適用を保留します。",
+                "После выхода из сна автоприменение ждёт проверки старых пресетов."),
             new Change("1.5.2","Fixed",
                 "외부에서 바뀐 색상은 유지합니다.",
                 "Keep color changes made by other apps.",

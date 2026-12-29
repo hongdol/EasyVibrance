@@ -23,6 +23,45 @@ namespace EasyVibrance
             public Look Resolve(int index,IntPtr chord) => current?.presets[index];
         }
 
+        // Feed the actual message handler without broadcasting power events to Windows.
+        internal static void CheckPowerTransitions(Library model,string file)
+        {
+            string original=File.ReadAllText(file);
+            using (var view=new Dashboard(model,file,true))
+            {
+                view.session=new Session(model,new FixtureKeys(),view.output);
+                void Send(int message,int reason)
+                {
+                    bool handled=false;
+                    view.Message(IntPtr.Zero,message,new IntPtr(reason),IntPtr.Zero,ref handled);
+                }
+                Send(0x0218,4);
+                Send(0x0218,18);
+                view.session.Track(model.Current.process,true);
+                Assert(!view.session.Enabled && !view.session.Active && view.output.Suspended,
+                    "automatic resume cannot activate an unreviewed legacy profile");
+                var toggle=(Button)view.TrayItems(null).Children[0];
+                Assert(!toggle.IsEnabled && ToolTipService.GetShowOnDisabled(toggle),
+                    "tray explains why auto-apply awaits profile review");
+                view.Enable(false);
+                Assert(model.autoApply && model.NeedsReview && File.ReadAllText(file)==original,
+                    "tray switch cannot commit an unfinished profile migration");
+                Send(0x0011,0);
+                Send(0x0016,0);
+                Assert(!view.session.Enabled,"cancelled sign-out still requires profile review");
+                model.FinishMigration(false);
+                Assert(view.TrayItems(null).Children[0].IsEnabled,"tray switch returns after review");
+                Send(0x0218,7);
+                view.session.Track(model.Current.process,true);
+                Assert(view.session.Active,"reviewed profile resumes when enabled");
+                Send(0x0218,4);
+                Assert(!view.session.Active && !view.session.Enabled,"suspend clears active game and bindings");
+                model.autoApply=false;
+                Send(0x0218,18);
+                Assert(!view.session.Enabled,"resume preserves manual pause");
+            }
+        }
+
         Dashboard(Library model,string file,RecoveryStore store,DisplayChecks.Driver driver,Func<int> pid)
             : this(model,file,true)
         {

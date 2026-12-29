@@ -254,6 +254,7 @@ namespace EasyVibrance
         }
         void Enable(bool enabled)
         {
+            if (data.NeedsReview) return;
             if (Root!=null) Switch("Enabled").IsChecked = enabled;
             data.autoApply = enabled;
             if (session != null)
@@ -322,7 +323,7 @@ namespace EasyVibrance
                 if ((msg == 0x0016 && wp == IntPtr.Zero) ||
                     (msg == 0x0218 && (wp.ToInt32() == 18 || wp.ToInt32() == 7)))
                 {
-                    session.Enabled = data.autoApply;
+                    session.Enabled = data.autoApply && !data.NeedsReview;
                     // A dock or monitor may have changed while the system was asleep.
                     QueueDisplayRefresh();
                 }
