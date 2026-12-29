@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace EasyVibrance
 {
@@ -21,15 +22,80 @@ namespace EasyVibrance
             for (int i=0;i<3;i++)
             using (var child=Process.Start(new ProcessStartInfo {
                 FileName=typeof(Checks).Assembly.Location, Arguments="hotkey "+self.Id,
-                UseShellExecute=false, CreateNoWindow=true }))
+                UseShellExecute=false, CreateNoWindow=true, RedirectStandardOutput=true }))
             {
+                var lines=child.StandardOutput.ReadToEndAsync();
                 if (!child.WaitForExit(30000))
                 {
                     child.Kill();
                     throw new TimeoutException("Cold hotkey probe");
                 }
+                Console.Write(lines.GetAwaiter().GetResult());
                 Checks.Assert(child.ExitCode==0,"cold hotkey probe "+i);
             }
+        }
+
+        // Keep the driver busy longer than the reported outlier. The event
+        // ordering, not a wall-clock threshold on a shared VM, proves isolation.
+        void CheckHotkeyBurst(DisplayChecks.Driver driver)
+        {
+            var game=data.Current;
+            void Key(int slot)
+            {
+                bool handled=false;
+                Message(IntPtr.Zero,0x0312,new IntPtr(slot),IntPtr.Zero,ref handled);
+                if (!handled) throw new InvalidOperationException("unhandled fixture key");
+            }
+            using (var entered=new ManualResetEventSlim())
+            using (var resume=new ManualResetEventSlim())
+            {
+                bool timedOut=false;
+                driver.BeforeWrite=()=>{
+                    entered.Set();
+                    if (!resume.Wait(10000)) timedOut=true;
+                };
+                try
+                {
+                    Key(0);
+                    Checks.Assert(entered.Wait(4000),"mock display holds an in-flight write");
+                    var burst=new HotkeyProbe(128);
+                    // The first slot is already selected. Start with the other one.
+                    Key(1);
+                    for (int i=0;i<128;i++) burst.Dispatch(this,i);
+                    Key(0);
+                    burst.Report("burst");
+                    Checks.Assert(game.selected==0 && pending.IsEnabled && unsaved && !refreshQueued,
+                        "hidden burst updates the model before driver release without queuing UI");
+                    Pump(850);
+                    Checks.Assert(!timedOut && !unsaved && !pending.IsEnabled &&
+                        Library.Open(path).Current.selected==0,"last preset saved during blocked display write");
+                }
+                finally
+                {
+                    resume.Set();
+                    bool idle=output.WaitIdle(5000);
+                    driver.BeforeWrite=null;
+                    Checks.Assert(idle && !timedOut,"display drains without waiting on caller");
+                }
+            }
+            Checks.Assert(driver.saturation==32,"latest display target wins the burst");
+            Key(0);
+            Checks.Assert(!unsaved && !pending.IsEnabled,"same preset does not restart save");
+            Show();
+            Key(1);
+            Key(0);
+            Key(1);
+            Checks.Assert(refreshQueued && game.selected==1,"visible burst queues a refresh and selects immediately");
+            Pump(100);
+            Checks.Assert(!refreshQueued && looks.SelectedIndex==1 && bars[2].Value==180,"visible controls catch up to final preset");
+            Key(0);
+            HideToTray();
+            Checks.Assert(!pending.IsEnabled && !unsaved && Library.Open(path).Current.selected==0,
+                "hide flushes the latest change before the debounce deadline");
+            Pump(60);
+            Show();
+            Checks.Assert(looks.SelectedIndex==0 && bars[2].Value==150,"hidden pending redraw uses the latest selection on reopen");
+            HideToTray();
         }
 
         sealed class HotkeyProbe
@@ -87,7 +153,7 @@ namespace EasyVibrance
                 }
                 if (n<3) return;
                 Console.WriteLine(String.Format(CultureInfo.InvariantCulture,
-                    "EV_BENCH hotkey-dispatch count={0} medianMs={1:F3} p95Ms={2:F3} maxMs={3:F3} firstMs={4:F3} warmMaxMs={5:F3}",
+                    "EV_BENCH hotkey-"+(run=="switch" ? "dispatch" : run)+" count={0} medianMs={1:F3} p95Ms={2:F3} maxMs={3:F3} firstMs={4:F3} warmMaxMs={5:F3}",
                     n,(sorted[n/2-1]+sorted[n/2])/2,sorted[(int)Math.Ceiling(.95*n)-1],sorted[n-1],elapsed[0],
                     worst==0 ? sorted[n-2] : sorted[n-1]));
             }

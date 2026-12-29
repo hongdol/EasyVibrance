@@ -24,7 +24,9 @@ namespace EasyVibrance
         readonly string path;
         readonly bool preview;
         readonly Foreground front = new Foreground();
-        readonly DispatcherTimer pending = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        const int SaveDelayMs=300;
+        readonly DispatcherTimer pending = new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(SaveDelayMs) };
+        long lastEdit;
         readonly DispatcherTimer pulse = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         readonly WF.NotifyIcon tray = new WF.NotifyIcon();
         internal readonly Window Window;
@@ -86,7 +88,7 @@ namespace EasyVibrance
             };
             Window.StateChanged += (s,e) => RefreshDeferredView();
             Window.IsVisibleChanged += (s,e) => RefreshDeferredView();
-            pending.Tick += (s,e) => Save();
+            pending.Tick += SaveWhenQuiet;
             pulse.Tick += (s,e) => TrackForeground();
             SetUpTray();
             releaseView.Tick+=(s,e)=>ReleaseHiddenResources();
@@ -193,7 +195,7 @@ namespace EasyVibrance
             deferredLook=false;
         }
 
-        bool deferredLook;
+        bool deferredLook, refreshQueued;
         bool CanDraw => Root!=null && Window.IsVisible && Window.WindowState!=WindowState.Minimized;
         void RefreshDeferredView()
         {
@@ -338,7 +340,12 @@ namespace EasyVibrance
                     MarkHotkey(4);
                     if (game==data.Current)
                     {
-                        if (CanDraw) DrawLooks(); else deferredLook=true;
+                        deferredLook=true;
+                        if (CanDraw && !refreshQueued)
+                        {
+                            refreshQueued=true;
+                            Window.Dispatcher.BeginInvoke(DispatcherPriority.DataBind,new Action(RefreshHotkey));
+                        }
                     }
                     MarkHotkey(5);
                     QueueSave();
@@ -347,6 +354,16 @@ namespace EasyVibrance
                 handled = true;
             }
             return IntPtr.Zero;
+        }
+
+        // Keep layout and slider events out of the native message hook.
+        // Redraw from the current model, never from an earlier key's snapshot.
+        void RefreshHotkey()
+        {
+            refreshQueued=false;
+            if (disposed || !deferredLook || !CanDraw) return;
+            deferredLook=false;
+            if (data.Current!=null) DrawLooks();
         }
 
         void QueueDisplayRefresh()
@@ -393,10 +410,28 @@ namespace EasyVibrance
         }
         void QueueSave()
         {
-            if (!unsaved) Report(T("Saving"));
-            unsaved = true;
-            pending.Stop();
-            pending.Start();
+            bool first=!unsaved;
+            unsaved=true;
+            lastEdit=Stopwatch.GetTimestamp();
+            if (!pending.IsEnabled)
+            {
+                if (pending.Interval.TotalMilliseconds!=SaveDelayMs) pending.Interval=TimeSpan.FromMilliseconds(SaveDelayMs);
+                pending.Start();
+            }
+            if (first && CanDraw) Report(T("Saving"));
+        }
+
+        // A burst updates the deadline, not the dispatcher's native timer on
+        // every input. Hide, quit and update still flush synchronously via Save.
+        void SaveWhenQuiet(object sender,EventArgs args)
+        {
+            double elapsed=(Stopwatch.GetTimestamp()-lastEdit)*1000d/Stopwatch.Frequency;
+            if (elapsed<SaveDelayMs)
+            {
+                pending.Interval=TimeSpan.FromMilliseconds(Math.Ceiling(SaveDelayMs-elapsed));
+                return;
+            }
+            Save();
         }
         void Save()
         {

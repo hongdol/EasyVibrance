@@ -45,8 +45,12 @@ namespace EasyVibrance
             }
         }
 
-        internal MonitorRule Find(string id) =>
-            screens.Find(x => String.Equals(x.id, id, StringComparison.OrdinalIgnoreCase));
+        internal MonitorRule Find(string id)
+        {
+            foreach (var rule in screens)
+                if (String.Equals(rule.id,id,StringComparison.OrdinalIgnoreCase)) return rule;
+            return null;
+        }
 
         internal void SetSource(MonitorInfo monitor, string presetName)
         {
@@ -88,8 +92,10 @@ namespace EasyVibrance
         {
             if (mode == Primary) return monitor.Primary ? game.Active : null;
             if (rule == null && mode != All) return null;
-            return rule?.preset == null ? game.Active : game.presets.Find(x =>
-                String.Equals(x.name, rule.preset, StringComparison.OrdinalIgnoreCase)) ?? game.Active;
+            if (rule?.preset!=null)
+                foreach (var look in game.presets)
+                    if (String.Equals(look.name,rule.preset,StringComparison.OrdinalIgnoreCase)) return look;
+            return game.Active;
         }
     }
 }

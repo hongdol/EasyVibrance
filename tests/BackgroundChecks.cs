@@ -337,6 +337,7 @@ namespace EasyVibrance
                     view.output.ReleaseIdleWatcher();
                     Assert(view.output.WaitIdle(3000) && guard.Alive() && !store.Empty,
                         "active display changes prevent guard release");
+                    view.CheckHotkeyBurst(driver);
                     game.process="Fixture";
                     view.TrackForeground();
                     Assert(view.output.WaitIdle(4000) && store.Empty && driver.saturation==11,"second session also restores");

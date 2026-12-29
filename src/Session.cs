@@ -51,11 +51,19 @@ namespace EasyVibrance
         {
             if (!Enabled || !data.hotkeys || focused == null || focused != data.Match(foreground)) return null;
             Look match = keys.Resolve(id, code);
-            int index = focused.presets.IndexOf(match);
-            if (index < 0 || index == focused.selected) return null;
-            focused.selected = index;
-            screen.Set(focused);
-            return focused;
+            if (match==null) return null;
+            // Bindings refer to objects, not slots. Do not dispatch a removed
+            // preset or initialize a generic comparer on the first keypress.
+            var presets=focused.presets;
+            for (int i=0;i<presets.Count;i++)
+            {
+                if (presets[i]!=match) continue;
+                if (i==focused.selected) return null;
+                focused.selected=i;
+                screen.Set(focused);
+                return focused;
+            }
+            return null;
         }
 
         public void Dispose()
