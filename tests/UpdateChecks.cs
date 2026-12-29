@@ -209,10 +209,13 @@ namespace EasyVibrance
             }
             finally
             {
-                File.Delete(file);
-                File.Delete(failure);
-                File.Delete(marker);
-                if (Directory.Exists(dir)) Directory.Delete(dir);
+                if (Directory.Exists(dir))
+                {
+                    File.Delete(file);
+                    File.Delete(failure);
+                    File.Delete(marker);
+                    Directory.Delete(dir);
+                }
                 Directory.Delete(root);
             }
         }
