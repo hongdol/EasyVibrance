@@ -57,7 +57,7 @@ namespace EasyVibrance
             CursorPacing.Wait(ms(10), () => null, advance, () => now);
             Assert(calls == 0, "hidden cursor keeps normal hotkey timing");
             CursorPacing.Wait(ms(10), () => 0, advance, () => now);
-            Assert(now == ms(10) + ms(190), "stationary visible pointer preserves the late gesture window");
+            Assert(now == ms(10) + ms(190) + ms(20), "stationary visible pointer includes the late gesture margin");
 
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(50) ? 1 : 2, advance, () => now);
@@ -68,6 +68,9 @@ namespace EasyVibrance
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(150) ? 1 : 2, advance, () => now);
             Assert(now == ms(10) + ms(190), "motion near the guard does not add another 55 ms");
+            now = ms(10);
+            CursorPacing.Wait(ms(10), () => now < ms(201) ? 1 : 2, advance, () => now);
+            Assert(now >= ms(240) && now <= ms(249), "sample just after 200 ms catches a late pointer update");
             now = ms(195);
             CursorPacing.Wait(ms(10), () => 0, advance, () => now);
             Assert(now == ms(195) + ms(40), "a late worker still observes a full quiet interval");

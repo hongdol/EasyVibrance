@@ -27,7 +27,7 @@ namespace EasyVibrance
 
         static long Ticks(int ms) => Stopwatch.Frequency * ms / 1000;
 
-        // The worker already waited 10 ms. Keep the 200 ms guard if no
+        // The worker already waited 10 ms. Keep a 20 ms margin past 200 ms if no
         // motion is seen. An early gesture can finish sooner, but a short
         // pause between movements must not trigger a driver write.
         internal static void Wait(long deadline, Func<long?> read, Func<long,bool> waitUntil, Func<long> clock)
@@ -38,7 +38,7 @@ namespace EasyVibrance
             if (!last.HasValue) return;
             long now = clock();
             long guard = deadline + Ticks(190);
-            long quiet = Math.Max(guard, now + Ticks(40));
+            long quiet = Math.Max(guard + Ticks(20), now + Ticks(40));
             while (now < quiet && now < limit)
             {
                 if (!waitUntil(Math.Min(limit, Math.Min(quiet, now + Ticks(4))))) return;
