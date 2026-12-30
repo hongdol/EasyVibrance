@@ -15,7 +15,7 @@ namespace EasyVibrance
             public string Vendor { get; set; } = "NVIDIA";
             public ushort[] ramp = Enumerable.Range(0,768).Select(i =>
                 Convert.ToUInt16(65535 * Math.Pow((i%256)/255d,1.12))).ToArray();
-            public int saturation=11, writes, boosts, restores, reads, colorReads;
+            public int saturation=11, writes, boosts, restores, reads, colorReads, targetReads;
             public bool ignoreGamma, ignoreBoost, percentSteps;
             public Action BeforeWrite, OnColorRead, OnDispose;
             public Func<int,bool> failRead;
@@ -34,6 +34,7 @@ namespace EasyVibrance
             public int NormalizeSaturation(int preset) => percentSteps ? DisplayDriver.NvidiaStep(preset) : preset;
             public int? TargetSaturation(int n, out int current)
             {
+                targetReads++;
                 current=saturation;
                 return Vendor=="AMD" ? AmdSaturation.Level(n,100,200,5) : n;
             }
@@ -45,6 +46,44 @@ namespace EasyVibrance
                 return true;
             }
             public void Dispose() { OnDispose?.Invoke(); }
+        }
+
+        static void HotkeyTiming(string scratch)
+        {
+            var store=new RecoveryStore(scratch+".hotkey",()=>true);
+            var driver=new Driver { percentSteps=true };
+            bool current=true;
+            int waits=0;
+            using (var output=new Output("panel",driver,store,_=>{},current:()=>current,
+                beforeNvidiaChange:()=>{ waits++; current=false; }))
+            {
+                output.Set(new Look { saturation=2 });
+                output.Set(new Look { saturation=3 });
+                Assert(waits==0 && driver.targetReads==1 && driver.boosts==1,
+                    "activation and equivalent NVIDIA steps skip input pacing");
+                output.Set(new Look { saturation=1 });
+                Assert(waits==1 && driver.targetReads==1 && driver.boosts==1 && driver.saturation==3,
+                    "superseded hotkey stops before the live driver query");
+                output.Reset();
+                Assert(store.Empty && driver.saturation==11 && waits==1, "restore bypasses input pacing");
+            }
+            var amd=new Driver { Vendor="AMD", saturation=100 };
+            using (var output=new Output("other",amd,store,_=>{},beforeNvidiaChange:()=>waits++))
+            {
+                output.Set(new Look { saturation=15 });
+                output.Set(new Look { saturation=30 });
+                Assert(waits==1 && amd.boosts==2, "AMD writes bypass NVIDIA input pacing");
+            }
+            bool alive=true;
+            int warnings=0;
+            store=new RecoveryStore(scratch+".hotkey",()=>true,()=>alive);
+            using (var output=new Output("panel",driver,store,_=>warnings++,beforeNvidiaChange:()=>alive=false))
+            {
+                output.Set(new Look { saturation=1 });
+                output.Set(new Look { saturation=3 });
+                Assert(warnings==1 && store.Empty && driver.saturation==11 && driver.targetReads==2,
+                    "watcher loss during input pacing restores before the next driver query");
+            }
         }
 
         static void Timing(string scratch)
@@ -163,6 +202,20 @@ namespace EasyVibrance
                 worker.Connect(new[] { a,b });
                 Assert(worker.WaitIdle(5000) && store.Empty && first.saturation==11 && failures==0, "resume recovers matching monitor");
                 Assert(restored==beforeReconnect+1,"last recovered display wakes deferred prompt once");
+                worker.Set(game);
+                Assert(worker.WaitIdle(5000), "ready for a hotkey burst");
+                for (int i=1; i<=50; i++)
+                {
+                    look.saturation=i;
+                    worker.Set(game, hotkey:true);
+                }
+                Assert(worker.WaitIdle(5000) && first.saturation==50 && second.saturation==50,
+                    "hotkey burst converges on both outputs");
+                look.saturation=25;
+                worker.Set(game, hotkey:true);
+                worker.Reset();
+                Assert(worker.WaitIdle(5000) && first.saturation==11 && second.saturation==11 && store.Empty,
+                    "reset supersedes a queued hotkey on both outputs");
                 worker.Set(game);
                 Assert(worker.WaitIdle(5000) && !store.Empty, "pending on exit");
             }
@@ -454,6 +507,7 @@ namespace EasyVibrance
                 screen.Maintain();
                 Assert(starts==1 && guardStore.Empty && monitor.saturation==11,"watcher loss never waits for replacement before reset");
             }
+            HotkeyTiming(scratch);
             Timing(scratch);
             Worker(scratch);
             Migration(scratch);

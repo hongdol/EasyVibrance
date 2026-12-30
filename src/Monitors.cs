@@ -101,7 +101,7 @@ namespace EasyVibrance
 
         internal bool Supports(MonitorInfo monitor) => outputs[monitor].Vibrance;
 
-        public void Set(Game game) => Apply(m => game.Active.monitors.Resolve(game, m));
+        public void Set(Game game, bool hotkey = false) => Apply(m => game.Active.monitors.Resolve(game, m));
 
         internal void Apply(Func<MonitorInfo, Look> select)
         {

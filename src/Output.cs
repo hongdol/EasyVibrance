@@ -14,6 +14,7 @@ namespace EasyVibrance
         bool external;
         readonly bool unsafeAddress;
         readonly Func<long> now;
+        readonly Action beforeNvidiaChange;
         readonly Func<bool> connected, current;
         readonly Action<string> status;
         bool disconnected, engaged, failed, hdrStopped;
@@ -28,7 +29,7 @@ namespace EasyVibrance
 
         internal Output(string id, IDisplayDriver driver, RecoveryStore store, Action<string> warn,
             Func<bool> current = null, Func<bool> connected = null, Action<string> status = null,
-            Func<long> now = null)
+            Func<long> now = null, Action beforeNvidiaChange = null)
         {
             this.id = id;
             this.driver = driver;
@@ -37,6 +38,7 @@ namespace EasyVibrance
             this.current = current ?? (() => true);
             this.connected = connected ?? (() => true);
             this.status = status;
+            this.beforeNvidiaChange = beforeNvidiaChange;
             this.now = now ?? (() => (long)(System.Diagnostics.Stopwatch.GetTimestamp() *
                 (1000d / System.Diagnostics.Stopwatch.Frequency)));
             // Also protect direct recovery calls that do not go through the worker.
@@ -238,6 +240,17 @@ namespace EasyVibrance
             if (requestedBoost == boost) return;
             try
             {
+                if (verifiedColor.HasValue && driver.Vendor == "NVIDIA" && beforeNvidiaChange != null)
+                {
+                    beforeNvidiaChange();
+                    if (!Valid) return;
+                    if (!store.Protected)
+                    {
+                        Reset();
+                        Report("RecoveryGuard");
+                        return;
+                    }
+                }
                 int? target = driver.TargetSaturation(boost, out int before);
                 if (!Valid) return;
                 if (!target.HasValue) { Report("ColorRead"); return; }

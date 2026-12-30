@@ -13,9 +13,14 @@ namespace EasyVibrance
         {
             public Game target;
             public Look shown;
+            public bool fromHotkey;
             public void Bind(Game next) => target = next;
             public Look Resolve(int id, IntPtr code) => target?.presets.FirstOrDefault(p => p.binding == id);
-            public void Set(Game game) => shown = game.Active;
+            public void Set(Game game, bool hotkey = false)
+            {
+                shown = game.Active;
+                fromHotkey = hotkey;
+            }
             public void Maintain() { }
             public void Reset() => shown = null;
         }
@@ -418,17 +423,17 @@ namespace EasyVibrance
                 using (var session = new Session(db, sim, sim))
                 {
                     session.Track(first.process);
-                    Assert(sim.shown == first.Active && sim.target == first, "activation");
+                    Assert(sim.shown == first.Active && sim.target == first && !sim.fromHotkey, "activation");
                     Assert(session.Switch(second.process, (int)key, IntPtr.Zero) == null, "ignore stale hotkey");
                     session.Switch(first.process, (int)key, IntPtr.Zero);
-                    Assert(sim.shown == first.presets[1] && first.selected == 1, "switch first");
+                    Assert(sim.shown == first.presets[1] && first.selected == 1 && sim.fromHotkey, "switch first");
                     second.selected = 0;
                     session.Track(second.process);
                     session.Switch(second.process, (int)key, IntPtr.Zero);
                     Assert(sim.shown == second.presets[1] && sim.target == second, "switch second");
                     db.hotkeys = false;
                     session.Track(second.process, true);
-                    Assert(sim.target == null && sim.shown == second.Active, "disable keys only");
+                    Assert(sim.target == null && sim.shown == second.Active && !sim.fromHotkey, "disable keys only");
                     session.Track(null);
                     Assert(sim.shown == null, "restore outside game");
                     db.hotkeys = true;

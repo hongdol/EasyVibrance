@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 
@@ -19,6 +20,7 @@ namespace EasyVibrance
         Thread worker;
         MonitorInfo[] screens, reconnect;
         Dictionary<MonitorInfo, Look> pending;
+        long pendingDeadline, runningDeadline;
         bool reset, tick, busy, stop, hasWork, releaseRequested;
         volatile bool suspended;
         volatile int generation, topology;
@@ -47,6 +49,7 @@ namespace EasyVibrance
                 pending = null;
                 reconnect = null;
                 tick = false;
+                Monitor.PulseAll(gate);
             }
         }
 
@@ -70,7 +73,7 @@ namespace EasyVibrance
             }
         }
 
-        public void Set(Game game)
+        public void Set(Game game, bool hotkey = false)
         {
             lock (gate)
             {
@@ -80,8 +83,28 @@ namespace EasyVibrance
                 foreach (var screen in screens)
                     request.Add(screen,preset.monitors.ForOutput(game,screen));
                 pending = request;
+                pendingDeadline = hotkey ? Stopwatch.GetTimestamp() + Stopwatch.Frequency / 100 : 0;
                 generation++;
                 Monitor.PulseAll(gate);
+            }
+        }
+
+        // On NVIDIA, issuing DVC commands during key delivery can stall the
+        // game's message pump. Allow 10 ms from enqueue, once across outputs.
+        // Wait releases the gate so a newer target or restore can cancel it.
+        void WaitForInput()
+        {
+            long deadline = runningDeadline;
+            if (deadline == 0) return;
+            runningDeadline = 0;
+            lock (gate)
+            {
+                while (generation == running && !suspended && !stop)
+                {
+                    long remaining = deadline - Stopwatch.GetTimestamp();
+                    if (remaining <= 0) break;
+                    Monitor.Wait(gate, (int)Math.Ceiling(remaining * 1000d / Stopwatch.Frequency));
+                }
             }
         }
 
@@ -152,7 +175,7 @@ namespace EasyVibrance
                     group.Connect(m, new Output(m.Id, driver, store,
                         text => report(m, text, true), () => generation == running,
                         () => topology == epoch && !suspended,
-                        key => report(m, Locale.T(key), false)));
+                        key => report(m, Locale.T(key), false), beforeNvidiaChange: WaitForInput));
                 }
                 catch (Exception e)
                 {
@@ -188,6 +211,7 @@ namespace EasyVibrance
                         devices = reconnect;
                         reconnect = null;
                         request = pending;
+                        runningDeadline = request == null ? 0 : pendingDeadline;
                         pending = null;
                         restore = reset;
                         maintain = tick;
