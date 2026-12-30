@@ -30,6 +30,7 @@ Windows 매니페스트의 설정은 `asInvoker`와 `uiAccess=false`입니다. �
 | 게임 선택과 아이콘 표시 | 현재 Windows 세션에서 실행 중인 프로세스 이름과 기본 창 제목을 목록에 표시합니다. 권한이 허용되면 `PROCESS_QUERY_LIMITED_INFORMATION`(`0x1000`)과 `QueryFullProcessImageName`으로 실행 파일 경로를 조회합니다. `ExtractIconEx`로 해당 파일의 아이콘을 읽습니다. [RunningApps.cs](src/RunningApps.cs), [ApplicationIcons.cs](src/ApplicationIcons.cs) |
 | 타르코프와 아레나 식별 | `EscapeFromTarkov`와 `EscapeFromTarkovArena`의 표시 이름을 자동으로 채울 수 있습니다. 저장된 실행 파일을 찾을 수 없으면 시스템 드라이브의 Battlestate Games 기본 설치 경로도 확인합니다. [Library.cs](src/Library.cs#L78-L91) |
 | 게임 중 프리셋 전환 | 게임 중 단축키가 켜져 있고 활성 게임에 프리셋이 두 개 이상이면 `RegisterHotKey`로 지정한 키 조합을 등록합니다. 전환 직전에도 활성 게임을 다시 확인합니다. [Shortcuts.cs](src/Shortcuts.cs), [Session.cs](src/Session.cs) |
+| 선택적 포인터 대기 | `--cursor-pacing`으로 실행한 경우에만 NVIDIA 채도 단축키 전환 전에 `GetCursorInfo`로 포인터 표시 여부와 위치를 잠시 확인합니다. 좌표는 메모리에서만 비교하고 기록하거나 전송하지 않습니다. 앱이 포인터를 이동하지 않습니다. [CursorPacing.cs](src/CursorPacing.cs) |
 | 선택적 전환 측정 | `--measure-switch`로 시작한 경우에만 실제 프리셋이 바뀐 단축키의 처리 시작 시각을 세션의 공유 메모리에 최대 1,024개 보관합니다. 키 값과 게임 이름은 기록하지 않습니다. 별도 [측정 도구](tools/Measure-Game.ps1)는 PresentMon CSV와 요약 JSON을 로컬에 저장합니다. |
 
 1.5.2 코드에는 게임 메모리 읽기나 쓰기, 코드 주입, 게임 렌더링 후킹, 게임 파일 수정, 플레이 화면 분석, 게임 통신 가로채기 기능이 없습니다. 플레이어 입력을 대신 보내거나 게임 플레이를 자동화하지 않으며 안티치트 우회를 시도하지 않습니다.

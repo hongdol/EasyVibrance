@@ -48,6 +48,34 @@ namespace EasyVibrance
             public void Dispose() { OnDispose?.Invoke(); }
         }
 
+        static void CursorTiming()
+        {
+            long ms(int n) => Stopwatch.Frequency * n / 1000;
+            long now = ms(10);
+            int calls = 0;
+            bool advance(long until) { calls++; now = until; return true; }
+            CursorPacing.Wait(ms(10), () => null, advance, () => now);
+            Assert(calls == 0, "hidden cursor keeps normal hotkey timing");
+            CursorPacing.Wait(ms(10), () => 0, advance, () => now);
+            Assert(now == ms(10) + ms(150) + ms(40), "stationary visible pointer uses a single grace period");
+
+            now = ms(10);
+            CursorPacing.Wait(ms(10), () => now < ms(185) ? 1 : 2, advance, () => now);
+            Assert(now >= ms(225) && now <= ms(235), "motion extends quiet interval only from last change");
+            now = ms(10);
+            CursorPacing.Wait(ms(10), () => now, advance, () => now);
+            Assert(now == ms(10) + ms(390), "continuous motion cannot extend the deadline indefinitely");
+            calls = 0;
+            CursorPacing.Wait(ms(10), () => { calls++; return 1; }, advance, () => now);
+            Assert(calls == 0, "an expired request skips cursor sampling");
+            now = ms(10);
+            CursorPacing.Wait(ms(10), () => { calls++; return 1; }, _ => false, () => now);
+            Assert(calls == 1, "cancelled wait makes no further cursor queries");
+            now = ms(10);
+            CursorPacing.Wait(ms(10), () => now < ms(100) ? (long?)0 : null, advance, () => now);
+            Assert(now == ms(10) + ms(150), "hiding the pointer ends the extra wait");
+        }
+
         static void HotkeyTiming(string scratch)
         {
             var store=new RecoveryStore(scratch+".hotkey",()=>true);
@@ -507,6 +535,7 @@ namespace EasyVibrance
                 screen.Maintain();
                 Assert(starts==1 && guardStore.Empty && monitor.saturation==11,"watcher loss never waits for replacement before reset");
             }
+            CursorTiming();
             HotkeyTiming(scratch);
             Timing(scratch);
             Worker(scratch);

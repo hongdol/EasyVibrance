@@ -15,6 +15,7 @@ namespace EasyVibrance
         readonly MonitorGroup group = new MonitorGroup();
         readonly RecoveryStore store;
         readonly Func<MonitorInfo, IDisplayDriver> open;
+        readonly Func<long?> visiblePointer;
         readonly Action<MonitorInfo, string, bool> report;
         readonly Action<MonitorInfo, string, ColorMode> capability;
         Thread worker;
@@ -30,12 +31,14 @@ namespace EasyVibrance
         internal event Action Restored;
         internal bool Suspended => suspended;
         internal DisplayWorker(RecoveryStore store, Action<MonitorInfo,string,bool> report,
-            Action<MonitorInfo,string,ColorMode> capability, Func<MonitorInfo,IDisplayDriver> open = null)
+            Action<MonitorInfo,string,ColorMode> capability, Func<MonitorInfo,IDisplayDriver> open = null,
+            Func<long?> visiblePointer = null)
         {
             this.store = store;
             this.report = report;
             this.capability = capability;
             this.open = open ?? (m => new DisplayDriver(m.Device));
+            this.visiblePointer = visiblePointer;
         }
 
         internal void Suspend()
@@ -97,14 +100,21 @@ namespace EasyVibrance
             long deadline = runningDeadline;
             if (deadline == 0) return;
             runningDeadline = 0;
+            if (WaitUntil(deadline) && visiblePointer != null)
+                CursorPacing.Wait(deadline, visiblePointer, WaitUntil, Stopwatch.GetTimestamp);
+        }
+
+        bool WaitUntil(long deadline)
+        {
             lock (gate)
             {
                 while (generation == running && !suspended && !stop)
                 {
                     long remaining = deadline - Stopwatch.GetTimestamp();
-                    if (remaining <= 0) break;
+                    if (remaining <= 0) return true;
                     Monitor.Wait(gate, (int)Math.Ceiling(remaining * 1000d / Stopwatch.Frequency));
                 }
+                return false;
             }
         }
 

@@ -110,8 +110,10 @@ namespace EasyVibrance
                         throw;
                     }
                     var app=new System.Windows.Application();
-                    using (var trace = args.Length==1 && args[0]=="--measure-switch" ? new SwitchTrace() : null)
-                    using (var view = new Dashboard(model, file, recovery: recovery) { SwitchTiming=trace })
+                    bool measure = args.Length > 0 && args[0] == "--measure-switch";
+                    bool pace = args.Length == (measure ? 2 : 1) && args[args.Length-1] == "--cursor-pacing";
+                    using (var trace = measure && (args.Length == 1 || pace) ? new SwitchTrace() : null)
+                    using (var view = new Dashboard(model, file, recovery: recovery, paceCursor: pace) { SwitchTiming=trace })
                     {
                         AppLog.Step(view.StartInTray ? "startup.tray" : "startup.window");
                         try { Run(app,view); }

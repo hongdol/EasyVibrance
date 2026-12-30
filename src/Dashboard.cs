@@ -57,11 +57,13 @@ namespace EasyVibrance
             return brush;
         }
 
-        internal Dashboard(Library model, string file, bool preview = false, RecoveryStore recovery = null)
+        internal Dashboard(Library model, string file, bool preview = false, RecoveryStore recovery = null,
+            bool paceCursor = false)
         {
             data = model;
             data.appKeys = AppCommand.Resolve(data.appKeys);
-            output = new DisplayWorker(recovery, DisplayReport, DisplayCapability);
+            output = new DisplayWorker(recovery, DisplayReport, DisplayCapability,
+                visiblePointer: paceCursor ? new Func<long?>(CursorPacing.VisiblePointer) : null);
             Locale.Select(data.language);
             path = file;
             this.preview = preview;
