@@ -78,6 +78,26 @@ Orbit Dash와 PresentMon 분석 결과의 `SlowestFrame.EndSeconds`는 분석 �
 
 같은 실행에서 수집한 ETW의 원본 QPC와 대조하세요. DXGI Present 시작과 종료를 프로세스·스레드별로 짝지은 뒤, 커널 CSwitch와 ReadyThread로 대기 중인 시간과 실행 준비 후 CPU 배정까지 걸린 시간을 나눕니다. 시간대가 다른 기록, 손실된 이벤트 또는 재사용된 스레드 ID를 섞지 않습니다. 원본 ETL에는 다른 프로세스 정보가 포함될 수 있으므로 공개 보고서에는 필요한 수치만 담습니다.
 
+`Build-OrbitDash.ps1`은 기존 ETL을 읽는 `PresentWait.exe`도 빌드합니다. 이 도구는 추적 세션을 시작하거나 변경하지 않습니다. 같은 실행에서 QPC 시계로 수집한 그래픽 ETL(DXGI Present 시작·종료, DxgKrnl Present)과 커널 ETL(스레드 생성·종료, CSwitch, ReadyThread)이 필요합니다. 다른 실행의 PID를 사용하지 마세요.
+
+```powershell
+# $scene.Id와 $result는 위에서 측정한 실행의 프로세스 ID와 분석 결과입니다.
+$frame = $result.SlowestFrame
+if ($null -eq $frame.PresentReturnTicks) { throw 'Present 반환 시각이 필요합니다.' }
+$json = ./out/replay/PresentWait.exe ./graphics.etl ./kernel.etl $scene.Id `
+    $frame.StartTicks $frame.PresentReturnTicks $frame.QpcFrequency
+if ($LASTEXITCODE) { throw 'ETL의 시계, 손실 여부, PID와 이벤트 범위를 확인하세요.' }
+$json | ConvertFrom-Json | Format-List
+```
+
+`Renderer`는 DXGI를 호출한 스레드입니다. 같은 호출 안에서 해당 PID의 DxgKrnl Present 이벤트를 기록한 별도 스레드가 하나로 식별되면 `Submitter`에도 결과가 나옵니다. 여러 제출이 한 호출에 묶일 수 있습니다. 두 스레드의 시간은 서로 겹치므로 합산하지 않습니다.
+
+- `OffCpuMs`는 Present 안에서 스레드가 CPU에 배정되지 않았던 시간입니다.
+- `ReadyMs`는 실행 준비 후 CPU 배정을 기다린 시간의 합이고 `LongestReadyMs`는 그중 가장 긴 연속 구간입니다.
+- `BlockedMs`는 깨어나기 전 대기 시간이며 `UnclassifiedMs`는 실행 준비 시점을 확인할 수 없는 구간입니다.
+
+이 결과만으로 특정 프로세스나 드라이버가 대기를 유발했다고 판정할 수 없습니다. 창 전환이나 화면 캡처가 겹친 측정은 따로 분류하고 같은 부하로 반복하세요.
+
 ### 동시에 실행하는 C# 빌드의 영향 줄이기
 
 게임을 실행하면서 별도의 .NET SDK 프로젝트를 계속 빌드해야 할 때만 선택적으로 사용합니다. 아래 예시는 현재 저장소 루트에서 PowerShell로 실행합니다.
