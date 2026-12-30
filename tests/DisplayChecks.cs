@@ -57,8 +57,20 @@ namespace EasyVibrance
             CursorPacing.Wait(ms(10), () => null, advance, () => now);
             Assert(calls == 0, "hidden cursor keeps normal hotkey timing");
             CursorPacing.Wait(ms(10), () => 0, advance, () => now);
-            Assert(now == ms(10) + ms(150) + ms(40), "stationary visible pointer uses a single grace period");
+            Assert(now == ms(10) + ms(190), "stationary visible pointer preserves the late gesture window");
 
+            now = ms(10);
+            CursorPacing.Wait(ms(10), () => now < ms(50) ? 1 : 2, advance, () => now);
+            Assert(now >= ms(104) && now <= ms(114), "early motion releases after the last change instead of waiting 200 ms");
+            now = ms(10);
+            CursorPacing.Wait(ms(10), () => now < ms(25) ? 1 : now < ms(75) ? 2 : 3, advance, () => now);
+            Assert(now >= ms(129) && now <= ms(139), "a brief pause does not start a write between movements");
+            now = ms(10);
+            CursorPacing.Wait(ms(10), () => now < ms(150) ? 1 : 2, advance, () => now);
+            Assert(now == ms(10) + ms(190), "motion near the guard does not add another 55 ms");
+            now = ms(195);
+            CursorPacing.Wait(ms(10), () => 0, advance, () => now);
+            Assert(now == ms(195) + ms(40), "a late worker still observes a full quiet interval");
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(185) ? 1 : 2, advance, () => now);
             Assert(now >= ms(225) && now <= ms(235), "motion extends quiet interval only from last change");
@@ -73,7 +85,7 @@ namespace EasyVibrance
             Assert(calls == 1, "cancelled wait makes no further cursor queries");
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(100) ? (long?)0 : null, advance, () => now);
-            Assert(now == ms(10) + ms(150), "hiding the pointer ends the extra wait");
+            Assert(now >= ms(100) && now <= ms(109), "hiding the pointer ends the extra wait");
         }
 
         static void HotkeyTiming(string scratch)

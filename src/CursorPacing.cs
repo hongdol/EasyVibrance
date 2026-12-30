@@ -27,24 +27,30 @@ namespace EasyVibrance
 
         static long Ticks(int ms) => Stopwatch.Frequency * ms / 1000;
 
-        // The normal 10 ms deadline has already elapsed. Allow 200 ms from
-        // enqueue for a gesture to start, then require 40 ms of stillness.
-        // A new selection, reset or shutdown interrupts every wait.
+        // The worker already waited 10 ms. Keep the 200 ms guard if no
+        // motion is seen. An early gesture can finish sooner, but a short
+        // pause between movements must not trigger a driver write.
         internal static void Wait(long deadline, Func<long?> read, Func<long,bool> waitUntil, Func<long> clock)
         {
             long limit = deadline + Ticks(390);
-            if (clock() >= limit || !read().HasValue || !waitUntil(deadline + Ticks(150))) return;
+            if (clock() >= limit) return;
             long? last = read();
             if (!last.HasValue) return;
             long now = clock();
-            long quiet = now + Ticks(40);
+            long guard = deadline + Ticks(190);
+            long quiet = Math.Max(guard, now + Ticks(40));
             while (now < quiet && now < limit)
             {
-                if (!waitUntil(Math.Min(limit, Math.Min(quiet, now + Ticks(10))))) return;
+                if (!waitUntil(Math.Min(limit, Math.Min(quiet, now + Ticks(4))))) return;
                 long? next = read();
                 if (!next.HasValue) return;
                 now = clock();
-                if (last != next) quiet = now + Ticks(40);
+                if (last != next)
+                {
+                    // Require 55 ms of stillness to finish early. Near or past
+                    // the guard, preserve the original 40 ms quiet interval.
+                    quiet = Math.Max(now + Ticks(40), Math.Min(guard, now + Ticks(55)));
+                }
                 last = next;
             }
         }

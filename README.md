@@ -36,7 +36,7 @@ Requires Windows x64 and .NET Framework 4.7.2 or later. The game list is empty o
 ## If two saturation levels look the same or gamma reverts
 
 - **NVIDIA saturation** — Some drivers map adjacent values such as 2 and 3 to the same level. EasyVibrance saves the value you chose, applies the nearest supported level and verifies the result.
-- If a game stutters when you move the pointer and switch NVIDIA saturation, exit the tray app and run `EasyVibrance.exe --cursor-pacing`. With a visible pointer, this delays the change by about 200–400 ms to reduce contention. Restart normally to turn it off.
+- If a game stutters when you move the pointer and switch NVIDIA saturation, exit the tray app and run `EasyVibrance.exe --cursor-pacing`. With the pointer visible, the app watches for movement for up to 200 ms. It can apply the change sooner if a gesture ends early. Continued movement can extend the wait to 400 ms. Restart normally to turn it off.
 - **SDR gamma** — If gamma reverts after a few seconds, check your calibration software. With DisplayCAL Profile Loader, you can [add an exception](https://hub.displaycal.net/forums/topic/quick-question-about-profile-loader-exceptions/) for the game executable. The gray option pauses calibration loading while the game runs, including when you switch away. EasyVibrance leaves your calibration software settings untouched.
 
 ## If only saturation changes in HDR
