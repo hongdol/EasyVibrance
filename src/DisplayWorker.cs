@@ -93,15 +93,15 @@ namespace EasyVibrance
         }
 
         // On NVIDIA, issuing DVC commands during key delivery can stall the
-        // game's message pump. Allow 10 ms from enqueue, once across outputs.
-        // Wait releases the gate so a newer target or restore can cancel it.
+        // game's message pump. Share one deadline across all outputs.
+        // Output checks the generation and watcher again before accessing the driver.
         void WaitForInput()
         {
             long deadline = runningDeadline;
             if (deadline == 0) return;
             runningDeadline = 0;
-            if (WaitUntil(deadline) && visiblePointer != null)
-                CursorPacing.Wait(deadline, visiblePointer, WaitUntil, Stopwatch.GetTimestamp);
+            if (visiblePointer == null) WaitUntil(deadline);
+            else CursorPacing.Pace(deadline, visiblePointer, WaitUntil);
         }
 
         bool WaitUntil(long deadline)

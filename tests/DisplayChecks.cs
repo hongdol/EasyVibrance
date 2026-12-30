@@ -54,8 +54,22 @@ namespace EasyVibrance
             long now = ms(10);
             int calls = 0;
             bool advance(long until) { calls++; now = until; return true; }
+            int probes = 0;
+            Assert(CursorPacing.TryHidden(ms(10), () => { probes++; return true; }, advance) &&
+                now == ms(10) - ms(4) && probes == 2 && calls == 1,
+                "hidden pointer uses the earlier deadline and is rechecked");
+            calls = 0;
+            Assert(!CursorPacing.TryHidden(ms(10), () => false, advance) && calls == 0,
+                "unconfirmed cursor state keeps the original wait");
+            probes = 0;
+            Assert(!CursorPacing.TryHidden(ms(10), () => ++probes == 1, advance) && probes == 2,
+                "pointer reappearing during early wait falls back to normal pacing");
+            Assert(!CursorPacing.TryHidden(ms(10), () => true, _ => false),
+                "unsupported timer falls back to the original deadline");
+            calls = 0;
+            now = ms(10);
             CursorPacing.Wait(ms(10), () => null, advance, () => now);
-            Assert(calls == 0, "hidden cursor keeps normal hotkey timing");
+            Assert(calls == 0, "hidden pointer needs no further position sampling");
             CursorPacing.Wait(ms(10), () => 0, advance, () => now);
             Assert(now == ms(10) + ms(190) + ms(20), "stationary visible pointer includes the late gesture margin");
 
