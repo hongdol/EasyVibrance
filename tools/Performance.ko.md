@@ -38,26 +38,35 @@ GitHub Actions의 `measure` 작업은 같은 테스트 실행 파일로 세 가�
 
 ## Direct3D 11 반복 부하 시험
 
-게임을 설치하지 않은 PC에서는 Orbit Dash로 동일한 장면을 반복할 수 있습니다. Visual Studio의 x64 개발자 PowerShell에서 저장소 루트를 열고 실행합니다. 빌드에는 C++ 도구와 Windows SDK가 필요합니다. 이 프로그램은 배포용 ZIP에 들어가지 않습니다.
+게임을 설치하지 않은 PC에서는 Orbit Dash로 동일한 장면을 반복할 수 있습니다. PowerShell에서 저장소 루트를 열고 실행합니다. 빌드에는 Visual Studio의 x64 C++ 도구와 Windows SDK가 필요합니다. 브랜치 CI에서는 컴파일만 확인하며 이 프로그램은 배포용 ZIP에 들어가지 않습니다.
 
 ```powershell
-New-Item -ItemType Directory -Path out/replay -Force | Out-Null
-cl /nologo /O2 /EHsc tools\OrbitDash.cpp /Fo:out\replay\OrbitDash.obj /Fe:out\replay\OrbitDash.exe /link d3d11.lib user32.lib d3dcompiler.lib
-if ($LASTEXITCODE) { throw 'Build failed' }
-$scene = Start-Process -FilePath (Resolve-Path out/replay/OrbitDash.exe) -WorkingDirectory (Resolve-Path out/replay) -ArgumentList '128 1400' -PassThru -Wait
+./tools/Build-OrbitDash.ps1
+$scene = Start-Process -FilePath (Resolve-Path out/replay/OrbitDash.exe) -WorkingDirectory (Resolve-Path out/replay) -ArgumentList '128 1400' -WindowStyle Hidden -PassThru -Wait
 if ($scene.ExitCode) { throw "Replay exited with code $($scene.ExitCode)" }
-./tools/Measure-Game.ps1 -ReplayPath "out/replay/OrbitDash-$($scene.Id).csv" -WarmupSeconds 5
+$result = ./tools/Measure-Game.ps1 -ReplayPath "out/replay/OrbitDash-$($scene.Id).csv" -WarmupSeconds 5 -ReplaySeconds 121
+$result.SlowestFrame
+$result.FramesOver50ms | Format-Table
 ```
 
 첫 인수는 실행 시간(1~300초), 두 번째 인수는 픽셀 셰이더 반복 상한(1~2048, 기본값 52)입니다. 낮은 부하는 `128 52`, 높은 부하는 `128 1400`으로 비교합니다. 실제 부하는 GPU와 주사율에 따라 달라집니다. Esc로 중단할 수 있습니다. 같은 PID의 파일이 남아 있으면 기존 파일을 덮어쓰지 않고 저장을 중단합니다.
 
-1280×720 렌더링과 수직 동기화를 사용합니다. 앱을 완전히 종료한 조건과 OrbitDash.exe에 프리셋을 적용한 조건을 같은 부하로 번갈아 3회 이상 측정합니다. 처음 5초 이후 포커스를 잃은 기록은 제외합니다. CSV에는 Present 호출 직전의 QPC 시각, 포커스 여부, QPC 주파수가 기록됩니다. 같은 실행에서 얻은 `-SwitchTicks`를 넘기면 전환 전후 500ms도 확인할 수 있습니다. 이 결과는 프레임 제출 간격만 측정하므로 실제 표시 누락이나 특정 게임 성능은 별도로 확인합니다.
+1280×720 렌더링과 수직 동기화를 사용합니다. 앱을 완전히 종료한 조건과 OrbitDash.exe에 프리셋을 적용한 조건을 같은 부하로 번갈아 3회 이상 측정합니다. 같은 실행에서 얻은 `-SwitchTicks`를 넘기면 전환 전후 500ms도 확인할 수 있습니다. 프레임 제출 간격만 측정하므로 실제 표시 누락이나 특정 게임 성능은 별도로 확인합니다.
+
+`-ReplaySeconds 121`은 워밍업이 끝난 첫 샘플에서 121초가 지날 때까지 분석합니다. 끝에 걸친 프레임은 전부 포함하므로 실제 길이(`Seconds`)가 조금 더 길 수 있습니다. 옵션을 생략하면 워밍업 이후 전체를 분석합니다. 분석 구간에 포커스를 잃거나 요청한 시간보다 짧은 기록은 거부합니다. 장면 실행이 코드 6으로 종료되면 창 가림 등으로 Present가 정상 완료되지 않았으므로 화면 상태를 확인합니다.
 
 ### 긴 프레임이 전환 전후 어디서 발생했는지 확인하기
 
 Orbit Dash와 PresentMon 분석 결과의 `SlowestFrame.EndSeconds`는 분석 구간 시작부터 가장 긴 프레임이 끝날 때까지의 초 단위 시간입니다. `NearestSwitchMs`는 이 시점과 가장 가까운 단축키 처리 시작 시각의 차이입니다. 음수는 전환 전, 양수는 전환 후를 뜻하며 측정 구간에 전환이 없으면 값이 비어 있습니다. 같은 길이의 프레임이 여러 개면 첫 번째를 사용합니다.
 
 각 전환의 `Windows[].PeakEndOffsetMs`는 전환 후 500ms와 겹치는 프레임 중 가장 긴 프레임의 종료 시각을 전환 기준 밀리초로 표시합니다. 전환 순간에 걸친 프레임은 전환 후 구간에만 포함합니다. 시간상 가까운 것만으로 원인을 단정할 수 없습니다.
+
+`FramesOver50ms`에는 50ms를 초과한 모든 프레임을 발생 순서대로 기록합니다. 새 Orbit Dash CSV는 Present 직전과 반환 직후의 QPC 시각을 함께 기록합니다. `SlowestFrame`과 `FramesOver50ms`에서 `IntervalMs`는 아래 두 값의 합입니다.
+
+- `PresentMs`는 Present 호출에 머문 시간입니다. 수직 동기화 대기가 포함될 수 있습니다.
+- `UntilNextPresentMs`는 반환부터 다음 Present 호출 직전까지의 시간입니다. 메시지 처리, 그리기 명령 제출, 스레드 대기 등이 포함됩니다.
+
+전환 직후 최장 프레임도 `Windows[].PeakPresentMs`와 `PeakUntilNextPresentMs`로 나눠 볼 수 있습니다. 이 두 구간으로 GPU 실행 시간이나 드라이버 내부 원인을 확정할 수 없습니다. 이전 3열 CSV와 PresentMon 기록에서는 반환 시각이 없어 구간별 값이 비어 있습니다.
 
 ## 게임 프레임
 

@@ -114,6 +114,7 @@ float4 ps(float4 pos : SV_Position) : SV_Target
     LARGE_INTEGER freq;
     QueryPerformanceFrequency(&freq);
     static __int64 times[150000];
+    static __int64 returned[150000];
     static int focus[150000];
     int n = 0;
     MSG msg = {};
@@ -134,13 +135,16 @@ float4 ps(float4 pos : SV_Position) : SV_Target
         c->UpdateSubresource(buf.Get(), 0, 0, tm, 0, 0);
         c->OMSetRenderTargets(1, rt.GetAddressOf(), 0);
         c->Draw(3, 0);
-        {
-            focus[n] = (GetForegroundWindow() == w);
-            LARGE_INTEGER q;
-            QueryPerformanceCounter(&q);
-            times[n++] = q.QuadPart;
-        }
-        CHECK_HR(sc->Present(1, 0));
+        focus[n] = (GetForegroundWindow() == w);
+        LARGE_INTEGER enter, leave;
+        QueryPerformanceCounter(&enter);
+        HRESULT result = sc->Present(1, 0);
+        QueryPerformanceCounter(&leave);
+        if (result != S_OK) // An occluded window is not a valid performance run.
+            return 6;
+        times[n] = enter.QuadPart;
+        returned[n] = leave.QuadPart;
+        n++;
     }
     if (n == 150000)
         return 5;
@@ -151,9 +155,9 @@ float4 ps(float4 pos : SV_Position) : SV_Target
     fopen_s(&f, name, "wx");
     if (!f)
         return 55;
-    fprintf(f, "Ticks,Foreground,Frequency\n");
+    fprintf(f, "Ticks,Foreground,Frequency,PresentReturnTicks\n");
     for (int i = 0; i < n; i++)
-        fprintf(f, "%lld,%d,%lld\n", times[i], focus[i], freq.QuadPart);
+        fprintf(f, "%lld,%d,%lld,%lld\n", times[i], focus[i], freq.QuadPart, returned[i]);
     bool failed = ferror(f) != 0;
     if (fclose(f) != 0 || failed)
         return 56;

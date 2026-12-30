@@ -42,6 +42,11 @@ jobs:
           ./tools/Measure-Game.ps1 -SelfTest
           ./tools/Measure-Background.ps1 -SelfTest
 
+      - name: Compile the standalone D3D11 replay
+        if: github.ref_type == 'branch'
+        shell: pwsh
+        run: ./tools/Build-OrbitDash.ps1
+
       - name: Verify upgrade, package and release notes
         id: build
         shell: pwsh

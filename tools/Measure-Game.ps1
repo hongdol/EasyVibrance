@@ -12,6 +12,7 @@ param(
     [string]$CsvPath,
     [string]$ReplayPath,
     [ValidateRange(0,300)][int]$WarmupSeconds=5,
+    [ValidateRange(0,300)][int]$ReplaySeconds=0,
     [int]$GamePid,
     [long]$QpcFrequency=[Diagnostics.Stopwatch]::Frequency,
     [long[]]$SwitchTicks=@(),
@@ -62,7 +63,7 @@ function Get-Median([double[]]$Values) {
 }
 # QPCTime in --v1_metrics --qpc_time is the end of msBetweenPresents.
 # Include the frame straddling the switch in the AFTER window only.
-function Get-SwitchWindows([long[]]$Ticks,[double[]]$Ms,[long[]]$Events,[long]$Frequency) {
+function Get-SwitchWindows([long[]]$Ticks,[double[]]$Ms,[long[]]$Events,[long]$Frequency,[long[]]$Returned) {
     $half=[long]($Frequency/2)
     $last=$null
     foreach ($eventTick in $Events) {
@@ -94,13 +95,15 @@ function Get-SwitchWindows([long[]]$Ticks,[double[]]$Ms,[long[]]$Events,[long]$F
         [pscustomobject]@{
             AtSeconds=($eventTick-$Ticks[0])/[double]$Frequency
             PeakEndOffsetMs=1000.0*($Ticks[$peakIndex]-$eventTick)/$Frequency
+            PeakPresentMs=if ($Returned) { 1000.0*($Returned[$peakIndex-1]-$Ticks[$peakIndex-1])/$Frequency }
+            PeakUntilNextPresentMs=if ($Returned) { 1000.0*($Ticks[$peakIndex]-$Returned[$peakIndex-1])/$Frequency }
             BeforeMaxMs=$before; AfterMaxMs=$after; DeltaMs=$after-$before; Over50ms=$over50
         }
     }
 }
 
-function Get-SlowestFrame([long[]]$Ticks,[double[]]$Ms,[long[]]$Events,[long]$Frequency,[double]$Peak) {
-    $end=$Ticks[1+[Array]::IndexOf($Ms,$Peak)]
+function Get-FrameTiming([long[]]$Ticks,[double[]]$Ms,[long[]]$Events,[long]$Frequency,[int]$Index,[long[]]$Returned) {
+    $end=$Ticks[$Index+1]
     $nearest=$null
     foreach ($eventTick in $Events) {
         if ($eventTick -lt $Ticks[0] -or $eventTick -gt $Ticks[-1]) { continue }
@@ -108,9 +111,23 @@ function Get-SlowestFrame([long[]]$Ticks,[double[]]$Ms,[long[]]$Events,[long]$Fr
         if ($null -eq $nearest -or [Math]::Abs($offset) -lt [Math]::Abs($nearest)) { $nearest=$offset }
     }
     [pscustomobject]@{
+        IntervalMs=$Ms[$Index]
         EndSeconds=($end-$Ticks[0])/[double]$Frequency
         NearestSwitchMs=if ($null -ne $nearest) { 1000.0*$nearest/$Frequency }
+        PresentMs=if ($Returned) { 1000.0*($Returned[$Index]-$Ticks[$Index])/$Frequency }
+        UntilNextPresentMs=if ($Returned) { 1000.0*($end-$Returned[$Index])/$Frequency }
     }
+}
+
+function Add-FrameTimings($Metrics,[long[]]$Ticks,[double[]]$Ms,[long[]]$Events,[long]$Frequency,[long[]]$Returned) {
+    $peak=[Array]::IndexOf($Ms,$Metrics.MaxMs)
+    $slowest=Get-FrameTiming $Ticks $Ms $Events $Frequency $peak $Returned
+    $stalls=@(if ($Metrics.Over50ms) {
+        for ($i=0;$i -lt $Ms.Length;$i++) {
+            if ($Ms[$i] -gt 50) { Get-FrameTiming $Ticks $Ms $Events $Frequency $i $Returned }
+        }
+    })
+    $Metrics | Add-Member -NotePropertyMembers @{ SlowestFrame=$slowest; FramesOver50ms=$stalls }
 }
 
 function Read-FrameCapture([string]$Path,[int]$GameId,[long]$Frequency,[long[]]$Events,[bool]$Switches) {
@@ -146,17 +163,17 @@ function Read-FrameCapture([string]$Path,[int]$GameId,[long]$Frequency,[long[]]$
     $metrics=Get-FrameResult $ms
     $metrics | Add-Member -NotePropertyMembers @{
         Dropped=$dropped; SwitchCount=$windows.Count; Windows=$windows
-        SlowestFrame=Get-SlowestFrame $ticks $ms $Events $Frequency $metrics.MaxMs
         SwitchPeakMs=($windows.AfterMaxMs | Measure-Object -Maximum).Maximum
         SwitchDeltaMs=($windows.DeltaMs | Measure-Object -Maximum).Maximum
     }
+    Add-FrameTimings $metrics $ticks $ms $Events $Frequency
     return $metrics
 }
 
 # The standalone D3D11 scene timestamps its own Present calls. Keep this
 # diagnostic separate from the PresentMon comparison and its displayed flags.
-function Read-ReplayCapture([string]$Path,[int]$Warmup,[long[]]$Events) {
-    # OrbitDash writes three unquoted numeric columns. Stream its native format
+function Read-ReplayCapture([string]$Path,[int]$Warmup,[long[]]$Events,[int]$Duration=0) {
+    # OrbitDash writes unquoted numeric columns. Stream its native format
     # without materializing a PowerShell object for every frame.
     if (!('EVOrbitCapture' -as [type])) {
         Add-Type -TypeDefinition @'
@@ -166,6 +183,7 @@ using System.Globalization;
 using System.IO;
 public sealed class EVOrbitCapture {
     public readonly long[] Ticks;
+    public readonly long[] Returned;
     public readonly double[] Ms;
     public readonly long Frequency;
 
@@ -174,12 +192,17 @@ public sealed class EVOrbitCapture {
             throw new InvalidDataException("Invalid replay clock");
         return n;
     }
-    public EVOrbitCapture(string path, int warmup) {
+    public EVOrbitCapture(string path, int warmup, int duration) {
         using var file = File.OpenText(path);
-        if (file.ReadLine() != "Ticks,Foreground,Frequency")
+        const string legacy = "Ticks,Foreground,Frequency";
+        string header=file.ReadLine();
+        bool timed=header==legacy+",PresentReturnTicks";
+        if (!timed && header!=legacy)
             throw new InvalidDataException("Expected a native OrbitDash capture");
         var ticks = new List<long>();
-        long start=0, previous=0;
+        var returns = timed ? new List<long>() : null;
+        long start=0, previous=0, lastReturn=0;
+        bool complete=false;
         string line;
         while ((line=file.ReadLine()) != null) {
             var row=line.AsSpan();
@@ -187,33 +210,47 @@ public sealed class EVOrbitCapture {
             if (comma<1 || comma+3>=row.Length || row[comma+2]!=',' ||
                 (row[comma+1]!='0' && row[comma+1]!='1'))
                 throw new InvalidDataException("Malformed replay row");
-            long q=Positive(row.Slice(0,comma)), hz=Positive(row.Slice(comma+3));
+            long q=Positive(row.Slice(0,comma));
+            var tail=row.Slice(comma+3);
+            int split=timed ? tail.IndexOf(',') : tail.Length;
+            if (split<=0) throw new InvalidDataException("Missing replay timing");
+            long hz=Positive(tail.Slice(0,split));
             if (start==0) { start=q; Frequency=hz; }
-            if (q<=previous || Frequency!=hz) throw new InvalidDataException("Inconsistent replay clock");
+            if (q<=previous || q<lastReturn || Frequency!=hz) throw new InvalidDataException("Inconsistent replay clock");
+            if (timed) {
+                lastReturn=Positive(tail.Slice(split+1));
+                if (lastReturn<q) throw new InvalidDataException("Present returned before entry");
+            }
             previous=q;
-            if ((q-start)/(double)hz < warmup) continue;
+            if (complete || (q-start)/(double)hz<warmup) continue;
             if (row[comma+1]!='1') throw new InvalidDataException("Replay lost focus. Discarding run.");
             ticks.Add(q);
+            returns?.Add(lastReturn);
+            // Keep the whole interval crossing the requested end, even if it stalls.
+            complete=duration>0 && (q-ticks[0])/(double)hz>=duration;
         }
+        if (duration>0 && !complete)
+            throw new InvalidDataException("Replay ended before the requested window");
         if (ticks.Count<101) throw new InvalidDataException("Not enough frames after warm-up");
         Ticks=ticks.ToArray();
+        Returned=returns?.ToArray();
         Ms=new double[Ticks.Length-1];
         for (int i=0;i<Ms.Length;i++) Ms[i]=1000.0*(Ticks[i+1]-Ticks[i])/Frequency;
     }
 }
 '@
     }
-    $capture=[EVOrbitCapture]::new((Get-Item -LiteralPath $Path).FullName,$Warmup)
+    $capture=[EVOrbitCapture]::new((Get-Item -LiteralPath $Path).FullName,$Warmup,$Duration)
     $ticks=$capture.Ticks
     $ms=$capture.Ms
     $hz=$capture.Frequency
-    $windows=@(Get-SwitchWindows $ticks $ms $Events $hz)
+    $windows=@(Get-SwitchWindows $ticks $ms $Events $hz $capture.Returned)
     if ($windows.Count -ne $Events.Count) { throw 'Switch outside measured replay' }
     $result=Get-FrameResult $ms
     $result | Add-Member -NotePropertyMembers @{
-        Source='OrbitDash'; WarmupSeconds=$Warmup; SwitchCount=$windows.Count; Windows=$windows
-        SlowestFrame=Get-SlowestFrame $ticks $ms $Events $hz $result.MaxMs
+        Source='OrbitDash'; WarmupSeconds=$Warmup; ReplaySeconds=$Duration; SwitchCount=$windows.Count; Windows=$windows
     }
+    Add-FrameTimings $result $ticks $ms $Events $hz $capture.Returned
     $result
 }
 
@@ -362,7 +399,9 @@ if ($SelfTest) {
         if ($sample.Frames -ne 700 -or $sample.P99ms -ne 10 -or $sample.P999ms -ne 80 -or
             $sample.MeanMs -ne 10.1 -or $sample.SwitchCount -ne 5 -or $sample.SwitchPeakMs -ne 80 -or
             $sample.Windows[2].DeltaMs -ne 70 -or $sample.Windows[2].Over50ms -ne 1 -or
-            $sample.Windows[2].PeakEndOffsetMs -ne 75 -or $sample.SlowestFrame.NearestSwitchMs -ne 75) {
+            $sample.Windows[2].PeakEndOffsetMs -ne 75 -or $sample.SlowestFrame.NearestSwitchMs -ne 75 -or
+            $sample.FramesOver50ms.Count -ne 1 -or $sample.FramesOver50ms[0].IntervalMs -ne 80 -or
+            $null -ne $sample.SlowestFrame.PresentMs) {
             throw 'Bad switch metrics'
         }
         foreach ($case in 'missing','overlap','clock','ambiguous','steady') {
@@ -386,6 +425,7 @@ if ($SelfTest) {
         $test=Read-ReplayCapture $file 1 @(102000)
         if ($test.Frames -ne 300 -or $test.Low1 -ne 100 -or $test.Windows[0].AfterMaxMs -ne 10 -or
             $test.Windows[0].PeakEndOffsetMs -ne 0 -or $test.SlowestFrame.NearestSwitchMs -ne -990 -or
+            $test.FramesOver50ms.Count -ne 0 -or $null -ne $test.SlowestFrame.PresentMs -or
             $null -ne (Read-ReplayCapture $file 1 @()).SlowestFrame.NearestSwitchMs) {
             throw 'Invalid D3D11 replay metrics'
         }
@@ -395,15 +435,49 @@ if ($SelfTest) {
             try { $null=Read-ReplayCapture $file 1 @() } catch { $threw=$true }
             if (!$threw) { throw 'Invalid D3D11 replay accepted' }
         }
+        $timed=@('Ticks,Foreground,Frequency,PresentReturnTicks')+@(0..400 | ForEach-Object {
+            $tick=100000+$_*10
+            "$tick,1,1000,$($tick+4)"
+        })
+        $timed | Set-Content -LiteralPath $file
+        $split=Read-ReplayCapture $file 1 @(102000) 3
+        if ($split.Frames -ne $test.Frames -or $split.Low1 -ne $test.Low1 -or
+            $split.SlowestFrame.PresentMs -ne 4 -or $split.SlowestFrame.UntilNextPresentMs -ne 6) {
+            throw 'Unexpected Present duration or replay window'
+        }
+        # Three stalls with different timings, a 50 ms boundary, and an end
+        # inside the final stall. The next frame is outside the window.
+        ($timed[0..251] + '102550,1,1000,102610','102620,1,1000,102622',
+            '102990,1,1000,102991','103060,1,1000,103061','103070,0,1000,103071') |
+            Set-Content -LiteralPath $file
+        $split=Read-ReplayCapture $file 1 @(102500) 2
+        if ($split.FramesOver50ms.Count -ne 3 -or $split.FramesOver50ms[0].PresentMs -ne 60 -or
+            $split.FramesOver50ms[2].UntilNextPresentMs -ne 69 -or $split.SlowestFrame.NearestSwitchMs -ne 490 -or
+            $split.Windows[0].PeakPresentMs -ne 2 -or $split.Windows[0].PeakUntilNextPresentMs -ne 368 -or
+            $split.SlowestFrame.PresentMs -ne 2 -or $split.Seconds -ne 2.06) {
+            throw 'Incomplete or misaligned frame timing details'
+        }
+        foreach ($bad in '104010,1,1000','104010,1,1000,104009','104010,1,1000,104011,0',
+                         '104002,1,1000,104003','104010,1,1000,','104010,0,1000,104010') {
+            ($timed + $bad) | Set-Content -LiteralPath $file
+            $threw=$false
+            try { $null=Read-ReplayCapture $file 1 @() } catch { $threw=$true }
+            if (!$threw) { throw 'Invalid Present timestamp or focus accepted' }
+        }
+        $timed | Set-Content -LiteralPath $file
+        $threw=$false
+        try { $null=Read-ReplayCapture $file 1 @() 4 } catch { $threw=$true }
+        if (!$threw) { throw 'Truncated replay accepted' }
     } finally { Remove-Item -LiteralPath $file }
     Write-Output 'PASS frame metrics, switch timing, invalid capture rejection and verdicts'
 
     return
 }
 
+if ($ReplaySeconds -and !$ReplayPath) { throw 'ReplaySeconds requires ReplayPath' }
 if ($ReplayPath) {
     if ($CsvPath -or $Summary -or $OffVsCandidate) { throw 'Replay metrics are standalone diagnostics' }
-    Read-ReplayCapture $ReplayPath $WarmupSeconds $SwitchTicks
+    Read-ReplayCapture $ReplayPath $WarmupSeconds $SwitchTicks $ReplaySeconds
     return
 }
 if ($CsvPath) {
