@@ -34,24 +34,16 @@ namespace EasyVibrance
         [DllImport("kernel32.dll")]
         static extern uint WaitForSingleObject(SafeWaitHandle timer, uint timeout);
 
-        // An inaccessible desktop or a suppressed touch cursor is not evidence
-        // that a game has hidden the pointer.
-        static bool Hidden()
-        {
-            var info = new CursorInfo { size = Marshal.SizeOf(typeof(CursorInfo)) };
-            return GetCursorInfo(ref info) && info.flags == 0;
-        }
-
         // Request a one-shot relative interval in 100 ns units. Only the
         // display worker waits. System-wide timer resolution stays untouched.
-        static bool WaitPrecisely(SafeWaitHandle timer, long until)
+        static void WaitPrecisely(SafeWaitHandle timer, long until)
         {
-            if (timer.IsInvalid) return false;
+            if (timer.IsInvalid) return;
             long remaining = until - Stopwatch.GetTimestamp();
-            if (remaining <= 0) return true;
+            if (remaining <= 0) return;
             long due = -Math.Max(1, remaining * TimeSpan.TicksPerSecond / Stopwatch.Frequency);
-            return SetWaitableTimer(timer, ref due, 0, IntPtr.Zero, IntPtr.Zero, false)
-                && WaitForSingleObject(timer, 10) == 0;
+            if (SetWaitableTimer(timer, ref due, 0, IntPtr.Zero, IntPtr.Zero, false))
+                WaitForSingleObject(timer, 10);
         }
 
         internal static void Pace(long deadline, Func<long?> read, Func<long,bool> waitUntil)
@@ -59,21 +51,18 @@ namespace EasyVibrance
             const uint highResolution = 2, synchronize = 0x100000, modifyState = 2;
             using (var timer = CreateWaitableTimerEx(IntPtr.Zero, null, highResolution, synchronize | modifyState))
             {
-                if (TryHidden(deadline, Hidden, until => WaitPrecisely(timer, until))) return;
-                if (!waitUntil(deadline)) return;
-                Wait(deadline, read, until =>
+                // Always check cancellation under the worker gate. If the timer
+                // is unavailable or wakes early, waitUntil covers the remainder.
+                bool WaitAndCheck(long until)
                 {
-                    // Recheck cancellation under the gate, and use the ordinary
-                    // interruptible wait if the precise timer is unavailable.
                     WaitPrecisely(timer, until);
                     return waitUntil(until);
-                }, Stopwatch.GetTimestamp);
+                }
+
+                if (WaitAndCheck(deadline))
+                    Wait(deadline, read, WaitAndCheck, Stopwatch.GetTimestamp);
             }
         }
-
-        // Retain 6 ms for key delivery when the cursor stays hidden.
-        internal static bool TryHidden(long deadline, Func<bool> hidden, Func<long,bool> wait) =>
-            hidden() && wait(deadline - Ticks(4)) && hidden();
 
         static long Ticks(int ms) => Stopwatch.Frequency * ms / 1000;
 
