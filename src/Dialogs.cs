@@ -100,9 +100,12 @@ namespace EasyVibrance
                 foreach (var panel in new[] { DialogPage.Game,DialogPage.Update,DialogPage.Hdr,DialogPage.Preset,DialogPage.Shortcut,DialogPage.Monitor })
                     Find<StackPanel>(panel+"Editor").Visibility=page==panel ? Visibility.Visible : Visibility.Collapsed;
                 var context=Label("EditorGame");
-                context.Visibility=page==DialogPage.Game || page==DialogPage.Update ? Visibility.Collapsed : Visibility.Visible;
+                bool updates=page==DialogPage.Update;
+                Find<Image>("UpdateLogo").Visibility=VisibleIf(updates);
+                Find<Border>("EditorMark").Visibility=VisibleIf(!updates);
+                context.Visibility=VisibleIf(page!=DialogPage.Game);
                 context.ToolTip=context.Text=data.Current?.title ?? "";
-                Find<StackPanel>("PackageInfo").Visibility=Visibility.Collapsed;
+                Btn("EditorSubmit").ToolTip=null;
                 Btn("ClearPresetKey").Visibility=page==DialogPage.Shortcut ? Visibility.Visible : Visibility.Collapsed;
                 Btn("IdentifyScreens").Visibility=page==DialogPage.Monitor ? Visibility.Visible : Visibility.Collapsed;
                 Btn("EditorCancel").Content=T(page==DialogPage.Update ? "Close" : "Cancel");
@@ -110,8 +113,6 @@ namespace EasyVibrance
                 Btn("EditorSubmit").Content=T("Save");
                 if (page==DialogPage.Game)
                     SetEditorIcon("M6,5 H18 Q21,5 22,12 L23,17 Q23,22 19,19 L16,16 H8 L5,19 Q1,22 1,17 L2,12 Q3,5 6,5 Z M5,11 H10 M7.5,8.5 V13.5 M15,12 H15.5 M18,9 H18.5");
-                if (page==DialogPage.Update)
-                    SetEditorIcon("M3,10 A9.2,9.2 0 0 1 20.5,8 M21,3 V9 H15 M21,14 A9.2,9.2 0 0 1 3.5,16 M3,21 V15 H9");
                 Find<ScrollViewer>("EditorBody").ScrollToTop();
             }
             Label("ModalTitle").Text = title;
@@ -274,15 +275,13 @@ namespace EasyVibrance
                 Switch("AutomaticUpdates").IsChecked!=data.autoUpdates ||
                 draftKeys.Any(pair=>data.appKeys[pair.Key]!=pair.Value);
             Btn("SaveSettings").IsEnabled=changed && recording==null;
-            Find<StackPanel>("PendingSettings").Visibility=changed ? Visibility.Visible : Visibility.Collapsed;
-            Label("SettingsVersion").Visibility=changed ? Visibility.Collapsed : Visibility.Visible;
+            Find<StackPanel>("PendingSettings").Visibility=VisibleIf(changed && recording==null);
         }
 
         void SetUpSettings()
         {
             var minimize = Switch("StartInTray");
             var auto = Switch("AutomaticUpdates");
-            Label("SettingsVersion").Text = "EasyVibrance  v" + ReleaseFeed.Installed.ToString(3);
             Click("DefaultKeys", () => {
                 recording=null;
                 draftKeys=AppCommand.Resolve(null);

@@ -34,7 +34,7 @@
 - **실행 파일 찾기**에서 Windows의 **내 PC**를 열어 보조 드라이브의 게임을 선택한다. 취소해도 입력 중인 이름이 유지되어야 한다. 프리셋 파일 열기와 저장, 덮어쓰기 취소도 확인한다.
 - 네 언어로 긴 이름과 경로, 두 대 이상의 모니터를 확인한다. 100%, 150%, 200% 배율에서 테두리, 자동 줄바꿈, 말줄임 시 전체 내용 표시, 대화 상자 스크롤과 저장 버튼을 점검한다.
 
-## 실물 NVIDIA SDR 검사
+## 출력별 읽기 검사와 NVIDIA SDR 복구 시험
 
 게임과 다른 화면 보정 도구를 종료하고 원본 상태를 확인한다. `inspect` 이외의 명령은 출력값을 잠깐 바꾼다. 감마 테스트는 초기 RGB 테이블이 중립일 때만 실행한다. 복구 기록이 남아 있으면 먼저 EasyVibrance를 실행해 원본이 복구되도록 한다.
 
@@ -47,7 +47,11 @@
 ./out/tests/Checks.exe hardware inspect
 ```
 
-복제 모드에서 `inspect`의 Physical targets는 복제 대상 수를, path identity는 화면 번호 대신 장치 경로를 사용했는지 표시한다. 해제 후 별도 화면을 제어하는 확장 모드는 따로 검사한다.
+`inspect`는 연결된 모든 출력을 읽는다. `targets`는 물리 대상 수, `stable`은 화면 번호 대신 장치 경로를 사용하는지 나타낸다. `saturationAPI`는 검출된 채도 제어 API로, 게임을 렌더링하는 GPU와 다를 수 있다. `none`은 해당 출력에 NVAPI 또는 ADL 채도 경로가 없다는 뜻이다. Intel 전용 채도 API는 없다. `gammaReadable`과 `usableRange`는 읽기 결과이며 실제 적용 성공 여부는 별도로 확인한다.
+
+대상을 지정하지 않으면 변경 시험은 주 화면에서 실행한다. 주 화면이 HDR이고 `inspect`에서 `DISPLAY2`가 NVIDIA SDR 단일 출력으로 확인됐다면 `./out/tests/Checks.exe hardware color 2`처럼 화면 번호를 덧붙인다. `gamma`, `watcher`, `crash`에도 같은 방식으로 번호를 지정한다. 번호가 잘못됐거나 화면을 식별할 수 없으면 시험을 중단한다. 화면을 다시 연결한 뒤에는 번호를 다시 확인한다.
+
+각 출력에 대해 단독, 확장, 복제, 주 모니터 변경, SDR, HDR 조합을 기록한다. 실험적 HDR을 허용하지 않은 화면, 광색역 및 모드 불명 화면은 감마 변경을 건너뛰어야 한다. 모드 전환 중 원본 복원이 보류되면 원래 모드로 돌아가서 확인한다. 위 명령 중 변경 시험은 식별 가능한 단일 NVIDIA SDR 화면으로 범위를 제한한다.
 
 `watcher`는 테스트 프로세스가 직접 띄운 감시자를 종료하고, 다음 상태 확인에서 복원된 뒤 다음 적용에서 재시작하는지 검사한다. `crash`는 테스트 프로세스의 정상 복원 절차를 생략하고 종료 코드 42로 끝난다. 감시 프로세스가 종료된 뒤 원본 감마, 채도와 복구 기록 정리를 확인한다. 남은 기록을 직접 지우지 않는다.
 
@@ -58,18 +62,18 @@
 Windows에서 실시간 추적 권한이 있는 세션과 PresentMon 콘솔이 필요하다. 도구 경로는 `-PresentMon`으로 지정할 수 있다. 스크립트는 게임을 실행하거나 다른 사용자의 프로세스를 종료하지 않는다.
 
 1. 같은 PC, 같은 장면, 같은 프레임 제한 및 그래픽 옵션을 유지한다. 기존 색상 유틸리티를 종료한다. 타르코프와 아레나 각각 장면을 예열한다. 등록 프로필과 실제 출력값을 확인한다.
-2. Off는 모든 EasyVibrance 종료, Baseline은 보관한 546673b, Candidate는 `out/staging`의 빌드다. 두 실행본은 각자 별도 폴더에 두고 동일한 모니터와 4개 항목을 사용한다. 사용자 원본 프로필을 덮어쓰지 않는다.
-3. 각 게임에서 Off → Baseline → Candidate, Baseline → Candidate → Off, Candidate → Off → Baseline 순으로 조건별 3회 이상 측정한다. 실행마다 20초 안에 게임에 포커스를 두고 끝날 때까지 유지한다. 자동 전환·종료 시 원상복구도 확인한다.
-4. Steady는 유지 구간, Switch는 같은 시간표의 단축키 전환 구간이다. 전환 시점을 별도로 기록하고 원시 CSV의 스파이크를 대조한다. 각 구간은 별도 폴더에 저장한다.
+2. Off는 모든 EasyVibrance 종료, Baseline은 비교할 구버전, Candidate는 시험할 빌드다. 두 실행본은 각자 별도 폴더에 두고 동일한 모니터와 4개 항목을 사용한다. 사용자 원본 프로필을 덮어쓰지 않는다.
+3. 각 게임에서 Off → Baseline → Candidate, Baseline → Candidate → Off, Candidate → Off → Baseline 순으로 조건별 3회 이상 측정한다. 실행마다 20초 안에 게임에 포커스를 두고 끝날 때까지 유지한다. 자동 전환과 종료 시 원상복구도 확인한다.
+4. Steady는 유지 구간, Switch는 같은 시간표의 단축키 전환 구간이다. Switch에서는 측정 대상 앱을 `--measure-switch`로 실행한다. 해당 옵션이 없는 구버전은 Steady에서만 비교한다. 각 구간은 별도 폴더에 저장한다.
 
 ```powershell
 ./tools/Measure-Game.ps1 -Game EscapeFromTarkov -Variant Off -Phase Steady
-./tools/Measure-Game.ps1 -Game EscapeFromTarkov -Variant Baseline -Phase Steady
-./tools/Measure-Game.ps1 -Game EscapeFromTarkov -Variant Candidate -Phase Steady
+./tools/Measure-Game.ps1 -Game EscapeFromTarkov -Variant Baseline -BuildPath C:\Baseline\EasyVibrance.exe -Phase Steady
+./tools/Measure-Game.ps1 -Game EscapeFromTarkov -Variant Candidate -BuildPath C:\Candidate\EasyVibrance.exe -Phase Steady
 ./tools/Measure-Game.ps1 -Game EscapeFromTarkov -Phase Steady -Summary
 ```
 
-같은 순서를 `EscapeFromTarkovArena`와 `-Phase Switch`에도 적용한다. 프로그램이 측정 중 게임 포커스를 잃거나 출력 기록 및 실행 프로세스가 달라지면 표본을 제외한다. 주 스왑 체인의 프레임 간 시간으로 평균 FPS, 느린 1%의 평균 프레임 시간 역수, p99, 50ms 초과 건수를 계산한다. 전체 CPU 용량에 대한 앱과 감시 프로세스의 합산 CPU 비율을 기록한다.
+`EscapeFromTarkovArena`도 별도로 측정한다. Switch의 두 조건 비교법은 [측정 가이드](Performance.ko.md)를 따른다. 프로그램이 측정 중 게임 포커스를 잃거나 출력 기록 및 실행 프로세스가 달라지면 표본을 제외한다. 주 스왑 체인의 프레임 간 시간으로 평균 FPS, 느린 1%의 평균 프레임 시간 역수, p99, 50ms 초과 건수를 계산한다. 전체 CPU 용량에 대한 앱과 감시 프로세스의 합산 CPU 비율을 기록한다.
 
 제안 기준은 Off 대비 반복 중앙값의 평균 FPS 감소 1% 이내, 1% Low 감소 3% 이내, p99 증가 0.5ms 이내다. Off 편차가 기준을 넘으면 보류한다. 합성 데이터 검사는 실제 플레이 성능을 증명하지 않는다.
 

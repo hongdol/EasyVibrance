@@ -81,7 +81,8 @@ namespace EasyVibrance
             Open(T("NoticeHdr"),DialogPage.Hdr);
             string screens=String.Join(", ",targets.Select(m=>m.Title));
             if (targets.Length==1 && targets[0].Primary) screens+="   /   "+T("Primary");
-            Banner(true,screens,T("NoticeHdr"),T("KeepHdr"));
+            Banner(true);
+            Label("NoticeKicker").ToolTip=Label("NoticeKicker").Text=screens;
             var color=Label("HdrColor");
             int supported=targets.Count(m=>vendors.TryGetValue(m,out var vendor) && vendor!=null);
             color.Text=T(supported==targets.Length ? "AvailableNow" : supported==0 ? "NoSaturation" : "SomeDisplays");
@@ -119,19 +120,14 @@ namespace EasyVibrance
             header.Tag = resource;
         }
 
-        void Banner(bool hdr,string kicker,string title,string subtitle)
+        void Banner(bool hdr)
         {
             var header=Find<Border>("NoticeHeader");
             SetBannerArt(header, hdr, VisualTreeHelper.GetDpi(Window).DpiScaleX);
             header.Visibility=Visibility.Visible;
             Find<Border>("DefaultHeader").Visibility=Visibility.Collapsed;
-            Label("NoticeKicker").Text=kicker;
-            Label("NoticeKicker").ToolTip=kicker;
-            Label("NoticeTitle").Text=title;
-            Label("NoticeSubtitle").Text=subtitle;
-            Find<Path>("NoticeIcon").Data=Geometry.Parse(hdr ?
-                "M2,4 H22 V18 H2 Z M12,18 V22 M7,22 H17" :
-                "M10,2 Q11,10 18,11 Q11,12 10,20 Q9,12 2,11 Q9,10 10,2 Z M19,1 V7 M16,4 H22 M19,16 V20 M17,18 H21");
+            Find<StackPanel>("HdrHeading").Visibility=VisibleIf(hdr);
+            Find<StackPanel>("UpdateHeading").Visibility=VisibleIf(!hdr);
         }
 
         void UpdatePresentation(bool ready)
@@ -149,8 +145,10 @@ namespace EasyVibrance
             if (historyOpen) Btn("EditorCancel").Content=T("GoBack");
             if (offer)
             {
-                Banner(false,T("NoticeUpdate"),"EasyVibrance "+staged.Version.ToString(3),Label("InstalledVersion").Text);
-                Label("NoticePolicy").Text=T(staged.RequiresRetry ? "RetryPolicy" : data.autoUpdates ? "ExitVeto" : "ManualUpdates");
+                Banner(false);
+                Label("FromVersion").Text="v"+ReleaseFeed.Installed.ToString(3);
+                Label("ToVersion").Text="v"+staged.Version.ToString(3);
+                Label("NoticePolicy").Text=T(staged.RequiresRetry || !data.autoUpdates ? "ConfirmInstall" : "ExitVeto");
                 if (!Btn("NoticeClose").IsKeyboardFocusWithin && !Find<Border>("EditorPanel").IsKeyboardFocusWithin)
                     Btn("NoticeClose").Focus();
             }
@@ -185,20 +183,10 @@ namespace EasyVibrance
 
         void AddOfferRow(StackPanel rows, ReleaseHistory.Note note)
         {
-            var body=new StackPanel();
-            var title=Text(note.Title,16);
-            title.FontWeight=FontWeights.SemiBold;
-            var hint=Text(note.Summary,14,"#B6C2D8");
-            hint.Margin=new Thickness(0,4,0,0);
-            var detail=Text(note.Detail ?? "",14,"#CCD5E8");
-            foreach (var line in new[] {title,hint,detail})
-            {
-                line.TextWrapping=TextWrapping.Wrap;
-                line.TextTrimming=TextTrimming.None;
-                line.LineHeight=21;
-            }
-            body.Children.Add(title);
-            body.Children.Add(hint);
+            var summary=Text(note.Summary,15,"#E2E8F4");
+            summary.TextWrapping=TextWrapping.Wrap;
+            summary.TextTrimming=TextTrimming.None;
+            summary.LineHeight=22;
             var arrow=new Path { Stroke=ColorOf("#AFBFDB"), StrokeThickness=1.6, VerticalAlignment=VerticalAlignment.Center,
                 Visibility=VisibleIf(note.Detail!=null), Data=Geometry.Parse("M1,1 L6,6 11,1") };
             bool hdr=note.Title.IndexOf("HDR",StringComparison.OrdinalIgnoreCase)>=0;
@@ -209,16 +197,22 @@ namespace EasyVibrance
                     Data=Geometry.Parse(hdr ? "M1,1 H19 V14 H1 Z M10,14 V18 M5,18 H15" :
                         "M1,1 H11 L16,6 V19 H1 Z M10,1 V7 H16 M5,11 H12 M5,15 H10") }};
             var grid=Columns(Double.NaN,52,0,18);
-            Put(grid,icon,body,arrow);
+            Put(grid,icon,summary,arrow);
             var button=new Button { Content=grid, Height=Double.NaN, Background=Brushes.Transparent,
                 Padding=new Thickness(0,13,0,13),HorizontalContentAlignment=HorizontalAlignment.Stretch };
             if (note.Detail==null)
             {
+                grid.ToolTip=note.Title;
                 grid.Margin=button.Padding;
                 button.Content=null;
                 rows.Children.Add(grid);
                 return;
             }
+            button.ToolTip=note.Title;
+            var detail=Text(note.Detail,14,"#B6C2D8");
+            detail.TextWrapping=TextWrapping.Wrap;
+            detail.TextTrimming=TextTrimming.None;
+            detail.LineHeight=21;
             var more=new Border { BorderBrush=ColorOf("#705DB3"),BorderThickness=new Thickness(2,0,0,0),
                 Padding=new Thickness(12,0,0,0),Margin=new Thickness(52,0,22,14),Child=detail,Visibility=Visibility.Collapsed };
             System.Windows.Automation.AutomationProperties.SetName(button,note.Title+" / "+note.Summary);

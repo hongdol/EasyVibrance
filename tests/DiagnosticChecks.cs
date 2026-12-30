@@ -21,6 +21,9 @@ namespace EasyVibrance
             Btn("Update").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var submit=Btn("EditorSubmit");
             Assert(!submit.IsEnabled && staged==null,"no install action while checking");
+            Assert(!Label("UpdateDetail").IsVisible && !Label("UpdatePolicy").IsVisible &&
+                Label("EditorGame").Text==Locale.T("InstalledVersion",ReleaseFeed.Installed.ToString(3)) &&
+                Find<Image>("UpdateLogo").IsVisible,"one update header while checking "+code);
             UpdateStatus(UpdateState.Downloading,64);
             shot("download-"+code);
             var progress=Find<ProgressBar>("UpdateProgress");
@@ -30,22 +33,34 @@ namespace EasyVibrance
                 UpdateStatus(state);
                 Assert(submit.IsEnabled && (string)submit.Content==Locale.T("TryAgain") && !progress.IsVisible,
                     "retry without offering installation "+state);
+                Assert(Label("UpdateDetail").IsVisible && Label("UpdatePolicy").IsVisible==(state==UpdateState.InstallFailed),
+                    "show error details and installation policy when relevant "+state+" "+code);
                 if (code=="ko" && state==UpdateState.Failed) shot("update-failed");
                 if (state==UpdateState.VerificationFailed) shot("updates-verification-"+code);
             }
+            pendingVersion=new Version(1,5,3,0);
+            pauseKey="RegisteredRunning";
+            blockingProcess="Codex";
+            UpdateStatus(UpdateState.Blocked);
+            Assert(staged==null && Label("UpdateDetail").Text.Contains("Codex.exe") &&
+                Label("UpdateHeadline").Text==Locale.T("NewVersionFound","1.5.3") && !InstallOnExit,
+                "metadata only shows the blocking executable and never offers install "+code);
+            shot("updates-wait-"+code);
+            pendingVersion=null;
+            pauseKey=blockingProcess=null;
             UpdateStatus(UpdateState.Current);
             shot("updates-"+code);
             Assert((string)submit.Content==Locale.T("CheckUpdates") && Find<ScrollViewer>("EditorBody").ScrollableHeight==0,
                 "current release and retry fit "+code);
-            Assert(HistoryVersion.Items.Count==8 && (string)HistoryVersion.SelectedItem=="v1.5.1",
+            Assert(HistoryVersion.Items.Count==9 && (string)HistoryVersion.SelectedItem=="v1.5.2",
                 "installed changes available offline "+code);
             HistoryVersion.SelectedItem="v1.2.0";
             Assert(Find<StackPanel>("ChangeRows").Children.Count==2 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),"select older fixes "+code);
             if (code=="ko") shot("updates-history-ko");
-            AcceptUpdate(new ReleaseFeed { Version=new Version(1,5,2,0), Digest=new string('b',64) });
+            AcceptUpdate(new ReleaseFeed { Version=new Version(1,5,3,0), Digest=new string('b',64) });
             Assert(waitingForChoice==staged.Version,"manual release review waits for a choice");
-            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==9 &&
+            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==10 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),
                 "download completion preserves selected release and link "+code);
             staged=null;
@@ -67,7 +82,7 @@ namespace EasyVibrance
             string deferred=data.deferredUpdate;
             data.autoUpdates=true;
             prompted=waitingForChoice=null;
-            staged=new ReleaseFeed { Version=new Version(1,5,2,0), Size=452000, Digest=new string('a',64),
+            staged=new ReleaseFeed { Version=new Version(1,5,3,0), Size=452000, Digest=new string('a',64),
                 Highlights=new[] { "예시 업데이트입니다. 변경 사항을 확인한 뒤 설치 시점을 선택하세요.",
                     "Sample update. Review the changes and choose when to install.",
                     "更新の表示例です。変更点を確認し、更新するタイミングを選んでください。",
@@ -92,7 +107,7 @@ namespace EasyVibrance
             CloseDialog();
             PresentUpdate(true);
             Assert(InDialog && page==DialogPage.Update && !WaitingForPrompt &&
-                (string)HistoryVersion.SelectedItem=="v1.5.2" &&
+                (string)HistoryVersion.SelectedItem=="v1.5.3" &&
                 (string)submit.Content==Locale.T("RestartUpdate") &&
                 (string)Btn("EditorCancel").Content==Locale.T("UpdateLater"),
                 "foreground staged release offers immediate restart or later "+code);
@@ -101,13 +116,21 @@ namespace EasyVibrance
             var brush=art.Background;
             Assert(art.Tag as string=="prism.jpg" && brush is ImageBrush && brush.IsFrozen,
                 "update banner uses the frozen Prism brush "+code);
-            Assert(Find<StackPanel>("PackageInfo").IsVisible &&
-                ((string)Find<StackPanel>("PackageInfo").ToolTip).Contains(staged.Digest) &&
+            Assert(Find<StackPanel>("UpdateHeading").IsVisible && !Find<StackPanel>("HdrHeading").IsVisible &&
+                Label("FromVersion").Text=="v"+ReleaseFeed.Installed.ToString(3) && Label("ToVersion").Text=="v1.5.3" &&
+                Label("NoticePolicy").Text==Locale.T("ExitVeto") && (string)submit.ToolTip==Locale.T("KeepProfiles"),
+                "update shows installed and target versions with deferral policy "+code);
+            var packageInfo=Find<StackPanel>("PackageInfo");
+            var digestHint=Locale.T("DigestMatch")+"\nSHA-256\n"+staged.Digest;
+            Assert(packageInfo.IsVisible && (string)packageInfo.ToolTip==digestHint &&
+                System.Windows.Automation.AutomationProperties.GetHelpText(packageInfo)==digestHint,
+                "package hint and accessible help describe ZIP verification "+code);
+            Assert(Btn("PackageToggle").IsVisible && (string)Btn("PackageToggle").Content==Locale.T("ShowDigest") &&
                 Find<ScrollViewer>("EditorBody").ScrollableHeight==0,"ready details fit "+code);
             var offer=Find<StackPanel>("OfferRows");
             ((Button)offer.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Btn("BrowseHistory").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert(historyOpen && !submit.IsVisible && HistoryVersion.IsVisible,"history hides installation");
+            Assert(historyOpen && !submit.IsVisible && !packageInfo.IsVisible && HistoryVersion.IsVisible,"history hides installation");
             Btn("EditorCancel").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(art.Background==brush,"history round trip reuses the decoded banner");
             Assert(!historyOpen && submit.IsVisible && offer.Children[1].IsVisible,"back keeps expanded item");
@@ -117,7 +140,7 @@ namespace EasyVibrance
             shot("ready-details-"+code);
             UpdateStatus(UpdateState.Blocked);
             Assert((string)submit.Content==Locale.T("TryAgain") && !Find<Border>("DigestPanel").IsVisible &&
-                Label("DigestValue").Text=="","blocked release hides verification and offers retry");
+                Label("DigestValue").Text=="" && !packageInfo.IsVisible && submit.ToolTip==null,"blocked release hides verification and offers retry");
             UpdateAction();
             Assert(!restartNow && !quitting && updateState==UpdateState.Ready &&
                 (string)submit.Content==Locale.T("RestartUpdate"),"retry never authorizes restart");
@@ -128,13 +151,13 @@ namespace EasyVibrance
             PresentUpdate(true);
             quitting=true;
             Assert(!InDialog && PendingUpdate==null && !CanInstallAutomatically &&
-                Library.Open(path).deferredUpdate=="1.5.2","Later suppresses repeat and persists exit veto "+code);
+                Library.Open(path).deferredUpdate=="1.5.3","Later suppresses repeat and persists exit veto "+code);
             restartNow=true;
             Assert(PendingUpdate==staged,"explicit restart overrides deferral");
             restartNow=quitting=false;
             prompted=null;
             Assert(WaitingForPrompt && !InstallOnExit,"next launch can ask again without installing silently");
-            staged.Version=new Version(1,5,3,0);
+            staged.Version=new Version(1,5,4,0);
             Assert(!Deferred && InstallOnExit,"later applies only to the selected version");
             Updates();
             Btn("EditorClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -148,7 +171,7 @@ namespace EasyVibrance
             UpdateStatus(UpdateState.Ready);
             Assert(PendingUpdate==null && !CanInstallAutomatically &&
                 Label("UpdateDetail").Text==Locale.T("InstallManually") &&
-                Label("UpdatePolicy").Text==Locale.T("RetryPolicy") && submit.IsEnabled,
+                Label("UpdatePolicy").Text==Locale.T("RetryPolicy") && Label("NoticePolicy").Text==Locale.T("ConfirmInstall") && submit.IsEnabled,
                 "previously failed release requires explicit restart "+code);
             restartNow=true;
             Assert(PendingUpdate==staged,"explicit retry permits installation");
@@ -184,6 +207,8 @@ namespace EasyVibrance
             outputsReady=wasReady;
             shot("ready-hdr-"+code);
             var header=Find<Border>("NoticeHeader");
+            Assert(Find<StackPanel>("HdrHeading").IsVisible && !Find<StackPanel>("UpdateHeading").IsVisible &&
+                Btn("EditorSubmit").ToolTip==null && !Find<StackPanel>("PackageInfo").IsVisible,"HDR uses its own heading and actions "+code);
             Assert(header.Tag as string=="display.jpg" && header.Background.IsFrozen, "HDR artwork "+code);
             if (code=="ko")
             {
@@ -228,11 +253,17 @@ namespace EasyVibrance
             Click(Btn("Settings"));
             Assert(keyButtons.Count==AppCommand.All.Length && Find<ListBox>("Languages")==null,
                 "all commands visible in settings without language selector");
+            var keyList=Find<ScrollViewer>("CommandScroll");
+            Root.UpdateLayout();
+            var initialTop=keyList.TranslatePoint(new Point(),Root).Y;
             Click(keyButtons["NewGame"]);
             Press(Key.F1);
-            Assert(recording=="NewGame" && Label("ShortcutHint").Text.Contains(Locale.T("Settings")),
+            Assert(recording=="NewGame" && Label("ShortcutHint").IsVisible && Label("ShortcutHint").Text.Contains(Locale.T("Settings")),
                 "duplicate shortcut names the conflicting action");
+            shot("settings-conflict");
+            Assert(Math.Abs(keyList.TranslatePoint(new Point(),Root).Y-initialTop)<1,"recording does not shift shortcut rows");
             Press(Key.Escape);
+            Assert(!Label("ShortcutHint").IsVisible,"hide key help after capture");
             Assert(InDialog && recording==null && !Btn("SaveSettings").IsEnabled,"escape stops recording without closing settings");
             Click(keyButtons["NewGame"]);
             Press(Key.F6);
@@ -429,6 +460,9 @@ namespace EasyVibrance
             WaitFor(()=>results.Items.Count==4 && ((Image)((Grid)results.Items[0]).Children[0]).Source is BitmapSource,
                 "fixed process examples loaded "+code);
             shot("add-game-"+code);
+            Assert(view.Find<TextBlock>("SourceHint").Text==Locale.T("GameSource") &&
+                view.Find<TextBlock>("TitleHint").IsVisible && !view.Find<TextBlock>("EditorGame").IsVisible &&
+                !view.Find<Image>("UpdateLogo").IsVisible,"picker keeps file and optional name clear "+code);
             IconButton(view,"EditorClose","Close");
             IconButton(view,"RefreshProcesses","Refresh");
             Assert(view.Find<ScrollViewer>("EditorBody").ScrollableHeight==0 &&

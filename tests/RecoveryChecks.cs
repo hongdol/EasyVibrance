@@ -24,7 +24,13 @@ namespace EasyVibrance
             }
             public int? ReadSaturation() => saturation;
             public ColorMode Mode => ColorMode.Sdr;
-            public int? TargetSaturation(int preset) => 100 + preset;
+            public int NormalizeSaturation(int preset) => preset;
+            public int? TargetSaturation(int preset, out int current)
+            {
+                current=saturation;
+                return 100 + preset;
+            }
+            public bool WritePresetSaturation(int value) => WriteSaturation(value);
             public bool WriteSaturation(int value)
             {
                 beforeWrite?.Invoke();

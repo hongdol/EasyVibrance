@@ -33,6 +33,12 @@ Requires Windows x64 and .NET Framework 4.7.2 or later. The game list is empty o
 > [!TIP]
 > Select your daytime preset and click **Duplicate** to make a night version. Turn on **In-game shortcuts** and switch between them using the keys beside each preset. The defaults run from `Ctrl + Alt + 1` to `Ctrl + Alt + 9`.
 
+## If two saturation levels look the same or gamma reverts
+
+- **NVIDIA saturation** — Some drivers map adjacent values such as 2 and 3 to the same level. EasyVibrance saves the value you chose, applies the nearest supported level and verifies the result.
+- If a game stutters when you move the pointer and switch NVIDIA saturation, exit the tray app and run `EasyVibrance.exe --cursor-pacing`. With the pointer visible, the app watches for movement for up to 220 ms. It can apply the change sooner if a gesture ends early. Continued movement can extend the wait to 400 ms. If the game hides the Windows pointer, the app can start the change sooner. Restart normally to turn it off.
+- **SDR gamma** — If gamma reverts after a few seconds, check your calibration software. With DisplayCAL Profile Loader, you can [add an exception](https://hub.displaycal.net/forums/topic/quick-question-about-profile-loader-exceptions/) for the game executable. The gray option pauses calibration loading while the game runs, including when you switch away. EasyVibrance leaves your calibration software settings untouched.
+
 ## If only saturation changes in HDR
 
 With Windows HDR on, EasyVibrance skips **brightness, contrast and gamma** by default. **Saturation** works separately on displays supported by NVIDIA or AMD Radeon drivers. To preserve your gamma calibration, enable saturation alone.
@@ -59,7 +65,7 @@ To hide the guide, select **Don’t show again** and click **OK**. Closing the d
 - **The option is missing.** In Windows, open **Settings → System → Display** and check that HDR is on for that display. Select it in EasyVibrance. The app must be able to identify the display and confirm HDR. With mirrored displays, Windows must report HDR on every output.
 - **The values match but the picture looks the same.** A driver can report the requested values without changing the image. If verification fails, EasyVibrance tries to restore the original gamma and stops adjusting HDR for this activation.
 
-Testing covered mirrored NVIDIA SDR displays. AMD hardware, extended displays and HDR switching still need hardware testing.
+Testing covered mirrored NVIDIA SDR displays and an extended NVIDIA HDR/SDR pair. The extended setup verified saturation on both displays and gamma restoration on the SDR display. AMD hardware and HDR mode switching still need hardware testing.
 
 </details>
 
@@ -84,7 +90,7 @@ The next screenshot shows an update prompt in 1.5.0. **Version 1.5.1 is an examp
   <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/ready-en.png" width="840" alt="EasyVibrance 1.5.0 — Sample update prompt with expandable changes, Later and Install and restart">
 </p>
 
-- **Settings → Automatic updates** is on by default. The app downloads and verifies updates outside games. If a check is paused, close the game, wait for colors to be restored, then click **Check for updates**.
+- Automatic updates are on by default. Manual version checks work even while a registered app runs in the background. If a newer version is available, close the named app and let display recovery finish before retrying. The `.easyvibrance-update` folder holds installer files. Its presence alone does not pause updates.
 - When you only use the tray, no prompt opens. Choosing **Quit** from the tray installs a verified update unless you postponed it. The main window’s × only hides the app.
 - Click **Show SHA-256** to see the downloaded ZIP’s hash. The executable is unsigned. If verification fails, the app keeps your current version and presets. Click **Try again** to repeat the check.
 
@@ -127,7 +133,7 @@ Settings are saved in `profiles.json` next to the executable. Copy it when movin
 <details>
 <summary><strong>Display recovery and logs</strong></summary>
 
-A second EasyVibrance process in Task Manager restores the original display settings after a crash. Saved presets stay intact. If colors persist, reconnect the original displays and return to the original SDR or HDR mode. Recovery retries on the next launch. Keep `recovery-v1.json` until recovery finishes.
+A second EasyVibrance process in Task Manager handles recovery after a crash without editing saved presets. Application and recovery wait if the display cannot be identified. Recovery compares saturation and gamma separately and keeps external changes made after the last verified write. Reconnect the original display and return to its SDR or HDR mode to retry. Keep `recovery-v1.json` and its companion files until recovery completes.
 
 Press <kbd>Win</kbd> + <kbd>R</kbd> and enter the path below to find `app.log`. Logs stay on your PC.
 

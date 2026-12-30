@@ -338,9 +338,7 @@
         <Ellipse Canvas.Left="61" Canvas.Top="18" Width="7" Height="7" Fill="#AE9BFF"/>
       </Canvas>
       <TextBlock Text="{DynamicResource Loc.WelcomeTitle}" TextAlignment="Center" TextWrapping="Wrap" FontSize="24" FontWeight="SemiBold"/>
-      <TextBlock Text="{DynamicResource Loc.WelcomeHint}" TextAlignment="Center" TextWrapping="Wrap" FontSize="15"
-                 Foreground="#BBC4DC" Margin="0,10,0,24" LineHeight="23"/>
-      <Button x:Name="FirstGame" Content="{DynamicResource Loc.AddGameButton}" Style="{StaticResource primary}"
+      <Button x:Name="FirstGame" Margin="0,22,0,0" AutomationProperties.HelpText="{DynamicResource Loc.WelcomeHint}" Content="{DynamicResource Loc.AddGameButton}" Style="{StaticResource primary}"
               Height="42" Padding="24,0" HorizontalAlignment="Center"/>
       <Button x:Name="WelcomeHdr" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,14,0,0" Foreground="#CBC2FF"/>
     </StackPanel>
@@ -351,7 +349,7 @@
       <Grid.RowDefinitions><RowDefinition Height="298"/><RowDefinition Height="14"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Border Style="{StaticResource panel}" Padding="16,10">
         <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="26"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <Grid Margin="4,0">
             <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource Loc.Games}" Style="{StaticResource heading}"/><TextBlock x:Name="GameCount" Margin="9,0" Style="{StaticResource sub}"/></StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -360,12 +358,7 @@
               <Button x:Name="NewGame" Margin="10,0,0,0" Content="{DynamicResource Loc.AddGameButton}" Style="{StaticResource primary}"/>
             </StackPanel>
           </Grid>
-          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="12,0,0,0">
-            <TextBlock Text="{DynamicResource Loc.Icon}" Width="48" Style="{StaticResource sub}"/>
-            <TextBlock Text="{DynamicResource Loc.GameName}" Width="200" Style="{StaticResource sub}"/>
-            <TextBlock Text="{DynamicResource Loc.Process}" Style="{StaticResource sub}"/>
-          </StackPanel>
-          <ListBox x:Name="Games" Grid.Row="2" AutomationProperties.Name="{DynamicResource Loc.GameList}"/>
+          <ListBox x:Name="Games" Grid.Row="1" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource Loc.GameList}"/>
         </Grid>
       </Border>
       <Border Style="{StaticResource panel}" Grid.Row="2" Padding="16,10">
@@ -382,7 +375,7 @@
           </Grid>
           <ListBox x:Name="Looks" Grid.Row="1" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource Loc.PresetList}"/>
           <UniformGrid Rows="1" Grid.Row="2" VerticalAlignment="Bottom">
-            <Button x:Name="Import" Margin="0,0,5,0" Height="40"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE896;" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource Loc.Import}"/></StackPanel></Button>
+            <Button x:Name="Import" Margin="0,0,5,0" Height="36"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE896;" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource Loc.Import}"/></StackPanel></Button>
             <Button x:Name="Export" Margin="5,0,0,0" Height="36"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE898;" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource Loc.Export}"/></StackPanel></Button>
           </UniformGrid>
         </Grid>
@@ -423,10 +416,7 @@
           </DockPanel>
           <UniformGrid x:Name="Sliders" Grid.IsSharedSizeScope="True" Grid.Row="1" Rows="4" Columns="1"/>
           <Border Grid.Row="2" BorderBrush="#303747" BorderThickness="0,1,0,0" Margin="0,4,0,0" Padding="0,5,0,0">
-            <Grid>
-              <CheckBox x:Name="KeysOn" Content="{DynamicResource Loc.KeysOn}"/>
-              <TextBlock x:Name="ChannelCount" Style="{StaticResource sub}" HorizontalAlignment="Right"/>
-            </Grid>
+            <CheckBox x:Name="KeysOn" Content="{DynamicResource Loc.KeysOn}"/>
           </Border>
         </Grid>
       </Border>
@@ -470,10 +460,7 @@
         <TextBlock x:Name="Status" TextWrapping="Wrap" MaxHeight="32" LineHeight="16" Style="{StaticResource sub}" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
     </StackPanel>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <TextBlock Style="{StaticResource sub}" Text="HONGDOL" FontWeight="Bold" FontSize="12" Margin="0,0,10,0"/>
-      <StackPanel x:Name="Links" Orientation="Horizontal"/>
-    </StackPanel>
+    <StackPanel x:Name="Links" Orientation="Horizontal" HorizontalAlignment="Right"/>
   </Grid>
   <Border x:Name="Shade" Grid.RowSpan="3" Background="#B7080A10" Opacity="0" IsHitTestVisible="False"/>
   <Grid x:Name="DialogHost" Grid.RowSpan="3"/>

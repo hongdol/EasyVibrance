@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -20,6 +21,45 @@ namespace EasyVibrance
             Game current;
             public void Bind(Game game) => current=game;
             public Look Resolve(int index,IntPtr chord) => current?.presets[index];
+        }
+
+        // Feed the actual message handler without broadcasting power events to Windows.
+        internal static void CheckPowerTransitions(Library model,string file)
+        {
+            string original=File.ReadAllText(file);
+            using (var view=new Dashboard(model,file,true))
+            {
+                view.session=new Session(model,new FixtureKeys(),view.output);
+                void Send(int message,int reason)
+                {
+                    bool handled=false;
+                    view.Message(IntPtr.Zero,message,new IntPtr(reason),IntPtr.Zero,ref handled);
+                }
+                Send(0x0218,4);
+                Send(0x0218,18);
+                view.session.Track(model.Current.process,true);
+                Assert(!view.session.Enabled && !view.session.Active && view.output.Suspended,
+                    "automatic resume cannot activate an unreviewed legacy profile");
+                var toggle=(Button)view.TrayItems(null).Children[0];
+                Assert(!toggle.IsEnabled && ToolTipService.GetShowOnDisabled(toggle),
+                    "tray explains why auto-apply awaits profile review");
+                view.Enable(false);
+                Assert(model.autoApply && model.NeedsReview && File.ReadAllText(file)==original,
+                    "tray switch cannot commit an unfinished profile migration");
+                Send(0x0011,0);
+                Send(0x0016,0);
+                Assert(!view.session.Enabled,"cancelled sign-out still requires profile review");
+                model.FinishMigration(false);
+                Assert(view.TrayItems(null).Children[0].IsEnabled,"tray switch returns after review");
+                Send(0x0218,7);
+                view.session.Track(model.Current.process,true);
+                Assert(view.session.Active,"reviewed profile resumes when enabled");
+                Send(0x0218,4);
+                Assert(!view.session.Active && !view.session.Enabled,"suspend clears active game and bindings");
+                model.autoApply=false;
+                Send(0x0218,18);
+                Assert(!view.session.Enabled,"resume preserves manual pause");
+            }
         }
 
         Dashboard(Library model,string file,RecoveryStore store,DisplayChecks.Driver driver,Func<int> pid)
@@ -207,6 +247,22 @@ namespace EasyVibrance
                         Console.WriteLine("EV_BENCH {0} applyMs={1:F2}",scenario,elapsed.Elapsed.TotalMilliseconds);
                         Assert(ready && guard.Alive() && driver.saturation==40,"fixture applies under a live watcher");
                     }
+                    if (scenario=="hotkey")
+                    {
+                        Assert(view.output.WaitIdle(4000),"probe connected");
+                        TimeGame("probe-game");
+                        var probe=new HotkeyProbe(2);
+                        probe.Dispatch(view,0);
+                        probe.Dispatch(view,1);
+                        probe.Report("cold");
+                        Assert(view.output.WaitIdle(4000) && game.selected==1 && driver.saturation==40,"cold pair reaches latest target");
+                        game.process="Fixture";
+                        view.TrackForeground();
+                        Assert(view.output.WaitIdle(4000) && store.Empty && driver.saturation==11,"cold pair restores");
+                        view.Quit();
+                        app.Shutdown();
+                        return;
+                    }
                     Pump(1600);
                     if (scenario=="commit-probe")
                     {
@@ -252,7 +308,7 @@ namespace EasyVibrance
                     }
                     Sample("tray",()=>Pump(15000));
                     TimeGame("first-game");
-                    Pump(2500);
+                    Pump(4700); // Include the delayed SDR verification in warm-up.
                     for (int i=1;i<=3;i++) Sample("game"+i,()=>Pump(20000));
                     Assert(checks>0 && view.pulse.Interval.TotalMilliseconds==250,"guard remains monitored while active");
                     if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true")
@@ -261,21 +317,24 @@ namespace EasyVibrance
                         Console.Out.Flush();
                         Pump(12000); // Windows counters are queried outside the CPU timing windows.
                     }
+                    var handoff=new HotkeyProbe(40);
                     Sample("switch",()=>{
                         for (int i=0;i<40;i++)
                         {
-                            bool handled=false;
-                            view.Message(IntPtr.Zero,0x0312,new IntPtr(i%2),IntPtr.Zero,ref handled);
+                            handoff.Dispatch(view,i);
                             Pump(100);
                         }
                         Pump(600);
                     });
+                    handoff.Report("switch");
                     Assert(view.output.WaitIdle(4000) && driver.saturation==40 && Library.Open(file).Current.selected==1,
                         "forty hidden switches persist the last preset");
                     Assert(view.Root==null && view.Window.Content==null,"hidden switching never creates the dashboard");
                     game.process="Fixture";
                     view.TrackForeground();
                     Assert(view.output.WaitIdle(4000) && store.Empty && driver.saturation==11,"fixture restores on focus loss");
+                    Assert(!Directory.EnumerateFiles(Path.GetDirectoryName(file),Path.GetFileName(file)+".*.bin").Any(),
+                        "released display does not keep a mapped receipt");
                     view.Window.ShowActivated=false;
                     view.Window.ShowInTaskbar=false;
                     view.Window.Opacity=0;
@@ -317,6 +376,7 @@ namespace EasyVibrance
                     view.output.ReleaseIdleWatcher();
                     Assert(view.output.WaitIdle(3000) && guard.Alive() && !store.Empty,
                         "active display changes prevent guard release");
+                    view.CheckHotkeyBurst(driver);
                     game.process="Fixture";
                     view.TrackForeground();
                     Assert(view.output.WaitIdle(4000) && store.Empty && driver.saturation==11,"second session also restores");

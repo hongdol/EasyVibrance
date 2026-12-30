@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 
@@ -14,11 +15,13 @@ namespace EasyVibrance
         readonly MonitorGroup group = new MonitorGroup();
         readonly RecoveryStore store;
         readonly Func<MonitorInfo, IDisplayDriver> open;
+        readonly Func<long?> visiblePointer;
         readonly Action<MonitorInfo, string, bool> report;
         readonly Action<MonitorInfo, string, ColorMode> capability;
         Thread worker;
         MonitorInfo[] screens, reconnect;
         Dictionary<MonitorInfo, Look> pending;
+        long pendingDeadline, runningDeadline;
         bool reset, tick, busy, stop, hasWork, releaseRequested;
         volatile bool suspended;
         volatile int generation, topology;
@@ -28,12 +31,14 @@ namespace EasyVibrance
         internal event Action Restored;
         internal bool Suspended => suspended;
         internal DisplayWorker(RecoveryStore store, Action<MonitorInfo,string,bool> report,
-            Action<MonitorInfo,string,ColorMode> capability, Func<MonitorInfo,IDisplayDriver> open = null)
+            Action<MonitorInfo,string,ColorMode> capability, Func<MonitorInfo,IDisplayDriver> open = null,
+            Func<long?> visiblePointer = null)
         {
             this.store = store;
             this.report = report;
             this.capability = capability;
             this.open = open ?? (m => new DisplayDriver(m.Device));
+            this.visiblePointer = visiblePointer;
         }
 
         internal void Suspend()
@@ -47,6 +52,7 @@ namespace EasyVibrance
                 pending = null;
                 reconnect = null;
                 tick = false;
+                Monitor.PulseAll(gate);
             }
         }
 
@@ -70,15 +76,45 @@ namespace EasyVibrance
             }
         }
 
-        public void Set(Game game)
+        public void Set(Game game, bool hotkey = false)
         {
             lock (gate)
             {
                 if (stop || suspended || screens == null) return;
                 var preset = game.Active;
-                pending = screens.ToDictionary(m => m, m => preset.monitors.ForOutput(game, m));
+                var request = new Dictionary<MonitorInfo, Look>(screens.Length);
+                foreach (var screen in screens)
+                    request.Add(screen,preset.monitors.ForOutput(game,screen));
+                pending = request;
+                pendingDeadline = hotkey ? Stopwatch.GetTimestamp() + Stopwatch.Frequency / 100 : 0;
                 generation++;
                 Monitor.PulseAll(gate);
+            }
+        }
+
+        // On NVIDIA, issuing DVC commands during key delivery can stall the
+        // game's message pump. Share one deadline across all outputs.
+        // Output checks the generation and watcher again before accessing the driver.
+        void WaitForInput()
+        {
+            long deadline = runningDeadline;
+            if (deadline == 0) return;
+            runningDeadline = 0;
+            if (visiblePointer == null) WaitUntil(deadline);
+            else CursorPacing.Pace(deadline, visiblePointer, WaitUntil);
+        }
+
+        bool WaitUntil(long deadline)
+        {
+            lock (gate)
+            {
+                while (generation == running && !suspended && !stop)
+                {
+                    long remaining = deadline - Stopwatch.GetTimestamp();
+                    if (remaining <= 0) return true;
+                    Monitor.Wait(gate, (int)Math.Ceiling(remaining * 1000d / Stopwatch.Frequency));
+                }
+                return false;
             }
         }
 
@@ -135,7 +171,7 @@ namespace EasyVibrance
                 if (store.HasConflict(m))
                 {
                     capability(m,null,ColorMode.Unknown);
-                    report(m,Locale.T("MirrorRecovery"),true);
+                    report(m,Locale.T(m.HasStableId ? "MirrorRecovery" : "UnidentifiedDisplay"),true);
                     continue;
                 }
                 IDisplayDriver driver = null;
@@ -149,7 +185,7 @@ namespace EasyVibrance
                     group.Connect(m, new Output(m.Id, driver, store,
                         text => report(m, text, true), () => generation == running,
                         () => topology == epoch && !suspended,
-                        key => report(m, Locale.T(key), false)));
+                        key => report(m, Locale.T(key), false), beforeNvidiaChange: WaitForInput));
                 }
                 catch (Exception e)
                 {
@@ -185,6 +221,7 @@ namespace EasyVibrance
                         devices = reconnect;
                         reconnect = null;
                         request = pending;
+                        runningDeadline = request == null ? 0 : pendingDeadline;
                         pending = null;
                         restore = reset;
                         maintain = tick;

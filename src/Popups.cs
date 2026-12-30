@@ -131,8 +131,16 @@ namespace EasyVibrance
             Action<Game,MonitorInfo,bool> next=(g,m,lib)=>FillTray(panel,g,m,lib);
             if (game == null && !library)
             {
-                items.Children.Add(Row(T("Auto"), data.autoApply ? "\uE73E" : "\uECCA",
-                    ()=>run(()=>Enable(!data.autoApply)),active:data.autoApply));
+                bool activeAuto=data.autoApply && !data.NeedsReview;
+                var auto=Row(T("Auto"), activeAuto ? "\uE73E" : "\uECCA",
+                    ()=>run(()=>Enable(!data.autoApply)),active:activeAuto);
+                if (data.NeedsReview)
+                {
+                    auto.IsEnabled=false;
+                    auto.ToolTip=T("ReviewFirst");
+                    ToolTipService.SetShowOnDisabled(auto,true);
+                }
+                items.Children.Add(auto);
                 var gamesButton=Row(T("ByGame"),"\uE7FC",()=>next(null,null,true),"›");
                 gamesButton.IsEnabled=!InDialog && data.Current!=null;
                 items.Children.Add(gamesButton);
@@ -160,7 +168,7 @@ namespace EasyVibrance
                             if (game==data.Current) ScreenLabel();
                             Changed();
                         }
-                    }), monitor==null ? KeyChord.Label(p.Shortcut) : null,p==current));
+                    }), monitor==null && p.Shortcut!=WF.Keys.None ? KeyChord.Label(p.Shortcut) : null,p==current));
                 }
                 if (monitor==null && plan.mode!=MonitorPlan.Primary && game.presets.Count>1)
                     foreach (var m in monitors.Where(m=>plan.Resolve(game,m)!=null))

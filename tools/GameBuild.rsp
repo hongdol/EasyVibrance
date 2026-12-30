@@ -1,0 +1,2 @@
+-p:UseSharedCompilation=false
+-p:CscEnvironment=DOTNET_GCHeapCount=4%3BDOTNET_GCNoAffinitize=1

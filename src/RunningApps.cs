@@ -199,7 +199,7 @@ namespace EasyVibrance
             Label("Error").Text="";
             Label("SourceHint").Visibility=GameFile.Text.Length==0 ? Visibility.Visible : Visibility.Collapsed;
             Btn("EditorSubmit").IsEnabled=!String.IsNullOrWhiteSpace(GameFile.Text);
-            GameFile.ToolTip=GameFile.Text.Length>0 ? GameFile.Text : null;
+            GameFile.ToolTip=GameFile.Text.Length>0 ? GameFile.Text : T("GameHint");
             Find<Border>("GamePicture").Child=pickerIcons.Picture(path,28,legacy);
         }
 
@@ -243,12 +243,13 @@ namespace EasyVibrance
             {
                 var row=Columns(42,40,0,0);
                 row.Tag=item;
-                row.ToolTip=item.FileName+(item.Title.Length>0 ? "\n"+item.Title : "");
+                bool showTitle=item.Title.Length>0 && !String.Equals(item.Title,item.FileName,StringComparison.OrdinalIgnoreCase);
+                row.ToolTip=item.FileName+(showTitle ? "\n"+item.Title : "");
                 AutomationProperties.SetName(row,(string)row.ToolTip);
                 var file=Text(item.FileName,14);
                 file.Margin=new Thickness(0,0,14,0);
                 file.FontWeight=FontWeights.SemiBold;
-                Put(row,pickerIcons.Picture(item.Executable,26),file,Text(item.Title,13,"#B6BFD6"));
+                Put(row,pickerIcons.Picture(item.Executable,26),file,Text(showTitle ? item.Title : "",13,"#B6BFD6"));
                 Results.Items.Add(row);
                 if (String.Equals(GameFile.Text,item.Executable ?? item.FileName,StringComparison.OrdinalIgnoreCase))
                     Results.SelectedItem=row;

@@ -145,7 +145,8 @@ namespace EasyVibrance
                 AutomationProperties.SetName(button,T(command.Caption)+"  "+button.Content);
             }
             Label("ShortcutHint").Foreground=ColorOf("#AFBAD1");
-            Label("ShortcutHint").Text=T(recording==null ? "AppKeysHint" : "RecordHint");
+            Label("ShortcutHint").Visibility=VisibleIf(recording!=null);
+            Label("ShortcutHint").Text=recording==null ? "" : T("RecordHint");
             RefreshPending();
         }
 

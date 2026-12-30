@@ -13,9 +13,14 @@ namespace EasyVibrance
         {
             public Game target;
             public Look shown;
+            public bool fromHotkey;
             public void Bind(Game next) => target = next;
             public Look Resolve(int id, IntPtr code) => target?.presets.FirstOrDefault(p => p.binding == id);
-            public void Set(Game game) => shown = game.Active;
+            public void Set(Game game, bool hotkey = false)
+            {
+                shown = game.Active;
+                fromHotkey = hotkey;
+            }
             public void Maintain() { }
             public void Reset() => shown = null;
         }
@@ -350,12 +355,14 @@ namespace EasyVibrance
                     catch (ReleaseFeed.Unpublished) { Console.WriteLine("HTTP 404: no public stable release"); }
                     return 0;
                 }
-                if (args.Length==2 && args[0]=="hardware")
+                if (args.Length>0 && args[0]=="hardware")
                 {
-                    HardwareChecks.Run(args[1]);
+                    if (args.Length!=2 && args.Length!=3)
+                        throw new ArgumentException("Expected hardware <action> [display number]");
+                    HardwareChecks.Run(args[1],args.Length==3 ? args[2] : null);
                     return 0;
                 }
-                if (args.Length==2 && (args[0]=="background" || args[0]=="window-only" || args[0]=="commit-probe"))
+                if (args.Length==2 && (args[0]=="hotkey" || args[0]=="background" || args[0]=="window-only" || args[0]=="commit-probe"))
                 {
                     Dashboard.MeasureBackground(scratch,Int32.Parse(args[1]),args[0]);
                     return 0;
@@ -371,6 +378,7 @@ namespace EasyVibrance
                     return 0;
                 }
                 RecoveryChecks.OwnerExit();
+                Dashboard.ColdHotkeys();
                 DiagnosticChecks.Log(scratch);
                 CheckAmd();
                 ListChecks.Placement();
@@ -415,17 +423,17 @@ namespace EasyVibrance
                 using (var session = new Session(db, sim, sim))
                 {
                     session.Track(first.process);
-                    Assert(sim.shown == first.Active && sim.target == first, "activation");
+                    Assert(sim.shown == first.Active && sim.target == first && !sim.fromHotkey, "activation");
                     Assert(session.Switch(second.process, (int)key, IntPtr.Zero) == null, "ignore stale hotkey");
                     session.Switch(first.process, (int)key, IntPtr.Zero);
-                    Assert(sim.shown == first.presets[1] && first.selected == 1, "switch first");
+                    Assert(sim.shown == first.presets[1] && first.selected == 1 && sim.fromHotkey, "switch first");
                     second.selected = 0;
                     session.Track(second.process);
                     session.Switch(second.process, (int)key, IntPtr.Zero);
                     Assert(sim.shown == second.presets[1] && sim.target == second, "switch second");
                     db.hotkeys = false;
                     session.Track(second.process, true);
-                    Assert(sim.target == null && sim.shown == second.Active, "disable keys only");
+                    Assert(sim.target == null && sim.shown == second.Active && !sim.fromHotkey, "disable keys only");
                     session.Track(null);
                     Assert(sim.shown == null, "restore outside game");
                     db.hotkeys = true;
@@ -574,6 +582,7 @@ namespace EasyVibrance
                 Assert(model.Current.Active.Shortcut==Keys.None,"remove assignment");
                 view.LoadShare(()=>Bundle.From(model.games[0],true));
                 Shot(view,"import");
+                Shot(view,"preset-import-preview");
                 DiagnosticChecks.IconButton(view,"Cancel","Close");
                 Click((System.Windows.Controls.Button)actions.Children[1]);
                 Assert(model.Current.presets.Count==4 && looks.Items.Count==4 && Library.Open(temp).Current.presets.Count==4,"UI import and save");
@@ -590,6 +599,13 @@ namespace EasyVibrance
                         (string)view.Find<System.Windows.Controls.Button>("Reset").Content==Locale.ForLanguage("Reset",i) &&
                         view.Find<System.Windows.Controls.TextBlock>("Chord").Text==Locale.T("Unbound"),"quick language applies and persists "+code);
                     Shot(view,"preview-"+code);
+                    if (code!="ko")
+                    {
+                        Shot(view,"preset-dashboard-"+code);
+                        view.LoadShare(()=>Bundle.From(model.games[0],true));
+                        Shot(view,"preset-import-preview-"+code);
+                        Click(view.Find<System.Windows.Controls.Button>("Cancel"));
+                    }
                     DiagnosticChecks.Tooltips(view);
                     DiagnosticChecks.GameLayout(view,code,name=>Shot(view,name));
                     view.CheckUpdateView(code,name=>Shot(view,name));
@@ -597,6 +613,9 @@ namespace EasyVibrance
                     view.CheckPresetEditors(code,temp,name=>Shot(view,name));
                     Click(view.Find<System.Windows.Controls.Button>("Settings"));
                     Shot(view,"settings-"+code);
+                    Assert(!view.Find<System.Windows.Controls.TextBlock>("ShortcutHint").IsVisible &&
+                        view.Find<System.Windows.Controls.ScrollViewer>("CommandScroll").ViewportHeight>=230,
+                        "five shortcut rows before recording "+code);
                     DiagnosticChecks.IconButton(view,"CloseSettings","Close");
                     var settingsPanel=view.Find<System.Windows.Controls.Border>("SettingsPanel");
                     Assert(settingsPanel.IsVisible && settingsPanel.ActualHeight < view.Root.ActualHeight &&
@@ -649,6 +668,7 @@ namespace EasyVibrance
                 model.selectedGame=0;
                 view.DrawGames();
                 Shot(view,"welcome");
+                Shot(view,"add-game-welcome");
                 Assert(view.Find<System.Windows.Controls.Border>("Welcome").IsVisible &&
                     !view.Find<System.Windows.Controls.Grid>("Workspace").IsVisible,"empty dashboard");
                 Click(view.Find<System.Windows.Controls.Button>("FirstGame"));
@@ -662,6 +682,12 @@ namespace EasyVibrance
                 Click(submit);
                 Assert(model.Current.title=="FirstGame" && list.Items.Count==1 && looks.Items.Count==1,
                     "first game populates dashboard");
+                Click(view.Find<System.Windows.Controls.Button>("Export"));
+                Shot(view,"preset-export");
+                Click(view.Find<System.Windows.Controls.Button>("Cancel"));
+                Click(view.Find<System.Windows.Controls.Button>("Import"));
+                Shot(view,"preset-import");
+                Click(view.Find<System.Windows.Controls.Button>("Cancel"));
                 Click(view.Find<System.Windows.Controls.Button>("RemoveGame"));
                 Click((System.Windows.Controls.Button)actions.Children[0]);
                 Assert(Library.Open(temp).Current==null && looks.Items.Count==0 && list.Items.Count==0,

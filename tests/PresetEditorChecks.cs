@@ -49,8 +49,12 @@ namespace EasyVibrance
                 int count=game.presets.Count;
                 Click("NewLook");
                 Capture("preset-add");
+                Assert(!Label("NameCount").IsVisible && !Label("PresetHint").IsVisible &&
+                    (string)save.ToolTip==T("AddPresetHelp"),"preset preview replaces default explanation "+code);
                 Assert(PresetInput.Text==T("FreshPreset") && Label("PreviewKey").Text==KeyChord.Label(game.NextPresetKey()),
                     "new preset shows next shortcut");
+                PresetInput.Text=new string('n',PresetInput.MaxLength-10);
+                Assert(Label("NameCount").IsVisible,"show name limit near the maximum");
                 PresetInput.Text="  ";
                 Assert(!save.IsEnabled && Label("Error").Text==T("NameRequired"),"empty preset name blocked");
                 PresetInput.Text=" "+look.name+" ";
@@ -71,8 +75,12 @@ namespace EasyVibrance
                 var choices=(Popup)CopyGame.Template.FindName("PART_Popup",CopyGame);
                 DiagnosticChecks.WaitFor(()=>choices.IsOpen && choices.Child.IsVisible &&
                     choices.Child.RenderSize.Height>0 && CopyGame.Items.Count==data.games.Count,"game choices open");
+                look.monitors=original.Copy();
+                look.monitors.screens.Add(new MonitorRule { id="opted-in",hdrCompatibility=true });
                 CopyGame.SelectedIndex=1;
                 CopyGame.IsDropDownOpen=false;
+                Assert(Label("PresetHint").IsVisible && Label("PresetHint").Text.Contains(T("CopyHdrOff")),"explain HDR permission reset before copying");
+                look.monitors=original;
                 var suggestion=destination.SuggestedName(look.name,80);
                 Assert(save.IsEnabled && PresetInput.Text==suggestion &&
                     Label("PreviewKey").Text==KeyChord.Label(destination.NextPresetKey()),"preview uses destination names and keys");
@@ -82,6 +90,7 @@ namespace EasyVibrance
                 PresetInput.Text="Custom copy";
                 CopyGame.SelectedIndex=0;
                 CopyGame.SelectedIndex=1;
+                Assert(!Label("PresetHint").IsVisible,"destination warning clears after source changes");
                 Assert(PresetInput.Text=="Custom copy" && save.IsEnabled,"target change preserves typed name");
                 Click("EditorClose");
                 Assert(game.presets.Count==count && game.Active==look && destination.presets.Count==before &&
@@ -100,6 +109,7 @@ namespace EasyVibrance
 
                 Click("Bind");
                 Capture("preset-key");
+                Assert(!Label("SavedKey").IsVisible,"avoid repeating unchanged chord");
                 Assert(!save.IsEnabled && Find<WrapPanel>("KeyCaps").Children.Count==5,"saved chord has three keycaps");
                 capture(game.presets[0].Shortcut);
                 Assert(!save.IsEnabled && Label("Error").Text.Contains(game.presets[0].name),"conflicting preset is named");
@@ -108,11 +118,13 @@ namespace EasyVibrance
                 Assert(!save.IsEnabled && Label("Error").Text==T("Reserved"),"reserved shortcut blocked");
                 Window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(Window),
                     Environment.TickCount,Key.F7) { RoutedEvent=Keyboard.PreviewKeyDownEvent });
-                Assert(save.IsEnabled && Label("Error").Text=="","new chord accepted after correction");
+                Assert(save.IsEnabled && Label("Error").Text=="" && Label("SavedKey").IsVisible,"new chord shows saved comparison");
                 Click("EditorCancel");
                 Assert(look.Shortcut==(Keys.Control|Keys.Shift|Keys.F8),"cancel keeps original preset shortcut");
 
                 Click("Screen");
+                Assert(!Label("TargetCount").IsVisible && (string)Find<RadioButton>("PrimaryOnly").ToolTip==T("PrimaryHint"),
+                    "primary choice carries contextual help "+code);
                 Assert(list.Children.Count==3 && !Source(0).IsVisible,"primary mode shows display context");
                 Find<RadioButton>("PickDisplays").IsChecked=true;
                 Toggle(0);
@@ -130,7 +142,7 @@ namespace EasyVibrance
                 source.SelectedIndex=0;
                 source.IsDropDownOpen=false;
                 Capture("preset-monitors");
-                Assert(save.IsEnabled && !Source(2).IsVisible && Label("TargetCount").Text.Contains("2 / 3"),
+                Assert(save.IsEnabled && !Source(2).IsVisible && Label("TargetCount").IsVisible && Label("TargetCount").Text.Contains("2 / 3"),
                     "two selected displays and one excluded");
                 Click("EditorCancel");
                 Assert(look.monitors==original && original.mode==MonitorPlan.Primary,"cancel leaves monitor plan untouched");

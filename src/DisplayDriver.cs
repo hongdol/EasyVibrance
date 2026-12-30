@@ -12,7 +12,9 @@ namespace EasyVibrance
         bool WriteGamma(ushort[] value, ColorMode expected);
         int? ReadSaturation();
         ColorMode Mode { get; }
-        int? TargetSaturation(int preset);
+        int NormalizeSaturation(int preset);
+        int? TargetSaturation(int preset, out int current);
+        bool WritePresetSaturation(int target);
         bool WriteSaturation(int original);
     }
 
@@ -25,6 +27,7 @@ namespace EasyVibrance
         [DllImport("gdi32.dll")] static extern bool SetDeviceGammaRamp(IntPtr dc, [In] ushort[] source);
 
         readonly bool nvidia;
+        readonly bool percentSteps;
         readonly string device;
         readonly AmdSaturation amd;
         readonly DisplayHandle handle;
@@ -38,7 +41,16 @@ namespace EasyVibrance
                 NvAPIWrapper.NVIDIA.Initialize();
                 nvidia = true;
                 handle = DisplayApi.GetAssociatedNvidiaDisplayHandle(device);
-                DisplayApi.GetDVCInfo(handle);
+                var info = DisplayApi.GetDVCInfo(handle);
+                if (info.MinimumLevel == 0 && info.MaximumLevel == 63)
+                {
+                    try
+                    {
+                        var ex = DisplayApi.GetDVCInfoEx(handle);
+                        percentSteps = ex.MinimumLevel == 0 && ex.DefaultLevel == 50 && ex.MaximumLevel == 100;
+                    }
+                    catch (Exception) { } // Older drivers may only implement the classic API.
+                }
                 Vendor = "NVIDIA";
                 return;
             }
@@ -74,15 +86,44 @@ namespace EasyVibrance
 
         public ColorMode Mode => DisplayMode.Get(device);
 
-        public int? TargetSaturation(int preset)
+        // Classic DVC exposes 0..63 above neutral. On percentage-based outputs
+        // only 50 steps exist above 50%. Round through both scales before
+        // comparing presets. Never quantize the desktop recovery value.
+        internal static int NvidiaStep(int preset)
         {
-            if (amd != null) return amd.Target(preset);
+            int percent = (preset * 50 + 31) / 63;
+            return (percent * 63 + 25) / 50;
+        }
+
+        public int NormalizeSaturation(int preset) =>
+            percentSteps && preset >= 0 && preset <= 63 ? NvidiaStep(preset) : preset;
+
+        public int? TargetSaturation(int preset, out int current)
+        {
+            current = 0;
+            if (Vendor == null) return null;
+            if (amd != null) return amd.Target(preset, out current);
             var info = DisplayApi.GetDVCInfo(handle);
-            return Math.Min(info.MaximumLevel, Math.Max(info.MinimumLevel, preset));
+            current = info.CurrentLevel;
+            return NvidiaTarget(preset, info.MinimumLevel, info.MaximumLevel);
+        }
+
+        internal static int? NvidiaTarget(int preset, int min, int max) =>
+            min >= max ? (int?)null : Math.Min(max, Math.Max(min, preset));
+
+        // Called only with the immediately preceding target. No persistent range
+        // cache: modes and ADL step sizes can change between two requests.
+        public bool WritePresetSaturation(int target)
+        {
+            if (Vendor == null) return false;
+            if (amd != null) return amd.Write(target);
+            DisplayApi.SetDVCLevel(handle, target);
+            return true;
         }
 
         public bool WriteSaturation(int original)
         {
+            if (Vendor == null) return false;
             if (amd != null) return amd.Restore(original);
             var info = DisplayApi.GetDVCInfo(handle);
             if (original < info.MinimumLevel || original > info.MaximumLevel) return false;

@@ -10,14 +10,18 @@ namespace EasyVibrance
         readonly RecoveryStore store;
         readonly string id;
         OriginalColors original;
+        DisplayReceipt receipt;
+        bool external;
+        readonly bool unsafeAddress;
         readonly Func<long> now;
+        readonly Action beforeNvidiaChange;
         readonly Func<bool> connected, current;
         readonly Action<string> status;
         bool disconnected, engaged, failed, hdrStopped;
         string lastWarning;
         ushort[] requestedRamp, verifiedRamp;
         int? requestedBoost, verifiedColor;
-        long retryAt, checkAt;
+        long retryAt, checkAt, lateSdrAt = long.MaxValue;
         int retries = 3;
         bool Online => !disconnected && connected();
         bool Valid => Online && current();
@@ -25,7 +29,7 @@ namespace EasyVibrance
 
         internal Output(string id, IDisplayDriver driver, RecoveryStore store, Action<string> warn,
             Func<bool> current = null, Func<bool> connected = null, Action<string> status = null,
-            Func<long> now = null)
+            Func<long> now = null, Action beforeNvidiaChange = null)
         {
             this.id = id;
             this.driver = driver;
@@ -34,8 +38,11 @@ namespace EasyVibrance
             this.current = current ?? (() => true);
             this.connected = connected ?? (() => true);
             this.status = status;
+            this.beforeNvidiaChange = beforeNvidiaChange;
             this.now = now ?? (() => (long)(System.Diagnostics.Stopwatch.GetTimestamp() *
                 (1000d / System.Diagnostics.Stopwatch.Frequency)));
+            // Also protect direct recovery calls that do not go through the worker.
+            unsafeAddress = String.IsNullOrWhiteSpace(id) || id.StartsWith(@"\\.\DISPLAY",StringComparison.OrdinalIgnoreCase);
             original = store.Find(id);
         }
 
@@ -56,7 +63,20 @@ namespace EasyVibrance
                 brightness == other.brightness && contrast == other.contrast && gamma == other.gamma;
         }
 
-        CurveInputs verifiedInputs;
+        // Keep only the last alternate LUT. This caches math, never display mode,
+        // driver success or recovery state. Every change still requires readback.
+        CurveInputs verifiedInputs, alternateInputs;
+        ushort[] alternateRamp;
+
+        ushort[] NextCurve(CurveInputs inputs)
+        {
+            var ramp = alternateRamp != null && alternateInputs.Matches(inputs)
+                ? alternateRamp : Curve(inputs);
+            alternateInputs = verifiedInputs;
+            alternateRamp = verifiedRamp;
+            return ramp;
+        }
+
         public static ushort[] Curve(Look p) => Curve(new CurveInputs(p));
 
         static ushort[] Curve(CurveInputs p)
@@ -97,7 +117,7 @@ namespace EasyVibrance
             catch (Exception) { return null; }
         }
 
-        static bool Same(ushort[] a, ushort[] b)
+        internal static bool Same(ushort[] a, ushort[] b)
         {
             if (a==b) return true;
             if (a==null || b==null || a.Length!=b.Length) return false;
@@ -107,11 +127,20 @@ namespace EasyVibrance
 
         bool Save(OriginalColors state)
         {
+            bool fresh=!state.Empty && original==null;
+            if (fresh)
+            {
+                state.Receipt=Guid.NewGuid().ToString("N");
+                try { receipt=store.OpenReceipt(state.Receipt,true); }
+                catch (Exception e) { Report("RecoverySave",e); return false; }
+            }
             if (!store.Save(state))
             {
+                if (fresh) { receipt.Retire(); receipt=null; }
                 Report("RecoverySave");
                 return false;
             }
+            if (state.Empty && receipt!=null) { receipt.Retire(); receipt=null; }
             original = state.Empty ? null : state;
             return true;
         }
@@ -156,10 +185,11 @@ namespace EasyVibrance
             verifiedRamp = null;
             try
             {
+                receipt?.Begin(true);
                 if (driver.WriteGamma(ramp, ColorMode.Hdr) && Online &&
                     Same(Gamma(), ramp) && Online && driver.Mode == ColorMode.Hdr)
                 {
-                    verifiedRamp = ramp;
+                    receipt?.Confirm(ramp); verifiedRamp = ramp;
                     return;
                 }
             }
@@ -170,7 +200,7 @@ namespace EasyVibrance
         void StopHdr()
         {
             hdrStopped = true;
-            if (Release(true, false)) Report("HdrStopped");
+            if (Release(true, false) && !external) Report("HdrStopped");
         }
 
         // Retry once only when a driver reported success but did not change the
@@ -185,10 +215,18 @@ namespace EasyVibrance
                 {
                     requestedRamp = ramp;
                     verifiedRamp = null;
+                    receipt?.Begin(true);
                     if (!driver.WriteGamma(ramp, ColorMode.Sdr)) { Report("GammaFailed"); return; }
                     var actual = Gamma();
                     if (actual == null) { Report("VerifyRead"); return; }
-                    if (Same(actual, ramp)) { verifiedRamp = ramp; return; }
+                    if (Same(actual, ramp))
+                    {
+                        receipt?.Confirm(ramp);
+                        verifiedRamp = ramp;
+                        // A profile loader can restore the desktop LUT several seconds later.
+                        lateSdrAt = now() + 4000;
+                        return;
+                    }
                     if (!Same(actual, before)) break;
                 }
                 if (Valid) Report("GammaMismatch");
@@ -198,30 +236,50 @@ namespace EasyVibrance
 
         void ApplyColor(int boost)
         {
+            boost = driver.NormalizeSaturation(boost);
             if (requestedBoost == boost) return;
-            var before = verifiedColor ?? original.Saturation;
             try
             {
-                int? target = driver.TargetSaturation(boost);
+                if (verifiedColor.HasValue && driver.Vendor == "NVIDIA" && beforeNvidiaChange != null)
+                {
+                    beforeNvidiaChange();
+                    if (!Valid) return;
+                    if (!store.Protected)
+                    {
+                        Reset();
+                        Report("RecoveryGuard");
+                        return;
+                    }
+                }
+                int? target = driver.TargetSaturation(boost, out int before);
                 if (!Valid) return;
                 if (!target.HasValue) { Report("ColorRead"); return; }
-                if (target == verifiedColor)
+                // The range query also reports the live level. If the desktop
+                // already matches, avoid a driver write and its readback.
+                if (target == before)
                 {
+                    // A different app may have reached this target since our
+                    // previous write. Do not claim its change on recovery.
+                    if (before == original.Saturation) receipt?.Confirm(before);
                     requestedBoost = boost;
+                    verifiedColor = before;
                     return;
                 }
                 for (int i=0; i<2 && Valid; i++)
                 {
                     requestedBoost = boost;
                     verifiedColor = null;
-                    if (!driver.WriteSaturation(target.Value))
+                    receipt?.Begin(false);
+                    // TargetSaturation just validated this value for this output.
+                    // Retry and recovery always recheck the live device range.
+                    if (!(i == 0 ? driver.WritePresetSaturation(target.Value) : driver.WriteSaturation(target.Value)))
                     {
                         Report(driver.Vendor == "AMD" ? "AmdRejected" : "SaturationFailed");
                         return;
                     }
                     var actual = Color();
                     if (!actual.HasValue) { Report("VerifyRead"); return; }
-                    if (actual == target) { verifiedColor = actual; return; }
+                    if (actual == target) { receipt?.Confirm(actual.Value); verifiedColor = actual; return; }
                     if (actual != before) break;
                 }
                 if (Valid) Report("ColorMismatch");
@@ -232,6 +290,7 @@ namespace EasyVibrance
         public void Set(Look preset)
         {
             if (!Valid) return;
+            if (unsafeAddress) { Report("UnidentifiedDisplay"); return; }
             failed = false;
             if (!engaged && original != null)
             {
@@ -246,7 +305,7 @@ namespace EasyVibrance
             bool deferred = original?.Ramp != null && mode != original.RampMode;
             if (deferred)
             {
-                requestedRamp = verifiedRamp = null;
+                alternateRamp = requestedRamp = verifiedRamp = null;
                 Report(PendingMode);
                 gamma = false;
             }
@@ -286,7 +345,7 @@ namespace EasyVibrance
                 var inputs = new CurveInputs(preset);
                 if (verifiedRamp == null || !verifiedInputs.Matches(inputs))
                 {
-                    var ramp = Curve(inputs);
+                    var ramp = NextCurve(inputs);
                     if (mode == ColorMode.Hdr) ApplyHdr(ramp);
                     else ApplyGamma(ramp);
                     if (verifiedRamp != null && Same(verifiedRamp, ramp)) verifiedInputs = inputs;
@@ -298,7 +357,8 @@ namespace EasyVibrance
             if (!failed && (!gamma || verifiedRamp != null) && (!color || verifiedColor.HasValue))
             {
                 lastWarning = null;
-                status?.Invoke(gamma && mode == ColorMode.Hdr ? "HdrReadback" : "Verified");
+                status?.Invoke(gamma && mode == ColorMode.Hdr ? "HdrReadback" :
+                    color && driver.Vendor == "NVIDIA" && verifiedColor != preset.saturation ? "NvidiaStep" : "Verified");
             }
         }
 
@@ -324,12 +384,17 @@ namespace EasyVibrance
             if (hdrStopped && original.HdrGamma != null && retries > 0 && now() >= retryAt)
             {
                 retries--;
-                if (Release(true, false)) Report("HdrStopped");
+                if (Release(true, false) && !external) Report("HdrStopped");
                 if (original == null) return;
             }
-            // One settling check. Idle ticks do not poll drivers or reapply.
-            if (!Valid || now() < checkAt) return;
-            checkAt = long.MaxValue;
+            // One normal check and a single delayed SDR read. A late change is
+            // reported, never overwritten. No polling after the settling window.
+            if (!Valid) return;
+            long time = now();
+            bool settling = time >= checkAt;
+            if (!settling && time < lateSdrAt) return;
+            if (settling) checkAt = long.MaxValue;
+            if (time >= lateSdrAt) lateSdrAt = long.MaxValue;
             if (verifiedRamp != null)
             {
                 var actual = Gamma();
@@ -343,7 +408,7 @@ namespace EasyVibrance
                     Report(actual==null ? "VerifyRead" : "GammaMismatch");
                 }
             }
-            if (Valid && verifiedColor.HasValue)
+            if (settling && Valid && verifiedColor.HasValue)
             {
                 var actual = Color();
                 if (verifiedColor!=actual)
@@ -362,8 +427,17 @@ namespace EasyVibrance
             {
                 var mode = state.RampMode;
                 if (driver.Mode != mode) return false;
-                if (!Same(Gamma(), state.Ramp))
+                var actual=Gamma();
+                if (actual?.Length!=768 || !Online || driver.Mode!=mode) return false;
+                if (!Same(actual, state.Ramp))
                 {
+                    // A broken HDR ramp must still be rolled back.
+                    if (receipt?.Changed(actual)==true &&
+                        (mode!=ColorMode.Hdr || OriginalColors.ValidHdr(actual)))
+                    {
+                        external=true;
+                        return true;
+                    }
                     if (!Online || !driver.WriteGamma(state.Ramp, mode)) return false;
                     if (!Online || !Same(Gamma(), state.Ramp)) return false;
                 }
@@ -377,7 +451,10 @@ namespace EasyVibrance
             try
             {
                 if (driver.Vendor != original.Driver || !Online) return false;
-                if (Color() == value) return Online;
+                var current=Color();
+                if (!Online || !current.HasValue) return false;
+                if (current == value) return true;
+                if (receipt?.Changed(current.Value)==true) { external=true; return true; }
                 return Online && driver.WriteSaturation(value) && Online && Color() == value && Online;
             }
             catch (Exception) { return false; }
@@ -385,14 +462,25 @@ namespace EasyVibrance
 
         bool Release(bool gamma, bool color)
         {
-            if (gamma) requestedRamp = verifiedRamp = null;
+            external=false;
+            if (unsafeAddress) { Report("UnidentifiedDisplay"); return false; }
+            if (gamma)
+            {
+                lateSdrAt = long.MaxValue;
+                alternateRamp = requestedRamp = verifiedRamp = null;
+            }
             if (color) requestedBoost = verifiedColor = null;
             if (original == null) return true;
             if (!Online) return false;
             if ((!gamma || original.Ramp == null) && (!color || original.Saturation == null)) return true;
+            retryAt = now() + 2000;
+            if (receipt==null && original.Receipt!=null)
+            {
+                try { receipt=store.OpenReceipt(original.Receipt,false); }
+                catch (Exception e) { Report("ReceiptMissing",e); return false; }
+            }
             var state = original.Copy();
             bool changed = false;
-            retryAt = now() + 2000;
             if (color && state.Saturation.HasValue && RestoreColor(state.Saturation.Value))
             {
                 state.Saturation = null;
@@ -402,6 +490,11 @@ namespace EasyVibrance
             {
                 state.Gamma = state.HdrGamma = null;
                 changed = true;
+            }
+            if (external)
+            {
+                if (!store.Archive(original)) { Report("RecoverySave"); return false; }
+                Report("ExternalColor");
             }
             if (changed && !Save(state)) return false;
             if (gamma && state.Ramp != null)
@@ -417,7 +510,7 @@ namespace EasyVibrance
             hdrStopped = false;
             engaged = false;
             bool owned = original != null;
-            if (Release(true, true) && owned)
+            if (Release(true, true) && owned && !external)
             {
                 lastWarning = null;
                 status?.Invoke("Original");
@@ -429,7 +522,7 @@ namespace EasyVibrance
         public void Dispose()
         {
             try { Reset(); }
-            finally { driver.Dispose(); }
+            finally { receipt?.Dispose(); driver.Dispose(); }
         }
     }
 }

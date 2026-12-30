@@ -52,7 +52,12 @@ namespace EasyVibrance
     internal sealed class DiagnosticLog
     {
         readonly object gate=new object();
-        readonly Queue<string> recent=new Queue<string>(32);
+        struct Entry
+        {
+            internal DateTime Time;
+            internal string Action;
+        }
+        readonly Queue<Entry> recent=new Queue<Entry>(32);
         readonly Dictionary<string,DateTime> next=new Dictionary<string,DateTime>();
         readonly string path, identity;
         readonly int limit;
@@ -72,7 +77,7 @@ namespace EasyVibrance
             lock (recent)
             {
                 if (recent.Count>=32) recent.Dequeue();
-                recent.Enqueue(DateTime.UtcNow.ToString("HH:mm:ss.fff",System.Globalization.CultureInfo.InvariantCulture)+" "+action);
+                recent.Enqueue(new Entry { Time=DateTime.UtcNow,Action=action });
             }
         }
 
@@ -85,8 +90,12 @@ namespace EasyVibrance
                     if (fatal && error!=null && ReferenceEquals(lastFatal?.Target,error)) return;
                     if (!fatal && next.TryGetValue(area,out var after) && DateTime.UtcNow<after) return;
                     var text=new StringBuilder(fatal ? "fatal " : "error ").AppendLine(area);
-                    lock (recent)
-                        foreach (var entry in recent) text.Append("  > ").AppendLine(entry);
+                    // Format only on a fault, outside the lock shared by hotkeys and display writes.
+                    Entry[] snapshot;
+                    lock (recent) snapshot=recent.ToArray();
+                    foreach (var entry in snapshot)
+                        text.Append("  > ").Append(entry.Time.ToString("HH:mm:ss.fff",System.Globalization.CultureInfo.InvariantCulture))
+                            .Append(' ').AppendLine(entry.Action);
                     // Stack frames without source paths, including offsets for optimized builds.
                     int depth=0;
                     for (var e=error;e!=null && depth++<8;e=e.InnerException)

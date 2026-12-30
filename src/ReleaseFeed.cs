@@ -148,7 +148,7 @@ namespace EasyVibrance
         }
 
         internal static async Task<ReleaseFeed> Check(string root, CancellationToken cancel, IProgress<int> progress,
-            HttpMessageHandler handler=null)
+            HttpMessageHandler handler=null, bool metadataOnly=false)
         {
             using(var client=new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect=false, UseCookies=false }))
             using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancel))
@@ -158,9 +158,13 @@ namespace EasyVibrance
                 await Fetch(client,new Uri(Api+"latest"),data,512*1024,false,timeout.Token).ConfigureAwait(false);
                 var update=Parse(Encoding.UTF8.GetString(data.ToArray()),Installed);
                 timeout.Token.ThrowIfCancellationRequested();
+                // A manual lookup while installation is unsafe cannot touch the staging
+                // directory, clear a failed install or return a verified package.
+                if (metadataOnly) return update;
                 if (update==null)
                 {
                     Installer.ClearFailure(root);
+                    Installer.CleanIdleFolder(root);
                     return null;
                 }
                 string dir=Installer.Folder(root);

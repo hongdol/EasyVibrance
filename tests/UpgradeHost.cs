@@ -20,6 +20,17 @@ namespace EasyVibrance
                 var model=new Library { minimizeOnStart=true, autoUpdates=enabled, autoApply=false };
                 using (var view=new Dashboard(model,Path.Combine(Installer.Root,"profiles.json")))
                 {
+                    // A registered utility can stay in the background indefinitely.
+                    // Exercise real Windows process enumeration without launching a game.
+                    using (var self=System.Diagnostics.Process.GetCurrentProcess())
+                    {
+                        model.games.Add(new Game { process=self.ProcessName, presets={new Look()} });
+                        if (!view.InstallBlocked() || view.pauseKey!="RegisteredRunning" ||
+                            !String.Equals(view.blockingProcess,self.ProcessName,StringComparison.OrdinalIgnoreCase))
+                            return false;
+                        model.games.Clear();
+                        if (view.InstallBlocked()) return false;
+                    }
                     view.StartUpdates();
                     if (view.updateState!=UpdateState.InstallFailed || view.updateTimer.IsEnabled!=enabled ||
                         (enabled && view.updateTimer.Interval!=TimeSpan.FromMinutes(1))) return false;

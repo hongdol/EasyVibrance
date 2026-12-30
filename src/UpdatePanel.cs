@@ -17,6 +17,8 @@ namespace EasyVibrance
         readonly DispatcherTimer gameExitRetry=new DispatcherTimer { Interval=TimeSpan.FromSeconds(15) };
         CancellationTokenSource updateCheck;
         bool manualCheck, cachedUpdate;
+        Version pendingVersion;
+        string pauseKey, blockingProcess;
         Version waitingForChoice;
         ReleaseFeed staged;
         enum UpdateState { Checking, Downloading, Current, Ready, NoRelease, Blocked, Failed, VerificationFailed, InstallFailed }
@@ -104,6 +106,7 @@ namespace EasyVibrance
 
         bool GameRunning()
         {
+            blockingProcess=null;
             if (session?.Active==true) return true;
             if (data.games.Count==0) return false;
             try
@@ -113,7 +116,18 @@ namespace EasyVibrance
                 {
                     var games=new System.Collections.Generic.HashSet<string>(
                         data.games.Select(g=>g.process),StringComparer.OrdinalIgnoreCase);
-                    return running.Any(p=>games.Contains(p.ProcessName));
+                    foreach (var process in running)
+                    {
+                        try
+                        {
+                            string name=process.ProcessName;
+                            if (!games.Contains(name)) continue;
+                            blockingProcess=name;
+                            return true;
+                        }
+                        catch (InvalidOperationException) { } // process exited during enumeration
+                    }
+                    return false;
                 }
                 finally { foreach (var p in running) p.Dispose(); }
             }
@@ -220,6 +234,7 @@ namespace EasyVibrance
             Label("UpdatePolicy").Text=T(!data.autoUpdates ? "ManualUpdates" :
                 staged?.RequiresRetry==true || state==UpdateState.InstallFailed ? "RetryPolicy" :
                 ready ? "LaterPolicy" : "UpdateHelp");
+            Label("UpdatePolicy").Visibility=VisibleIf(state==UpdateState.InstallFailed);
             var color=ColorOf(busy ? "#BDAEFF" : success ? "#66E6CA" : "#FFCA82");
             Find<Border>("UpdateMark").Background=ColorOf(busy ? "#342D55" : success ? "#173A38" : "#412F24");
             var mark=Find<System.Windows.Shapes.Path>("UpdateSymbol");
@@ -230,11 +245,12 @@ namespace EasyVibrance
             var title=Label("UpdateHeadline");
             title.Foreground=color;
             var detail=Label("UpdateDetail");
+            detail.Visibility=VisibleIf(state!=UpdateState.Checking);
             switch (state)
             {
                 case UpdateState.Checking:
                     title.Text=T("UpdateChecking");
-                    detail.Text=T("CheckHint");
+                    detail.Text="";
                     break;
                 case UpdateState.Downloading:
                     title.Text=T("Downloading",downloadPercent);
@@ -254,8 +270,9 @@ namespace EasyVibrance
                     detail.Text=T("VerificationStopped");
                     break;
                 case UpdateState.Blocked:
-                    title.Text=T("PausedUpdate");
-                    detail.Text=T("UpdateBlocked");
+                    title.Text=pendingVersion==null ? T("PausedUpdate") : T("NewVersionFound",pendingVersion.ToString(3));
+                    detail.Text=pauseKey=="RegisteredRunning" && blockingProcess!=null ?
+                        T("RegisteredRunning",blockingProcess) : T(pauseKey ?? "UpdateBlocked");
                     break;
                 default:
                     title.Text=T(state==UpdateState.InstallFailed ? "InstallIssue" : "CheckIssue");
@@ -270,14 +287,13 @@ namespace EasyVibrance
             submit.IsEnabled=!busy;
             submit.Content=T(ready ? "RestartUpdate" : state==UpdateState.Current || busy ? "CheckUpdates" : "TryAgain");
             Btn("EditorCancel").Content=T(staged!=null ? "UpdateLater" : "Close");
-            var package=Find<StackPanel>("PackageInfo");
-            package.Visibility=ready ? Visibility.Visible : Visibility.Collapsed;
-            Find<StackPanel>("Verification").Visibility=package.Visibility;
+            submit.ToolTip=ready ? T("KeepProfiles") : null;
             if (!ready) HideDigest();
             if (ready)
             {
+                var package=Find<StackPanel>("PackageInfo");
                 Label("PackageLabel").Text=T("VerifiedZip")+"  /  "+Math.Ceiling(staged.Size/1024d)+" KiB";
-                package.ToolTip=T("UnsignedZip")+"\nSHA-256\n"+staged.Digest;
+                package.ToolTip=T("DigestMatch")+"\nSHA-256\n"+staged.Digest;
                 System.Windows.Automation.AutomationProperties.SetHelpText(package,(string)package.ToolTip);
             }
             UpdatePresentation(ready);
@@ -288,9 +304,10 @@ namespace EasyVibrance
             if (preview || disposed || updateCheck!=null || CanInstallAutomatically) return;
             updateTimer.Stop();
             if (!manual && InDialog && page==DialogPage.Update) { ScheduleCheck(10); return; }
-            if (InstallBlocked(gamesChecked))
+            pendingVersion=null;
+            bool metadataOnly=InstallBlocked(gamesChecked);
+            if (metadataOnly && !manual)
             {
-                if (manual) UpdateStatus(UpdateState.Blocked);
                 ScheduleCheck(10);
                 return;
             }
@@ -310,9 +327,18 @@ namespace EasyVibrance
                 });
                 try
                 {
-                    var result=await Task.Run(()=>ReleaseFeed.Refresh(Installer.Root,source.Token,progress,previous),source.Token);
+                    var result=await Task.Run(()=>metadataOnly
+                        ? ReleaseFeed.Check(Installer.Root,source.Token,null,metadataOnly:true)
+                        : ReleaseFeed.Refresh(Installer.Root,source.Token,progress,previous),source.Token);
                     if (disposed || source.IsCancellationRequested) return;
                     if (result==null) { UpdateStatus(UpdateState.Current); return; }
+                    if (metadataOnly)
+                    {
+                        // Metadata has no verified ZIP. Never pass it to AcceptUpdate.
+                        pendingVersion=result.Version;
+                        UpdateStatus(UpdateState.Blocked);
+                        return;
+                    }
                     if (result.RequiresRetry && !manual)
                     {
                         UpdateStatus(UpdateState.InstallFailed);
@@ -339,6 +365,7 @@ namespace EasyVibrance
                     if (source.IsCancellationRequested && !disposed)
                     {
                         delay=10;
+                        pauseKey="UpdateBlocked";
                         UpdateStatus(UpdateState.Blocked);
                     }
                     updateCheck=null;
@@ -351,6 +378,7 @@ namespace EasyVibrance
 
         void AcceptUpdate(ReleaseFeed result)
         {
+            pendingVersion=null;
             staged=result;
             bool visible=InDialog && page==DialogPage.Update;
             if (visible) HideDigest();
@@ -370,7 +398,7 @@ namespace EasyVibrance
         {
             gameExitRetry.Stop();
             Open(T("Updates"),DialogPage.Update);
-            Label("InstalledVersion").Text=T("InstalledVersion",ReleaseFeed.Installed.ToString(3));
+            Label("EditorGame").ToolTip=Label("EditorGame").Text=T("InstalledVersion",ReleaseFeed.Installed.ToString(3));
             Label("UpdateMode").Text=T(data.autoUpdates ? "On" : "Off");
             Label("UpdateMode").Foreground=ColorOf(data.autoUpdates ? "#65E6CC" : "#BEC7DB");
             LoadHistory();
@@ -389,8 +417,14 @@ namespace EasyVibrance
 
         // The startup guide has just checked the game list on this dispatcher
         // turn. Never reuse that result after awaiting a download or on install.
-        bool InstallBlocked(bool gamesChecked=false) =>
-            data.NeedsReview || File.Exists(RecoveryGuard.Journal) || (!gamesChecked && GameRunning());
+        bool InstallBlocked(bool gamesChecked=false)
+        {
+            pauseKey=data.NeedsReview ? "ReviewFirst" :
+                File.Exists(RecoveryGuard.Journal) ? "RecoveryFirst" :
+                !gamesChecked && GameRunning() ? (blockingProcess!=null ? "RegisteredRunning" :
+                    session?.Active==true ? "UpdateBlocked" : "CheckRunning") : null;
+            return pauseKey!=null;
+        }
 
         void UpdateAction()
         {
