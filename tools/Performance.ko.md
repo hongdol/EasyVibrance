@@ -72,6 +72,23 @@ Orbit Dash와 PresentMon 분석 결과의 `SlowestFrame.EndSeconds`는 분석 �
 
 전환 직후 최장 프레임도 `Windows[].PeakPresentMs`와 `PeakUntilNextPresentMs`로 나눠 볼 수 있습니다. 이 두 구간으로 GPU 실행 시간이나 드라이버 내부 원인을 확정할 수 없습니다. 이전 3열 CSV와 PresentMon 기록에서는 반환 시각이 없어 구간별 값이 비어 있습니다.
 
+### 커널 ETW와 프레임 시각 대조
+
+`SlowestFrame`과 `FramesOver50ms`는 원본 QPC 시각을 보존합니다. `StartTicks`는 해당 간격의 시작, `EndTicks`는 다음 프레임의 시작입니다. Orbit Dash 4열 기록에서는 `PresentReturnTicks`로 호출 반환 시점까지 확인할 수 있습니다. 반환 시각이 없는 기록에서는 이 값이 비어 있습니다. 두 시각의 차이를 `QpcFrequency`로 나누면 초 단위입니다.
+
+같은 실행에서 수집한 ETW의 원본 QPC와 대조하세요. DXGI Present 시작과 종료를 프로세스·스레드별로 짝지은 뒤, 커널 CSwitch와 ReadyThread로 대기 중인 시간과 실행 준비 후 CPU 배정까지 걸린 시간을 나눕니다. 시간대가 다른 기록, 손실된 이벤트 또는 재사용된 스레드 ID를 섞지 않습니다. 원본 ETL에는 다른 프로세스 정보가 포함될 수 있으므로 공개 보고서에는 필요한 수치만 담습니다.
+
+### 동시에 실행하는 C# 빌드의 영향 줄이기
+
+게임을 실행하면서 별도의 .NET SDK 프로젝트를 계속 빌드해야 할 때만 선택적으로 사용합니다. 아래 예시는 현재 저장소 루트에서 PowerShell로 실행합니다.
+
+```powershell
+$response = (Resolve-Path ./tools/GameBuild.rsp).Path
+dotnet build 'C:\path\to\Project.csproj' "@$response"
+```
+
+`GameBuild.rsp`는 해당 빌드의 C# 컴파일러 서버 공유를 끄고 컴파일러 프로세스에만 [서버 GC 힙 수와 CPU 선호도 설정](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector)을 전달합니다. 힙은 최대 4개이며 특정 CPU에 고정하지 않습니다. 기존 `CscEnvironment`가 있는 프로젝트는 두 설정을 기존 값에 병합해 사용하세요. 빌드 시간은 늘어날 수 있습니다. .NET SDK 8에서 확인했으며 EasyVibrance 자체의 `build.ps1`, 실행 중인 게임, 시스템 환경 변수에는 적용되지 않습니다.
+
 ## 게임 프레임
 
 실시간 추적 권한이 있는 Windows 세션과 PresentMon 콘솔이 필요합니다. 자원 측정 스크립트는 따로 실행합니다. 현재 게임의 실행 파일 이름, PresentMon과 시험할 앱의 실제 경로를 사용하세요. 한 장면에서 워밍업을 마친 뒤 그래픽 옵션, FPS 제한과 모니터를 고정합니다.

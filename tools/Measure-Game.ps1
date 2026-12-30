@@ -112,6 +112,10 @@ function Get-FrameTiming([long[]]$Ticks,[double[]]$Ms,[long[]]$Events,[long]$Fre
     }
     [pscustomobject]@{
         IntervalMs=$Ms[$Index]
+        StartTicks=$Ticks[$Index]
+        PresentReturnTicks=if ($Returned) { $Returned[$Index] }
+        EndTicks=$end
+        QpcFrequency=$Frequency
         EndSeconds=($end-$Ticks[0])/[double]$Frequency
         NearestSwitchMs=if ($null -ne $nearest) { 1000.0*$nearest/$Frequency }
         PresentMs=if ($Returned) { 1000.0*($Returned[$Index]-$Ticks[$Index])/$Frequency }
@@ -401,7 +405,8 @@ if ($SelfTest) {
             $sample.Windows[2].DeltaMs -ne 70 -or $sample.Windows[2].Over50ms -ne 1 -or
             $sample.Windows[2].PeakEndOffsetMs -ne 75 -or $sample.SlowestFrame.NearestSwitchMs -ne 75 -or
             $sample.FramesOver50ms.Count -ne 1 -or $sample.FramesOver50ms[0].IntervalMs -ne 80 -or
-            $null -ne $sample.SlowestFrame.PresentMs) {
+            $null -ne $sample.SlowestFrame.PresentMs -or $null -ne $sample.SlowestFrame.PresentReturnTicks -or
+            $sample.SlowestFrame.EndTicks-$sample.SlowestFrame.StartTicks -ne 800000) {
             throw 'Bad switch metrics'
         }
         foreach ($case in 'missing','overlap','clock','ambiguous','steady') {
@@ -426,6 +431,7 @@ if ($SelfTest) {
         if ($test.Frames -ne 300 -or $test.Low1 -ne 100 -or $test.Windows[0].AfterMaxMs -ne 10 -or
             $test.Windows[0].PeakEndOffsetMs -ne 0 -or $test.SlowestFrame.NearestSwitchMs -ne -990 -or
             $test.FramesOver50ms.Count -ne 0 -or $null -ne $test.SlowestFrame.PresentMs -or
+            $test.SlowestFrame.StartTicks -ne 101000 -or $null -ne $test.SlowestFrame.PresentReturnTicks -or
             $null -ne (Read-ReplayCapture $file 1 @()).SlowestFrame.NearestSwitchMs) {
             throw 'Invalid D3D11 replay metrics'
         }
@@ -452,6 +458,9 @@ if ($SelfTest) {
             Set-Content -LiteralPath $file
         $split=Read-ReplayCapture $file 1 @(102500) 2
         if ($split.FramesOver50ms.Count -ne 3 -or $split.FramesOver50ms[0].PresentMs -ne 60 -or
+            $split.FramesOver50ms[0].StartTicks -ne 102550 -or $split.FramesOver50ms[0].PresentReturnTicks -ne 102610 -or
+            $split.SlowestFrame.StartTicks -ne 102620 -or $split.SlowestFrame.EndTicks -ne 102990 -or
+            $split.SlowestFrame.PresentReturnTicks -ne 102622 -or $split.SlowestFrame.QpcFrequency -ne 1000 -or
             $split.FramesOver50ms[2].UntilNextPresentMs -ne 69 -or $split.SlowestFrame.NearestSwitchMs -ne 490 -or
             $split.Windows[0].PeakPresentMs -ne 2 -or $split.Windows[0].PeakUntilNextPresentMs -ne 368 -or
             $split.SlowestFrame.PresentMs -ne 2 -or $split.Seconds -ne 2.06) {
