@@ -101,7 +101,7 @@ namespace EasyVibrance
             if (deadline == 0) return;
             runningDeadline = 0;
             if (visiblePointer == null) WaitUntil(deadline);
-            else CursorPacing.Pace(deadline, visiblePointer, WaitUntil);
+            else CursorPacing.Pace(deadline, visiblePointer, WaitUntil, CursorPacing.MouseTrailsEnabled);
         }
 
         bool WaitUntil(long deadline)

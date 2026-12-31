@@ -38,12 +38,12 @@ namespace EasyVibrance
                 if (code=="ko" && state==UpdateState.Failed) shot("update-failed");
                 if (state==UpdateState.VerificationFailed) shot("updates-verification-"+code);
             }
-            pendingVersion=new Version(1,5,3,0);
+            pendingVersion=new Version(1,5,4,0);
             pauseKey="RegisteredRunning";
             blockingProcess="Codex";
             UpdateStatus(UpdateState.Blocked);
             Assert(staged==null && Label("UpdateDetail").Text.Contains("Codex.exe") &&
-                Label("UpdateHeadline").Text==Locale.T("NewVersionFound","1.5.3") && !InstallOnExit,
+                Label("UpdateHeadline").Text==Locale.T("NewVersionFound","1.5.4") && !InstallOnExit,
                 "metadata only shows the blocking executable and never offers install "+code);
             shot("updates-wait-"+code);
             pendingVersion=null;
@@ -52,15 +52,15 @@ namespace EasyVibrance
             shot("updates-"+code);
             Assert((string)submit.Content==Locale.T("CheckUpdates") && Find<ScrollViewer>("EditorBody").ScrollableHeight==0,
                 "current release and retry fit "+code);
-            Assert(HistoryVersion.Items.Count==9 && (string)HistoryVersion.SelectedItem=="v1.5.2",
+            Assert(HistoryVersion.Items.Count==10 && (string)HistoryVersion.SelectedItem=="v1.5.3",
                 "installed changes available offline "+code);
             HistoryVersion.SelectedItem="v1.2.0";
             Assert(Find<StackPanel>("ChangeRows").Children.Count==2 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),"select older fixes "+code);
             if (code=="ko") shot("updates-history-ko");
-            AcceptUpdate(new ReleaseFeed { Version=new Version(1,5,3,0), Digest=new string('b',64) });
+            AcceptUpdate(new ReleaseFeed { Version=new Version(1,5,4,0), Digest=new string('b',64) });
             Assert(waitingForChoice==staged.Version,"manual release review waits for a choice");
-            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==10 &&
+            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==11 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),
                 "download completion preserves selected release and link "+code);
             staged=null;
@@ -82,7 +82,7 @@ namespace EasyVibrance
             string deferred=data.deferredUpdate;
             data.autoUpdates=true;
             prompted=waitingForChoice=null;
-            staged=new ReleaseFeed { Version=new Version(1,5,3,0), Size=452000, Digest=new string('a',64),
+            staged=new ReleaseFeed { Version=new Version(1,5,4,0), Size=452000, Digest=new string('a',64),
                 Highlights=new[] { "예시 업데이트입니다. 변경 사항을 확인한 뒤 설치 시점을 선택하세요.",
                     "Sample update. Review the changes and choose when to install.",
                     "更新の表示例です。変更点を確認し、更新するタイミングを選んでください。",
@@ -107,7 +107,7 @@ namespace EasyVibrance
             CloseDialog();
             PresentUpdate(true);
             Assert(InDialog && page==DialogPage.Update && !WaitingForPrompt &&
-                (string)HistoryVersion.SelectedItem=="v1.5.3" &&
+                (string)HistoryVersion.SelectedItem=="v1.5.4" &&
                 (string)submit.Content==Locale.T("RestartUpdate") &&
                 (string)Btn("EditorCancel").Content==Locale.T("UpdateLater"),
                 "foreground staged release offers immediate restart or later "+code);
@@ -117,7 +117,7 @@ namespace EasyVibrance
             Assert(art.Tag as string=="prism.jpg" && brush is ImageBrush && brush.IsFrozen,
                 "update banner uses the frozen Prism brush "+code);
             Assert(Find<StackPanel>("UpdateHeading").IsVisible && !Find<StackPanel>("HdrHeading").IsVisible &&
-                Label("FromVersion").Text=="v"+ReleaseFeed.Installed.ToString(3) && Label("ToVersion").Text=="v1.5.3" &&
+                Label("FromVersion").Text=="v"+ReleaseFeed.Installed.ToString(3) && Label("ToVersion").Text=="v1.5.4" &&
                 Label("NoticePolicy").Text==Locale.T("ExitVeto") && (string)submit.ToolTip==Locale.T("KeepProfiles"),
                 "update shows installed and target versions with deferral policy "+code);
             var packageInfo=Find<StackPanel>("PackageInfo");
@@ -151,13 +151,13 @@ namespace EasyVibrance
             PresentUpdate(true);
             quitting=true;
             Assert(!InDialog && PendingUpdate==null && !CanInstallAutomatically &&
-                Library.Open(path).deferredUpdate=="1.5.3","Later suppresses repeat and persists exit veto "+code);
+                Library.Open(path).deferredUpdate=="1.5.4","Later suppresses repeat and persists exit veto "+code);
             restartNow=true;
             Assert(PendingUpdate==staged,"explicit restart overrides deferral");
             restartNow=quitting=false;
             prompted=null;
             Assert(WaitingForPrompt && !InstallOnExit,"next launch can ask again without installing silently");
-            staged.Version=new Version(1,5,4,0);
+            staged.Version=new Version(1,5,5,0);
             Assert(!Deferred && InstallOnExit,"later applies only to the selected version");
             Updates();
             Btn("EditorClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

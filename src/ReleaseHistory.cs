@@ -20,6 +20,11 @@ namespace EasyVibrance
         }
 
         internal static readonly Change[] Entries = {
+            new Change("1.5.3","Improved",
+                "Windows 포인터 자국이 켜져 있으면 --cursor-pacing 실행 시 NVIDIA 채도 전환 대기를 줄입니다.",
+                "With Windows pointer trails on, --cursor-pacing shortens the wait before NVIDIA saturation changes.",
+                "Windows のポインターの軌跡が有効な場合、--cursor-pacing で NVIDIA の彩度変更前の待機を短縮します。",
+                "При включённом следе указателя Windows параметр --cursor-pacing сокращает ожидание перед изменением насыщенности NVIDIA."),
             new Change("1.5.2","Improved",
                 "NVIDIA 채도가 같은 단계로 적용되면 중복 쓰기를 건너뜁니다.",
                 "Skip redundant NVIDIA writes for equivalent saturation levels.",

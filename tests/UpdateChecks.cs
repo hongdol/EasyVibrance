@@ -54,7 +54,7 @@ namespace EasyVibrance
             var installed=new Version(1,0,0,0);
             var history=ReleaseHistory.Entries;
             Assert(history.Select(c=>c.Version).Distinct().SequenceEqual(
-                new[] { "1.5.2","1.5.1","1.5.0","1.4.0","1.3.0","1.2.0","1.1.1","1.1.0","1.0.0" }) &&
+                new[] { "1.5.3","1.5.2","1.5.1","1.5.0","1.4.0","1.3.0","1.2.0","1.1.1","1.1.0","1.0.0" }) &&
                 history.All(c=>c.Text.Length==Locale.Codes.Length && c.Text.All(t=>!String.IsNullOrWhiteSpace(t))),
                 "published history includes localized updates without unreleased 1.1.2");
             string Body(string text) => "<summary><strong>한국어</strong></summary>\r\n\r\n"+text+"\n\nSetup";

@@ -60,14 +60,21 @@ namespace EasyVibrance
                 calls++;
                 Assert(until == deadline, "precise timer preserves the input deadline");
                 return false;
-            });
+            }, () => { throw new InvalidOperationException("cancelled request read mouse settings"); });
             Assert(calls == 1 && probes == 0, "cancellation during initial wait skips pointer reads");
             calls = 0;
-            CursorPacing.Pace(Stopwatch.GetTimestamp(), () => { probes++; return 0; }, _ => ++calls == 1);
+            CursorPacing.Pace(Stopwatch.GetTimestamp(), () => { probes++; return 0; }, _ => ++calls == 1, () => false);
             Assert(calls == 2 && probes == 1, "cancellation interrupts position sampling");
             calls = 0;
-            CursorPacing.Pace(Stopwatch.GetTimestamp(), () => null, _ => { calls++; return true; });
+            CursorPacing.Pace(Stopwatch.GetTimestamp(), () => null, _ => { calls++; return true; }, () => false);
             Assert(calls == 1, "hidden or unavailable cursor stops after the initial deadline");
+            int settings = 0;
+            calls = probes = 0;
+            for (int i = 0; i < 2; ++i)
+                CursorPacing.Pace(Stopwatch.GetTimestamp(), () => { probes++; return 0; },
+                    _ => ++calls <= 2, () => ++settings == 1);
+            Assert(settings == 2 && calls == 3 && probes == 1,
+                "trails skip only movement sampling and disabling trails restores the guard on the next hotkey");
             calls = 0;
             CursorPacing.Wait(ms(10), () => null, advance, () => now);
             Assert(calls == 0, "hidden pointer needs no further position sampling");
