@@ -3,24 +3,28 @@
     "Faster NVIDIA saturation hotkeys when Windows pointer trails are enabled.",
     "",
     "- **Optional mode** Run EasyVibrance.exe with --cursor-pacing to use this improvement.",
-    "  EasyVibrance reads the pointer trails setting without changing it. Driver time varies by display configuration."
+    "  EasyVibrance reads the pointer trails setting without changing it. Driver time varies by display configuration.",
+    "- **Late movement** With trails off, the same option waits up to 15 ms longer after late pointer movement to avoid a write during a short pause."
   ],
   "ko": [
     "Windows에서 포인터 자국 표시를 켜면 NVIDIA 채도 단축키의 대기 시간이 줄어듭니다.",
     "",
     "- **선택 옵션** EasyVibrance.exe를 --cursor-pacing 옵션으로 실행할 때 적용됩니다.",
-    "  앱은 포인터 자국 설정을 읽기만 합니다. 드라이버 처리 시간은 화면 구성에 따라 달라집니다."
+    "  앱은 포인터 자국 설정을 읽기만 합니다. 드라이버 처리 시간은 화면 구성에 따라 달라집니다.",
+    "- **늦은 입력** 같은 옵션에서 자국 표시가 꺼져 있으면 늦게 감지한 이동 후 최대 15ms 더 기다립니다. 이동 중 잠깐 멈출 때 채도 적용과 다음 움직임이 겹치는 문제를 줄입니다."
   ],
   "ja": [
     "Windows のポインターの軌跡が有効な場合、NVIDIA の彩度変更の待機時間を短縮します。",
     "",
     "- **オプション** EasyVibrance.exe を --cursor-pacing 付きで起動すると適用されます。",
-    "  アプリはポインターの軌跡の設定を変更しません。ドライバーの処理時間は画面構成によって異なります。"
+    "  アプリはポインターの軌跡の設定を変更しません。ドライバーの処理時間は画面構成によって異なります。",
+    "- **遅い入力** 軌跡が無効なときは、同じオプションで遅れて検出した移動後に最大 15ms 長く待ち、短い停止中の彩度変更を抑えます。"
   ],
   "ru": [
     "Если в Windows включён след указателя, горячие клавиши быстрее меняют насыщенность NVIDIA.",
     "",
     "- **Дополнительный режим** Запустите EasyVibrance.exe с параметром --cursor-pacing.",
-    "  Приложение только читает настройку следа указателя. Время работы драйвера зависит от конфигурации экранов."
+    "  Приложение только читает настройку следа указателя. Время работы драйвера зависит от конфигурации экранов.",
+    "- **Поздний ввод** Если след выключен, этот режим ждёт до 15 мс дольше после позднего движения, чтобы не менять насыщенность во время короткой паузы."
   ]
 }

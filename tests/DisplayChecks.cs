@@ -79,7 +79,7 @@ namespace EasyVibrance
             CursorPacing.Wait(ms(10), () => null, advance, () => now);
             Assert(calls == 0, "hidden pointer needs no further position sampling");
             CursorPacing.Wait(ms(10), () => 0, advance, () => now);
-            Assert(now == ms(10) + ms(190) + ms(20), "stationary visible pointer includes the late gesture margin");
+            Assert(now == ms(10) + ms(210), "stationary visible pointer includes the late gesture margin");
 
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(50) ? 1 : 2, advance, () => now);
@@ -89,16 +89,19 @@ namespace EasyVibrance
             Assert(now >= ms(129) && now <= ms(139), "a brief pause does not start a write between movements");
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(150) ? 1 : 2, advance, () => now);
-            Assert(now == ms(10) + ms(190), "motion near the guard does not add another 55 ms");
+            Assert(now >= ms(205) && now <= ms(209), "motion near 200 ms keeps a full quiet interval");
+            now = ms(10);
+            CursorPacing.Wait(ms(10), () => now < ms(186) ? 1 : now < ms(234) ? 2 : 3, advance, () => now);
+            Assert(now >= ms(289) && now <= ms(293), "a pause across 220 ms does not start a write mid-gesture");
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(201) ? 1 : 2, advance, () => now);
-            Assert(now >= ms(240) && now <= ms(249), "sample just after 200 ms catches a late pointer update");
+            Assert(now >= ms(256) && now <= ms(260), "sample just after 200 ms catches a late pointer update");
             now = ms(195);
             CursorPacing.Wait(ms(10), () => 0, advance, () => now);
-            Assert(now == ms(195) + ms(40), "a late worker still observes a full quiet interval");
+            Assert(now == ms(195) + ms(55), "a late worker still observes a full quiet interval");
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(185) ? 1 : 2, advance, () => now);
-            Assert(now >= ms(225) && now <= ms(235), "motion extends quiet interval only from last change");
+            Assert(now >= ms(240) && now <= ms(244), "motion extends quiet interval only from last change");
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now, advance, () => now);
             Assert(now == ms(10) + ms(390), "continuous motion cannot extend the deadline indefinitely");
