@@ -266,6 +266,15 @@ namespace EasyVibrance
                 Find<StackPanel>("OutputCards").Children.Count==1 && Switch("MuteHdr").IsVisible,
                 "ACM guidance offers display settings independently of HDR "+code);
             Switch("MuteHdr").IsChecked=true;
+            screen.LastCheck=null;
+            ScreenLabel();
+            string Result() => ((StackPanel)Find<StackPanel>("OutputCards").Children[0]).Children
+                .OfType<TextBlock>().Last().Text;
+            Assert(Result().Contains(Locale.T("NotChecked")),"open guide clears stale confirmation "+code);
+            screen.LastCheck=Tuple.Create(look.Snapshot(),8);
+            ScreenLabel();
+            Assert(Result().Contains("1 / 4") && Switch("MuteHdr").IsChecked==true,
+                "returning from a game refreshes readback without resetting dismissal "+code);
             Btn("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(!ColorGuideNeeded && Library.Open(path).hideColorGuide && data.hideHdrGuide,
                 "remember ACM dismissal separately "+code);

@@ -82,6 +82,9 @@ namespace EasyVibrance
             button.Foreground = ColorOf(limited ? "#FFCF8C" : "#BBCEEB");
             button.ToolTip = String.Join("\n",targets.Select(m=>m.Title+"  ·  "+
                 LastCheck(m,game.Active.monitors.Resolve(game,m))));
+            // The guide can stay open while a game becomes the foreground
+            // window. Keep the same dialog and its pending checkbox choice.
+            if (outputsReady && InDialog && page==DialogPage.Color) RefreshColorCards(targets);
         }
 
         void GuideBanner(string heading, string help)
@@ -155,6 +158,14 @@ namespace EasyVibrance
             return box;
         }
 
+        void RefreshColorCards(MonitorInfo[] targets)
+        {
+            var cards=Find<StackPanel>("OutputCards");
+            cards.Children.Clear();
+            foreach (var m in targets.OrderByDescending(t=>modes[t]==ColorMode.Wide || modes[t]==ColorMode.Unknown))
+                cards.Children.Add(OutputCard(m));
+        }
+
         void OpenColorGuide()
         {
             if (InDialog || !outputsReady) return;
@@ -168,10 +179,7 @@ namespace EasyVibrance
             bool acm=targets.Any(m=>modes[m]==ColorMode.Wide && m.Color.WideSelected==true);
             GuideBanner(acm ? "AcmTitle" : wide ? "WideTitle" : "ColorStatus","ColorStatus");
             Label("NoticeKicker").ToolTip=Label("NoticeKicker").Text=String.Join(", ",targets.Select(m=>m.Title));
-            var cards=Find<StackPanel>("OutputCards");
-            cards.Children.Clear();
-            foreach (var m in targets.OrderByDescending(t=>modes[t]==ColorMode.Wide || modes[t]==ColorMode.Unknown))
-                cards.Children.Add(OutputCard(m));
+            RefreshColorCards(targets);
             Find<Border>("ColorHelp").Visibility=VisibleIf(wide || unknown);
             Label("ColorSteps").Text=(wide ? T("ColorSteps") : "")+
                 (wide && unknown ? "\n" : "")+(unknown ? T("ModeRetry") : "");
