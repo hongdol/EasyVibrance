@@ -151,6 +151,7 @@ namespace EasyVibrance
             if (updating || data.Current == null) return;
             data.Current.Active.Use(i,switches[i].IsChecked==true);
             PaintEffect(i);
+            ScreenLabel();
             QueueSave();
         }
         readonly Slider[] bars=new Slider[4];
@@ -168,6 +169,7 @@ namespace EasyVibrance
             icon.FontFamily=new FontFamily(index==0 || index==3 ? "Segoe MDL2 Assets" : "Segoe UI Symbol");
             return icon;
         }
+        readonly TextBlock[] limits = new TextBlock[4];
         void BuildSliders()
         {
             int[] mins={0,0,40,0}, maxes={100,100,280,63};
@@ -198,7 +200,12 @@ namespace EasyVibrance
                     VerticalAlignment=VerticalAlignment.Center, MaxLength=7 };
                 bar.SetResourceReference(AutomationProperties.NameProperty, "Loc." + ColorKeys[i]);
                 box.SetResourceReference(AutomationProperties.NameProperty, "Input." + ColorKeys[i]);
-                Put(row,emblem,caption,bar,box,enable);
+                var labels = new StackPanel { VerticalAlignment=VerticalAlignment.Center };
+                labels.Children.Add(caption);
+                limits[i]=Text("",12,"#FFC780");
+                limits[i].Visibility=Visibility.Collapsed;
+                labels.Children.Add(limits[i]);
+                Put(row,emblem,labels,bar,box,enable);
                 Find<UniformGrid>("Sliders").Children.Add(row);
                 bar.ValueChanged+=(s,e)=>{
                     if (updating || data.Current == null) return;
@@ -214,6 +221,7 @@ namespace EasyVibrance
                         case 2: p.gamma=bar.Value/100; break;
                         case 3: p.saturation=(int)bar.Value; break;
                     }
+                    if (showingLastCheck) ScreenLabel();
                     QueueSave();
                 };
                 box.GotKeyboardFocus+=(s,e)=>box.SelectAll();

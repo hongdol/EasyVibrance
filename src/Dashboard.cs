@@ -79,13 +79,17 @@ namespace EasyVibrance
                 if (!InDialog) return;
                 var header = Find<Border>("NoticeHeader");
                 if (header.Visibility == Visibility.Visible)
-                    SetBannerArt(header, page == DialogPage.Hdr, e.NewDpi.DpiScaleX);
+                    SetBannerArt(header, IsGuide, e.NewDpi.DpiScaleX);
             };
             Window.Closing += Closing;
             var dispatcher=Window.Dispatcher;
             output.Restored+=()=>dispatcher.BeginInvoke(new Action(QueueUpdatePrompt));
             Window.LostMouseCapture+=(s,e)=>QueueUpdatePrompt();
-            Window.Activated += (s,e) => QueueUpdatePrompt();
+            Window.Activated += (s,e) => {
+                QueueUpdatePrompt();
+                if (CanDraw && outputsReady) ScreenLabel();
+                CheckColorOnReturn();
+            };
             Window.PreviewLostKeyboardFocus += (s,e) => {
                 if (e.OldFocus is TextBox) QueueUpdatePrompt();
             };
@@ -465,7 +469,7 @@ namespace EasyVibrance
         void HideToTray()
         {
             if (unsaved) Save();
-            if (InDialog && (page==DialogPage.Update || page==DialogPage.Hdr)) CloseDialog();
+            if (InDialog && (page==DialogPage.Update || IsGuide)) CloseDialog();
             AppLog.Step("window.hide");
             Window.Hide();
             ScheduleRelease();

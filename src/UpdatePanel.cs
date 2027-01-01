@@ -76,13 +76,13 @@ namespace EasyVibrance
                 CheckUpdates(false, gamesChecked:true);
                 return;
             }
-            OpenGuide(GuideDisplays());
+            OpenDisplayGuide();
         }
 
         void DismissUpdate()
         {
             // Do not stack a second modal on a manual check or a postponed update.
-            if (!guideSeen && !data.hideHdrGuide)
+            if (!guideSeen && (!data.hideHdrGuide || !data.hideColorGuide))
             {
                 guideInline=true;
                 ShowInlineGuide();

@@ -31,14 +31,15 @@ namespace EasyVibrance
             SetUpVerification();
             SetUpPresetEditors();
             Click("NoticeClose",CloseDialog);
-            Click("RestoreGuide",RestoreGuide);
+            Click("RestoreGuide",()=>RestoreGuide());
+            Click("OpenDisplay",OpenDisplaySettings);
             Click("HdrToggle",()=>SetSteps(Find<StackPanel>("HdrSteps").Visibility!=Visibility.Visible));
             Click("BrowseHistory",ToggleHistory);
             Click("EditorClose", CloseDialog);
             Click("EditorCancel",()=>{ if (historyOpen) ToggleHistory(); else CloseDialog(); });
             Click("EditorSubmit", () => {
                 if (page==DialogPage.Game) TryAction(SaveGame);
-                else if (page==DialogPage.Hdr) ConfirmGuide();
+                else if (IsGuide) ConfirmGuide();
                 else if (page==DialogPage.Update && !historyOpen) UpdateAction();
                 else if (commitPreset!=null && Btn("EditorSubmit").IsEnabled) TryAction(() => {
                     var copiedTo=page==DialogPage.Preset && PresetTarget!=data.Current ? PresetTarget : null;
@@ -57,7 +58,7 @@ namespace EasyVibrance
             EnsureDialogs();
             Switch("StartInTray").IsChecked=data.minimizeOnStart;
             Switch("AutomaticUpdates").IsChecked=data.autoUpdates;
-            Btn("RestoreGuide").Visibility=VisibleIf(data.hideHdrGuide);
+            Btn("RestoreGuide").Visibility=VisibleIf(data.hideHdrGuide || data.hideColorGuide);
             ShowAppKeys();
             Open(T("Settings"),DialogPage.Settings);
         }
@@ -69,7 +70,8 @@ namespace EasyVibrance
         Action<WF.Keys> capture;
         IInputElement focusBeforeDialog;
 
-        enum DialogPage { Standard, Settings, Game, Update, Hdr, Preset, Shortcut, Monitor }
+        enum DialogPage { Standard, Settings, Game, Update, Hdr, Color, Preset, Shortcut, Monitor }
+        bool IsGuide => page==DialogPage.Hdr || page==DialogPage.Color;
         Action commitPreset;
         DialogPage page;
 
@@ -88,16 +90,16 @@ namespace EasyVibrance
             Find<Border>("DefaultHeader").Visibility=Visibility.Visible;
             Find<Border>("NoticeHeader").Visibility=Visibility.Collapsed;
             Btn("EditorCancel").Visibility=Btn("EditorSubmit").Visibility=Visibility.Visible;
-            Switch("MuteHdr").Visibility=VisibleIf(page==DialogPage.Hdr);
+            Switch("MuteHdr").Visibility=VisibleIf(IsGuide);
             Label("NoticePolicy").Visibility=Visibility.Collapsed;
-            Find<Border>("EditorPanel").Width=page==DialogPage.Hdr ? 594 : 664;
+            Find<Border>("EditorPanel").Width=IsGuide ? 594 : 664;
             bool editor=page!=DialogPage.Standard && page!=DialogPage.Settings;
             SettingsPanel.Visibility=page==DialogPage.Settings ? Visibility.Visible : Visibility.Collapsed;
             Find<Border>("DialogPanel").Visibility=page==DialogPage.Standard ? Visibility.Visible : Visibility.Collapsed;
             Find<Border>("EditorPanel").Visibility=editor ? Visibility.Visible : Visibility.Collapsed;
             if (editor)
             {
-                foreach (var panel in new[] { DialogPage.Game,DialogPage.Update,DialogPage.Hdr,DialogPage.Preset,DialogPage.Shortcut,DialogPage.Monitor })
+                foreach (var panel in new[] { DialogPage.Game,DialogPage.Update,DialogPage.Hdr,DialogPage.Color,DialogPage.Preset,DialogPage.Shortcut,DialogPage.Monitor })
                     Find<StackPanel>(panel+"Editor").Visibility=page==panel ? Visibility.Visible : Visibility.Collapsed;
                 var context=Label("EditorGame");
                 bool updates=page==DialogPage.Update;

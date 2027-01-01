@@ -39,6 +39,12 @@ Windows x64와 .NET Framework 4.7.2 이상이 필요합니다. 처음 실행하�
 - NVIDIA 채도 전환과 마우스 이동이 겹칠 때 게임이 끊기면 트레이에서 앱을 종료하고 `EasyVibrance.exe --cursor-pacing`으로 실행하세요. 포인터가 보이면 약 220ms 동안 움직임을 살핍니다. 일찍 멈추면 채도를 더 빨리 바꾸고, 계속 움직이면 최대 400ms까지 기다립니다. 게임이 Windows 포인터를 숨기는 경우에는 대기를 줄입니다. 옵션 없이 다시 실행하면 해제됩니다.
 - **SDR 감마** — 게임 중 몇 초 만에 감마가 원래대로 돌아오면 보정 프로그램을 확인하세요. DisplayCAL 프로필 로더를 쓴다면 [예외 설정](https://hub.displaycal.net/forums/topic/quick-question-about-profile-loader-exceptions/)에서 해당 게임 실행 파일만 추가하고 회색 옵션으로 게임 실행 중 로더를 일시 중지할 수 있습니다. 예외는 게임을 종료할 때까지 유지됩니다. EasyVibrance는 보정 프로그램의 설정을 자동으로 바꾸지 않습니다.
 
+## HDR이 꺼져 있는데 채도만 바뀐다면
+
+**색상 상태**에서 모니터별 출력 모드와 마지막으로 확인한 적용 개수를 확인하세요. **선택 항목**은 프리셋에 저장한 설정입니다. 보류 중에도 값은 편집할 수 있습니다.
+
+Windows에서 **앱의 색 자동 관리**가 켜져 광색역으로 출력되면 밝기·대비·감마를 보류합니다. **Windows 디스플레이 설정 열기**를 누르고 해당 모니터의 색 프로필에서 자동 색 관리 옵션을 확인하세요. 이 옵션은 다른 앱에도 영향을 줍니다. 직접 끄고 일반 SDR로 돌아오면 실행 중인 대상 게임의 프리셋을 다시 적용합니다. 모드 확인에 실패했다면 모니터 연결과 복제 구성을 먼저 확인하세요.
+
 ## HDR에서 채도만 바뀐다면
 
 Windows HDR을 켜면 EasyVibrance는 기본적으로 **밝기, 대비, 감마** 조정을 건너뜁니다. **채도**는 지원되는 NVIDIA 또는 AMD Radeon 드라이버에서 별도로 적용됩니다. 기존 감마 보정을 유지하려면 채도만 켜 두세요.
@@ -56,7 +62,7 @@ Windows HDR을 켜면 EasyVibrance는 기본적으로 **밝기, 대비, 감마**
   <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/hdr-guide-ko.png" width="840" alt="EasyVibrance 1.5.0 — 주 모니터의 HDR 안내와 설정 방법을 펼친 화면">
 </p>
 
-안내를 숨기려면 **다시 보지 않기**를 선택하고 **확인**을 누르세요. ×로 닫으면 선택이 저장되지 않습니다. 숨긴 직후 **실행 취소**를 누르거나 **환경 설정 → HDR 안내 다시 표시**를 선택하면 다음 실행부터 다시 볼 수 있습니다.
+안내를 숨기려면 **다시 보지 않기**를 선택하고 **확인**을 누르세요. ×로 닫으면 선택이 저장되지 않습니다. 숨긴 직후 **실행 취소**를 누르거나 **환경 설정 → 화면 안내 다시 표시**를 선택하면 다음 실행부터 다시 볼 수 있습니다.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/hdr-ko.png" width="840" alt="EasyVibrance 1.5.0의 야간 프리셋에서 주 모니터에만 HDR 호환 모드를 켠 예시">

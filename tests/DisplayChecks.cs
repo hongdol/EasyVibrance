@@ -426,8 +426,73 @@ namespace EasyVibrance
             }
         }
 
+        static void ReturnFromWide(string scratch)
+        {
+            var display=new MonitorInfo { Id="wide-panel", Device="D1", Primary=true };
+            var driver=new Driver { Mode=ColorMode.Wide };
+            var store=new RecoveryStore(scratch+".settle",()=>true);
+            var game=new Game { presets={new Look { effects=15, gamma=1.15, saturation=30 }} };
+            using (var worker=new DisplayWorker(store, (m,t,w)=>{}, (m,v,c)=>{}, m=>driver))
+            {
+                worker.Connect(new[] { display });
+                Assert(worker.WaitIdle(2000),"wide mode connected");
+                driver.Mode=ColorMode.Sdr;
+                worker.Connect(new[] { display });
+                Assert(worker.WaitIdle(2000),"SDR mode connected without blocking restoration");
+                worker.Set(game);
+                Assert(!worker.WaitIdle(80) && driver.writes==0,"defer the first curve after WCG until SDR settles");
+                worker.Reset();
+                Assert(worker.WaitIdle(1000) && driver.writes==0 && store.Empty,
+                    "focus loss cancels the pending SDR curve");
+                game.Active.effects=8;
+                worker.Set(game);
+                Assert(worker.WaitIdle(1000) && driver.saturation==30 && driver.writes==0,
+                    "saturation-only requests skip the SDR wait");
+                game.Active.effects=15;
+                worker.Set(game);
+                Assert(worker.WaitIdle(3500) && driver.writes==1 && driver.boosts==1 &&
+                    Output.Same(driver.ramp,Output.Curve(game.Active)),"apply the current SDR curve exactly once");
+                worker.Reset();
+                Assert(worker.WaitIdle(2000) && store.Empty,"restored after WCG to SDR transition");
+            }
+        }
+
         static void Switching(string scratch)
         {
+            var hdr=DisplayColor.Decode(2,0xf3,"HDR");
+            var wide=DisplayColor.Decode(1,0xd7,"WCG");
+            var sdr=DisplayColor.Decode(0,0x51);
+            Assert(hdr.Mode==ColorMode.Hdr && hdr.HdrSelected==true && hdr.WideSelected==true,
+                "active HDR takes priority over a stored WCG preference");
+            Assert(wide.Mode==ColorMode.Wide && wide.HdrSupported==true && wide.HdrSelected==false &&
+                wide.WideSupported==true && wide.WideSelected==true, "EV-0001 decodes WCG with HDR off");
+            Assert(sdr.Mode==ColorMode.Sdr && sdr.WideSelected==false && sdr.WideSupported==true &&
+                DisplayColor.Decode(5,0xf3).Mode==ColorMode.Unknown, "capability is not active mode");
+            Assert(wide.Merge(sdr).Mode==ColorMode.Unknown && wide.Merge(sdr).Flags==null &&
+                wide.Merge(DisplayColor.Decode(1,0x53)).WideSelected==null && wide.Merge(wide).Model==null &&
+                new DisplayColor(ColorMode.Unknown).HdrSelected==null, "no invented clone or legacy preferences");
+            var test=new Look { brightness=.52,contrast=.51,gamma=1.05,saturation=3,effects=15 };
+            var sample=test.Snapshot();
+            var mock=new Driver { Mode=ColorMode.Wide };
+            long tick=0;
+            int seen=-1;
+            using (var output=new Output("EV-0001", mock, new RecoveryStore(scratch+".acm",()=>true), _=>{},
+                now:()=>tick, readback:(request,mask)=>seen=mask))
+            {
+                output.Set(sample);
+                Assert(seen==8 && mock.writes==0 && mock.saturation==3,"ACM verifies only saturation");
+                mock.Mode=ColorMode.Sdr;
+                output.Set(sample);
+                Assert(seen==15 && mock.writes==1 && mock.boosts==1,"SDR verifies all requested effects independently");
+                mock.ramp=Output.Curve(new Look());
+                tick+=4100;
+                output.Maintain();
+                Assert(seen==8,"external calibration invalidates previous curve verification");
+                output.Reset();
+            }
+            Assert(sample.Matches(test) && !sample.Matches(new Look { effects=15 }), "verification follows preset identity");
+            test.saturation=5;
+            Assert(!sample.Matches(test), "editing a verified preset invalidates its readback");
             Assert(DisplayDriver.NvidiaTarget(63,0,50)==50 && DisplayDriver.NvidiaTarget(0,5,63)==5 &&
                 DisplayDriver.NvidiaTarget(20,30,20)==null && DisplayDriver.NvidiaTarget(20,0,0)==null,
                 "NVIDIA clamps to live range and rejects unusable limits");
@@ -500,7 +565,7 @@ namespace EasyVibrance
             var b = new Driver();
             int errors=0, capabilities=0;
             using (var worker = new DisplayWorker(store, (m,t,error)=>{ if (error) errors++; },
-                (m,v,mode)=>{ if (m!=first || (mode==ColorMode.Unknown && v==null)) capabilities++; },
+                (m,v,mode)=>{ if (m!=first || (mode.Mode==ColorMode.Unknown && v==null)) capabilities++; },
                 m=>m==first ? throw new IOException() : m==second ? a : b))
             {
                 worker.Connect(new[] { first, second, third });
@@ -560,6 +625,7 @@ namespace EasyVibrance
                 Assert(rejected,"invalid hardware target never falls back to primary: "+bad);
             }
             NvidiaSteps(scratch);
+            ReturnFromWide(scratch);
             Switching(scratch);
             SaturationChanges(scratch);
             FaultIsolation(scratch);

@@ -17,7 +17,7 @@ namespace EasyVibrance
         readonly Func<MonitorInfo, IDisplayDriver> open;
         readonly Func<long?> visiblePointer;
         readonly Action<MonitorInfo, string, bool> report;
-        readonly Action<MonitorInfo, string, ColorMode> capability;
+        readonly Action<MonitorInfo, string, DisplayColor> capability;
         Thread worker;
         MonitorInfo[] screens, reconnect;
         Dictionary<MonitorInfo, Look> pending;
@@ -31,7 +31,7 @@ namespace EasyVibrance
         internal event Action Restored;
         internal bool Suspended => suspended;
         internal DisplayWorker(RecoveryStore store, Action<MonitorInfo,string,bool> report,
-            Action<MonitorInfo,string,ColorMode> capability, Func<MonitorInfo,IDisplayDriver> open = null,
+            Action<MonitorInfo,string,DisplayColor> capability, Func<MonitorInfo,IDisplayDriver> open = null,
             Func<long?> visiblePointer = null)
         {
             this.store = store;
@@ -160,44 +160,81 @@ namespace EasyVibrance
             }
         }
 
+        // The first SDR ramp can read back correctly and still disappear while
+        // Windows finishes leaving wide color. Delay only the first request
+        // needing a curve on that output, never reassert a lost calibration.
+        // These fields are owned by the display thread.
+        HashSet<string> wide = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        readonly List<MonitorInfo> settling = new List<MonitorInfo>();
+        long settleUntil;
+
+        bool ReadyForCurves(Dictionary<MonitorInfo, Look> request)
+        {
+            if (settling.Count == 0) return true;
+            if (Stopwatch.GetTimestamp() < settleUntil)
+            {
+                bool needed = false;
+                foreach (var monitor in settling)
+                    if (((request[monitor]?.Mask ?? 0) & Look.CurveBits) != 0) { needed = true; break; }
+                if (!needed) return true;
+                if (!WaitUntil(settleUntil)) return false;
+            }
+            settling.Clear();
+            return true;
+        }
+
         void Rebuild(MonitorInfo[] devices, int epoch)
         {
             // Release stale handles without writing to reassigned DISPLAYn.
             // The new device handles recover only matching journal identities.
             group.Close(Array.Empty<MonitorInfo>());
+            var nextWide = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Stopwatch.GetTimestamp() < settleUntil)
+                foreach (var m in settling) wide.Add(m.Id);
+            settling.Clear();
             foreach (var m in devices)
             {
                 if (epoch != topology) return;
                 if (store.HasConflict(m))
                 {
-                    capability(m,null,ColorMode.Unknown);
+                    capability(m,null,default);
                     report(m,Locale.T(m.HasStableId ? "MirrorRecovery" : "UnidentifiedDisplay"),true);
                     continue;
                 }
                 IDisplayDriver driver = null;
                 string vendor;
-                ColorMode mode;
+                DisplayColor mode;
                 try
                 {
                     driver = open(m);
                     vendor = driver.Vendor;
-                    mode = driver.Mode;
+                    mode = driver is DisplayDriver ? DisplayMode.Inspect(m.Device) : new DisplayColor(driver.Mode);
                     group.Connect(m, new Output(m.Id, driver, store,
                         text => report(m, text, true), () => generation == running,
                         () => topology == epoch && !suspended,
-                        key => report(m, Locale.T(key), false), beforeNvidiaChange: WaitForInput));
+                        key => report(m, Locale.T(key), false), beforeNvidiaChange: WaitForInput,
+                        readback: (look, mask) => m.LastCheck = Tuple.Create(look, mask)));
                 }
                 catch (Exception e)
                 {
                     AppLog.Error("display.open", e);
                     try { driver?.Dispose(); }
                     catch (Exception close) { AppLog.Error("display.close", close); }
-                    capability(m, null, ColorMode.Unknown);
+                    capability(m, null, default);
                     report(m, Locale.T("DisplayError"), true);
                     continue;
                 }
+                if (m.HasStableId)
+                {
+                    if (mode.Mode == ColorMode.Wide) nextWide.Add(m.Id);
+                    if (mode.Mode == ColorMode.Sdr && wide.Contains(m.Id)) settling.Add(m);
+                }
                 capability(m, vendor, mode);
             }
+            wide = nextWide;
+            // In addition to the 400 ms topology debounce, give the SDR
+            // calibration time to settle. Reset and newer requests wake the gate.
+            settleUntil = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 1400 / 1000;
         }
 
         void Run()
@@ -237,7 +274,10 @@ namespace EasyVibrance
                         if (restore && epoch == topology) group.Reset();
                         if (running == generation)
                         {
-                            if (request != null) group.Apply(m => request[m]);
+                            if (request != null)
+                            {
+                                if (ReadyForCurves(request)) group.Apply(m => request[m]);
+                            }
                             else if (maintain && !restore) group.Maintain();
                             if (release && running==generation) store.ReleaseIdleWatcher();
                         }

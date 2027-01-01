@@ -15,44 +15,55 @@ namespace EasyVibrance
         MonitorInfo[] GuideDisplays() => monitors.Where(m=>modes.TryGetValue(m,out var mode) &&
             MonitorPlan.NeedsGuide(m,mode,data.Current)).OrderByDescending(m=>m.Primary).ToArray();
 
-        bool GuidePending => !preview && outputsReady && !guideSeen && !data.hideHdrGuide &&
-            !guideInline && monitors.Any(m=>modes.TryGetValue(m,out var mode) && MonitorPlan.NeedsGuide(m,mode,data.Current));
+        bool GuidePending => !preview && outputsReady && !guideSeen && !guideInline &&
+            (ColorGuideNeeded || (!data.hideHdrGuide && GuideDisplays().Length != 0));
+
+        void OpenDisplayGuide()
+        {
+            if (ColorGuideNeeded) OpenColorGuide();
+            else OpenGuide(GuideDisplays());
+        }
 
         static Visibility VisibleIf(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
 
         void ShowInlineGuide()
         {
             if (Root==null) return;
-            var targets=guideInline && !guideSeen && !data.hideHdrGuide && outputsReady
-                ? GuideDisplays() : null;
+            bool color = outputsReady && ColorGuideNeeded;
+            var targets=guideInline && !guideSeen && outputsReady && (color || !data.hideHdrGuide)
+                ? (color ? ColorTargets() : GuideDisplays()) : null;
             bool show=targets!=null && targets.Length>0;
             Btn("WelcomeHdr").Visibility=VisibleIf(show && data.Current==null);
             Find<DockPanel>("InlineGuide").Visibility=VisibleIf(show);
             Find<StackPanel>("TargetDetails").Visibility=VisibleIf(!show);
             if (!show) return;
-            string title=T("HdrInline",String.Join(", ",targets.Select(m=>m.Title)));
+            string title=color ? T("WideMode") : T("HdrInline",String.Join(", ",targets.Select(m=>m.Title)));
             Btn("WelcomeHdr").Content=title+"   /   "+T("HdrHow");
             Label("InlineTitle").Text=title;
-            Btn("InlineRead").ToolTip=title+" / "+T("HowHdr");
+            Btn("InlineRead").ToolTip=title+" / "+T(color ? "ColorStatus" : "HowHdr");
             System.Windows.Automation.AutomationProperties.SetName(Btn("InlineRead"),(string)Btn("InlineRead").ToolTip);
         }
 
         void SetupGuide()
         {
-            void Read() { if (!InDialog && outputsReady) OpenGuide(GuideDisplays()); }
+            void Read() { if (!InDialog && outputsReady) OpenDisplayGuide(); }
+            Click("ColorStatus", OpenColorGuide);
             Click("InlineRead",Read);
             Click("WelcomeHdr",Read);
             Click("InlineClose",()=>{ guideSeen=true; ShowInlineGuide(); });
-            Click("UndoHdr",RestoreGuide);
+            Click("UndoHdr",()=>RestoreGuide(undoOnly:true));
         }
 
-        void RestoreGuide()
+        bool mutedColor;
+        void RestoreGuide(bool undoOnly=false)
         {
-            data.hideHdrGuide=false;
+            bool hdr=data.hideHdrGuide, color=data.hideColorGuide;
+            if (!undoOnly || !mutedColor) data.hideHdrGuide=false;
+            if (!undoOnly || mutedColor) data.hideColorGuide=false;
             Save();
-            if (unsaved) { data.hideHdrGuide=true; return; }
+            if (unsaved) { data.hideHdrGuide=hdr; data.hideColorGuide=color; return; }
             Btn("UndoHdr").Visibility=Visibility.Collapsed;
-            if (Modal!=null) Btn("RestoreGuide").Visibility=Visibility.Collapsed;
+            if (Modal!=null) Btn("RestoreGuide").Visibility=VisibleIf(data.hideHdrGuide || data.hideColorGuide);
             Report(T("TipRestored"));
         }
 
@@ -61,9 +72,15 @@ namespace EasyVibrance
             bool mute=Switch("MuteHdr").IsChecked==true;
             if (mute)
             {
-                data.hideHdrGuide=true;
+                bool color=page==DialogPage.Color;
+                mutedColor=color;
+                if (color) data.hideColorGuide=true; else data.hideHdrGuide=true;
                 Save();
-                if (unsaved) { data.hideHdrGuide=false; return; }
+                if (unsaved)
+                {
+                    if (color) data.hideColorGuide=false; else data.hideHdrGuide=false;
+                    return;
+                }
             }
             CloseDialog();
             if (mute)
@@ -81,7 +98,7 @@ namespace EasyVibrance
             Open(T("NoticeHdr"),DialogPage.Hdr);
             string screens=String.Join(", ",targets.Select(m=>m.Title));
             if (targets.Length==1 && targets[0].Primary) screens+="   /   "+T("Primary");
-            Banner(true);
+            GuideBanner("NoticeHdr","KeepHdr");
             Label("NoticeKicker").ToolTip=Label("NoticeKicker").Text=screens;
             var color=Label("HdrColor");
             int supported=targets.Count(m=>vendors.TryGetValue(m,out var vendor) && vendor!=null);

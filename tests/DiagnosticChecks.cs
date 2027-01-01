@@ -238,7 +238,76 @@ namespace EasyVibrance
             Assert(Library.Open(path).hideHdrGuide && Btn("UndoHdr").IsVisible,"confirmation remembers guide preference");
             Btn("UndoHdr").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(!Library.Open(path).hideHdrGuide,"guide dismissal can be undone");
+            var look=data.Current.Active;
+            var prev=look.monitors;
+            var effects=look.effects;
+            bool oldColor=data.hideColorGuide;
+            look.monitors=new MonitorPlan();
+            look.effects=Look.AllBits;
+            monitors=new[] { screen };
+            outputsReady=true;
+            screen.Resolution="2560 × 1440";
+            screen.Color=DisplayColor.Decode(1,0xd7,"LG ULTRAGEAR");
+            screen.LastCheck=Tuple.Create(look.Snapshot(),8);
+            modes[screen]=ColorMode.Wide;
+            data.hideColorGuide=false;
+            data.hideHdrGuide=true;
+            guideSeen=guideInline=false;
+            DrawLooks();
+            shot("ready-acm-dashboard-"+code);
+            Assert(ColorGuideNeeded && limits[0].IsVisible && !limits[3].IsVisible && bars[0].IsEnabled &&
+                LastCheck(screen,look).Contains("1 / 4") && Detail(screen).Contains("ACM"),
+                "EV-0001 keeps sliders editable and reports partial results "+code);
+            OpenDisplayGuide();
+            shot("ready-acm-guide-"+code);
+            Assert(Label("ScreenSummary").Text==Locale.T("ColorVerified","1 / 4") &&
+                Label("GuideHeading").Text==Locale.T("AcmTitle"),"last verified count and ACM heading "+code);
+            Assert(page==DialogPage.Color && Btn("OpenDisplay").IsVisible && !Btn("HdrToggle").IsVisible &&
+                Find<StackPanel>("OutputCards").Children.Count==1 && Switch("MuteHdr").IsVisible,
+                "ACM guidance offers display settings independently of HDR "+code);
+            Switch("MuteHdr").IsChecked=true;
+            Btn("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!ColorGuideNeeded && Library.Open(path).hideColorGuide && data.hideHdrGuide,
+                "remember ACM dismissal separately "+code);
+            Btn("UndoHdr").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!data.hideColorGuide && data.hideHdrGuide,"undo preserves the earlier HDR preference "+code);
+            var other=new MonitorInfo { Number=2, Id="secondary", Device="other", Resolution="1920 × 1080" };
+            monitors=new[] { screen, other };
+            modes[other]=ColorMode.Sdr;
+            vendors[other]="NVIDIA";
+            look.monitors.mode=MonitorPlan.All;
+            ScreenLabel();
+            Assert(limits[0].Text==Locale.T("PartHeld") && limits[3].Text=="","mixed SDR and WCG status "+code);
+            OpenColorGuide();
+            Assert(Find<StackPanel>("OutputCards").Children.Count==2,"show both selected displays "+code);
+            if (code=="ko") shot("ready-acm-multiple-ko");
+            CloseDialog();
+            modes.Remove(other);
+            vendors.Remove(other);
+            monitors=new[] { screen };
+            look.monitors.mode=MonitorPlan.Primary;
+            screen.Color=DisplayColor.Decode(1,0x53);
+            Assert(!Detail(screen).Contains("ACM") && Detail(screen).Contains("WCG"),
+                "wide gamut without an enabled preference is not labelled ACM "+code);
+            screen.Color=default;
+            screen.LastCheck=null;
+            modes[screen]=ColorMode.Unknown;
+            ScreenLabel();
+            Btn("ColorStatus").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!Detail(screen).Contains("ACM") && Label("ColorSteps").Text==Locale.T("ModeRetry") &&
+                !Switch("MuteHdr").IsVisible, "unknown color is not labelled ACM "+code);
+            CloseDialog();
+            modes[screen]=ColorMode.Sdr;
+            ScreenLabel();
+            Assert(!limits[0].IsVisible,"SDR clears the hold indicator "+code);
+            look.monitors=prev;
+            look.effects=effects;
+            data.hideColorGuide=oldColor;
+            monitors=original;
+            modes.Remove(screen);
             vendors.Remove(screen);
+            outputsReady=wasReady;
+            DrawLooks();
             guideSeen=guideInline=false;
             data.hideHdrGuide=old;
             data.Write(path);

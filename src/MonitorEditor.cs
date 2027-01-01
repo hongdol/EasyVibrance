@@ -77,19 +77,22 @@ namespace EasyVibrance
             if (!modes.TryGetValue(m, out var mode)) return m.Description;
             string label;
             if (mode == ColorMode.Sdr) label = "SDR";
+            else if (mode == ColorMode.Wide) label = T(m.Color.WideSelected == true ? "AcmMode" : "WideMode");
             else if (mode != ColorMode.Hdr) label = T("UnknownMode");
             else if (!m.HasStableId) label = T("HdrIdentity");
             else if (editing) label = "HDR";
-            else label = T(data.Current.Active.monitors.Find(m.Id)?.hdrCompatibility == true ? "HdrTry" : "HdrBlocked");
-            return m.Description + "   /   " + (vendors[m] ?? T("NoSaturation")) + "   /   " + label;
+            else label = T(data.Current?.Active.monitors.Find(m.Id)?.hdrCompatibility == true ? "HdrTry" : "HdrBlocked");
+            string model = String.IsNullOrWhiteSpace(m.Color.Model) ? "" : m.Color.Model+"   /   ";
+            return m.Description + "   /   " + model + (vendors[m] ?? T("NoSaturation")) + "   /   " + label;
         }
 
-        void DisplayCapability(MonitorInfo m, string vendor, ColorMode mode)
+        void DisplayCapability(MonitorInfo m, string vendor, DisplayColor color)
         {
             Window.Dispatcher.BeginInvoke(new Action(() => {
                 if (disposed || !monitors.Contains(m)) return;
                 vendors[m] = vendor;
-                modes[m] = mode;
+                m.Color = color;
+                modes[m] = color.Mode;
                 outputsReady = modes.Count == monitors.Length;
                 if (outputsReady) QueueUpdatePrompt();
                 ScreenLabel();
@@ -112,7 +115,11 @@ namespace EasyVibrance
                     if (warning) warnings.Add(m); else warnings.Remove(m);
                 }
                 globalDisplayError=m==null ? line : null;
-                if (CanDraw) RenderDisplayStatus();
+                if (CanDraw)
+                {
+                    RenderDisplayStatus();
+                    if (Window.IsActive && outputsReady) ScreenLabel();
+                }
                 if (warning) Toast(line);
             }));
         }
@@ -149,7 +156,7 @@ namespace EasyVibrance
             ResolveLegacyDisplays();
             ConnectMonitors();
             TrackForeground(true);
-            if (InDialog && page==DialogPage.Hdr) CloseDialog();
+            if (InDialog && IsGuide) CloseDialog();
             if (editingMonitors)
             {
                 CloseDialog();
@@ -181,12 +188,14 @@ namespace EasyVibrance
                 ? String.Join("   /   ", targets.Select(m => m.Number + " → " + plan.Resolve(game,m).name)) : "";
             summary.ToolTip = Btn("Screen").ToolTip;
             Label("DeviceDetail").Visibility=VisibleIf(targets.Length>0);
-            Label("DeviceDetail").Text = targets.Length == 0 ? "" :
-                String.Join("    /    ", targets.Select(m => Detail(m).Replace(m.Title+"   /   ","")));
+            Label("DeviceDetail").Text = String.Join("\n", targets.OrderByDescending(m =>
+                modes.TryGetValue(m, out var mode) && (mode==ColorMode.Wide || mode==ColorMode.Unknown))
+                .Select(m => CompactDetail(m, targets.Length==1)));
             Label("DeviceDetail").ToolTip = Btn("Screen").ToolTip;
+            ShowColorStatus(game, targets);
             if (!outputsReady) return;
             // A preset can supply colors to other layouts even when its own screen is offline.
-            bool supported = monitors.Any(m => vendors[m] != null);
+            bool supported = monitors.Any(m => vendors[m] != null && m.HasStableId);
             rows[3].IsEnabled = supported;
             rows[3].Opacity = supported ? 1 : .5;
             rows[3].ToolTip = supported ? null : T("Unsupported");

@@ -26,9 +26,16 @@ namespace EasyVibrance
             effects = enabled ? Mask | (1 << index) : Mask & ~(1 << index);
         }
 
-        // Only scalar values cross the boundary to the display worker.
+        // Driver writes use only the captured scalar values.
         internal bool AllowHdr;
+        // Display worker snapshots retain the source identity only for the
+        // previous readback label. Never serialize it or use it for writes.
+        internal Look Source;
+        internal bool Matches(Look look) => Source == look && look != null && Mask == look.Mask &&
+            (!Uses(0) || brightness == look.brightness) && (!Uses(1) || contrast == look.contrast) &&
+            (!Uses(2) || gamma == look.gamma) && (!Uses(3) || saturation == look.saturation);
         internal Look Snapshot(bool allowHdr = false) => new Look {
+            Source = this,
             AllowHdr = allowHdr,
             effects = Mask, brightness = Uses(0) ? brightness : .5, contrast = Uses(1) ? contrast : .5,
             gamma = Uses(2) ? gamma : 1, saturation = Uses(3) ? saturation : 0
@@ -236,7 +243,7 @@ namespace EasyVibrance
         public string language = "ko";
         public bool autoApply = true, autoUpdates = true;
         public string deferredUpdate;
-        public bool hideHdrGuide;
+        public bool hideHdrGuide, hideColorGuide;
         public bool minimizeOnStart, hotkeys = true;
         public Dictionary<string,int> appKeys;
         [ScriptIgnore] public Game Current => games.Count == 0 ? null : games[selectedGame];

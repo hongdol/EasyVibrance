@@ -112,6 +112,7 @@ namespace EasyVibrance
                 Array.Clear(inputs,0,inputs.Length);
                 Array.Clear(bars,0,bars.Length);
                 Array.Clear(rows,0,rows.Length);
+                Array.Clear(limits,0,limits.Length);
                 Array.Clear(switches,0,switches.Length);
                 Root=null;
             }

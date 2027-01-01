@@ -20,6 +20,11 @@ namespace EasyVibrance
         }
 
         internal static readonly Change[] Entries = {
+            new Change("1.5.3","Fixed",
+                "색상 상태에서 자동 색 관리로 보류된 항목과 모니터별 마지막 적용 결과를 확인할 수 있습니다.",
+                "Color status shows controls paused by auto color management and the last verified result per display.",
+                "色の状態に、自動色管理で保留した項目と画面ごとの前回の適用結果を表示します。",
+                "В окне состояния цвета видны ограничения автоуправления цветом и результаты последней проверки каждого экрана."),
             new Change("1.5.3","Improved",
                 "Windows 포인터 자국이 켜져 있으면 --cursor-pacing 실행 시 NVIDIA 채도 전환 대기를 줄입니다.",
                 "With Windows pointer trails on, --cursor-pacing shortens the wait before NVIDIA saturation changes.",

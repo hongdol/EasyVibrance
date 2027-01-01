@@ -126,7 +126,7 @@
                       Width="20" Height="20" Margin="0,0,9,0" Stretch="Uniform"/>
                 <TextBlock x:Name="NoticeKicker" Foreground="#C5BAFF" FontWeight="SemiBold" MaxWidth="340" TextTrimming="CharacterEllipsis"/>
               </StackPanel>
-              <TextBlock Text="{DynamicResource Loc.NoticeHdr}" FontSize="29" FontWeight="Bold" Margin="0,9,0,0" TextWrapping="Wrap"/>
+              <TextBlock x:Name="GuideHeading" Text="{DynamicResource Loc.NoticeHdr}" FontSize="29" FontWeight="Bold" Margin="0,9,0,0" TextWrapping="Wrap"/>
             </StackPanel>
             <StackPanel x:Name="UpdateHeading">
               <TextBlock Text="{DynamicResource Loc.NoticeUpdate}" FontSize="27" FontWeight="Bold" TextWrapping="Wrap"/>
@@ -199,6 +199,16 @@
                 <TextBlock x:Name="TitleHint" Style="{DynamicResource inputHint}" Text="{DynamicResource Loc.AutomaticName}"/>
               </Grid>
             </DockPanel>
+          </StackPanel>
+          <StackPanel x:Name="ColorEditor" Visibility="Collapsed">
+            <StackPanel x:Name="OutputCards"/>
+            <Border x:Name="ColorHelp" Background="#161D2B" Padding="16,13" Margin="0,4,0,0" CornerRadius="12">
+              <StackPanel>
+                <TextBlock x:Name="ColorSteps" TextWrapping="Wrap" Foreground="#E4EAF9" FontSize="14" LineHeight="22"/>
+                <TextBlock x:Name="ColorImpact" Text="{DynamicResource Loc.ColorImpact}" Margin="0,7,0,0" TextWrapping="Wrap" Foreground="#FFCF8C" FontSize="13" LineHeight="19"/>
+                <Button x:Name="OpenDisplay" Content="{DynamicResource Loc.OpenDisplay}" HorizontalAlignment="Left" Height="36" Margin="0,12,0,0" Background="#303955"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
           <StackPanel x:Name="HdrEditor" Visibility="Collapsed">
             <DockPanel Margin="0,1,0,15">

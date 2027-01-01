@@ -412,6 +412,7 @@
           <DockPanel>
             <TextBlock Text="{DynamicResource Loc.Adjust}" Style="{StaticResource heading}" DockPanel.Dock="Left"/>
             <Button x:Name="Reset" Content="{DynamicResource Loc.Reset}" DockPanel.Dock="Right" Height="32"/>
+            <Button x:Name="ColorStatus" Content="{DynamicResource Loc.ColorStatus}" DockPanel.Dock="Right" Height="32" Margin="0,0,8,0" Background="#283143" Foreground="#BBCEEB"/>
             <TextBlock x:Name="ScreenSummary" TextWrapping="Wrap" MaxHeight="40" Style="{StaticResource sub}" TextTrimming="CharacterEllipsis" Margin="16,0"/>
           </DockPanel>
           <UniformGrid x:Name="Sliders" Grid.IsSharedSizeScope="True" Grid.Row="1" Rows="4" Columns="1"/>

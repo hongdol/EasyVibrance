@@ -39,6 +39,12 @@ Requires Windows x64 and .NET Framework 4.7.2 or later. The game list is empty o
 - If a game stutters when you move the pointer and switch NVIDIA saturation, exit the tray app and run `EasyVibrance.exe --cursor-pacing`. With the pointer visible, the app watches for movement for up to 220 ms. It can apply the change sooner if a gesture ends early. Continued movement can extend the wait to 400 ms. If the game hides the Windows pointer, the app can start the change sooner. Restart normally to turn it off.
 - **SDR gamma** — If gamma reverts after a few seconds, check your calibration software. With DisplayCAL Profile Loader, you can [add an exception](https://hub.displaycal.net/forums/topic/quick-question-about-profile-loader-exceptions/) for the game executable. The gray option pauses calibration loading while the game runs, including when you switch away. EasyVibrance leaves your calibration software settings untouched.
 
+## If only saturation changes with HDR off
+
+Open **Color status** to see the output mode and last verified count for each monitor. **Selected** counts settings in your preset. Paused controls remain editable.
+
+Wide gamut output can be active when Windows automatically manages color for apps. EasyVibrance then pauses brightness, contrast and gamma. Choose **Open Windows display settings**, select the affected display and check **Automatically manage color for apps** under Color profile. Changing this affects other apps. If you turn it off and standard SDR returns, the preset is reapplied for the focused game. If the mode is unknown, check display connections and duplication first.
+
 ## If only saturation changes in HDR
 
 With Windows HDR on, EasyVibrance skips **brightness, contrast and gamma** by default. **Saturation** works separately on displays supported by NVIDIA or AMD Radeon drivers. To preserve your gamma calibration, enable saturation alone.
@@ -56,7 +62,7 @@ If you see **HDR is on** when you open the app, check the monitor number at the 
   <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/hdr-guide-en.png" width="840" alt="EasyVibrance 1.5.0 — HDR guide for the primary monitor with setup instructions expanded">
 </p>
 
-To hide the guide, select **Don’t show again** and click **OK**. Closing the dialog with × leaves the preference unchanged. Click **Undo** immediately or use **Settings → Show HDR tips again** to restore the guide for the next launch.
+To hide the guide, select **Don’t show again** and click **OK**. Closing the dialog with × leaves the preference unchanged. Click **Undo** immediately or use **Settings → Show display tips again** to restore the guide for the next launch.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/hdr-en.png" width="840" alt="EasyVibrance 1.5.0 with HDR compatibility enabled only on the primary display for the Night preset">

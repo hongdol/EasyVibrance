@@ -11,6 +11,8 @@ namespace EasyVibrance
     {
         internal string Id, Device, Resolution;
         internal int Number, TargetCount;
+        internal DisplayColor Color;
+        internal volatile Tuple<Look,int> LastCheck;
         const string MirrorPrefix = "mirror|";
         internal bool Primary;
         internal bool HasStableId => !String.IsNullOrWhiteSpace(Id) &&
