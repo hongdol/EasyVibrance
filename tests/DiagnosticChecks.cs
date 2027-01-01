@@ -247,9 +247,10 @@ namespace EasyVibrance
             monitors=new[] { screen };
             outputsReady=true;
             screen.Resolution="2560 × 1440";
+            screen.TargetCount=1;
             screen.Color=DisplayColor.Decode(1,0xd7,"LG ULTRAGEAR");
             screen.LastCheck=Tuple.Create(look.Snapshot(),8);
-            modes[screen]=ColorMode.Wide;
+            modes[screen]=screen.Color.Mode;
             data.hideColorGuide=false;
             data.hideHdrGuide=true;
             guideSeen=guideInline=false;
@@ -280,6 +281,27 @@ namespace EasyVibrance
                 "remember ACM dismissal separately "+code);
             Btn("UndoHdr").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(!data.hideColorGuide && data.hideHdrGuide,"undo preserves the earlier HDR preference "+code);
+            OpenColorGuide();
+            Btn("ConfigureAcm").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var card=(Border)Find<StackPanel>("MonitorRows").Children[0];
+            var trial=(CheckBox)((Grid)((Grid)card.Child).Children[4]).Children[1];
+            Assert(trial.IsChecked==false && page==DialogPage.Monitor,"ACM is opt-in "+code);
+            trial.IsChecked=true;
+            trial.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            shot("ready-acm-option-"+code);
+            Btn("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(Library.Open(path).Current.Active.monitors.Find(screen.Id).acmCompatibility &&
+                !ColorGuideNeeded && !limits[0].IsVisible,"save ACM only for this display "+code);
+            screen.LastCheck=Tuple.Create(look.Snapshot(allowAcm:true),15);
+            ScreenLabel();
+            Assert(VerifiedCount(screen,look)=="4 / 4" && !HoldsCurve(screen),"confirmed ACM controls "+code);
+            shot("ready-acm-active-"+code);
+            screen.LastCheck=Tuple.Create(look.Snapshot(allowAcm:true),8);
+            ScreenLabel();
+            Assert(HoldsCurve(screen) && Detail(screen).Contains(Locale.T("AcmStopped")),
+                "lost ACM ramp is visible even when saturation succeeds "+code);
+            look.monitors=new MonitorPlan();
+            screen.LastCheck=Tuple.Create(look.Snapshot(),8);
             var other=new MonitorInfo { Number=2, Id="secondary", Device="other", Resolution="1920 × 1080" };
             monitors=new[] { screen, other };
             modes[other]=ColorMode.Sdr;
@@ -296,6 +318,7 @@ namespace EasyVibrance
             monitors=new[] { screen };
             look.monitors.mode=MonitorPlan.Primary;
             screen.Color=DisplayColor.Decode(1,0x53);
+            modes[screen]=screen.Color.Mode;
             Assert(!Detail(screen).Contains("ACM") && Detail(screen).Contains("WCG"),
                 "wide gamut without an enabled preference is not labelled ACM "+code);
             screen.Color=default;

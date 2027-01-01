@@ -74,7 +74,7 @@ namespace EasyVibrance
         }
 
         public bool WriteGamma(ushort[] values, ColorMode expected) =>
-            (expected == ColorMode.Sdr || expected == ColorMode.Hdr) &&
+            (expected == ColorMode.Sdr || expected.IsExperimental()) &&
             values?.Length == 768 && Mode == expected && Transfer(values, false);
 
         public int? ReadSaturation()

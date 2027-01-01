@@ -60,7 +60,7 @@ namespace EasyVibrance
                     var old = plan.Find(monitor.Device);
                     if (old == null || plan.Find(monitor.Id) != null) continue;
                     // A reused DISPLAYn is not proof of consent for the new hardware.
-                    old.hdrCompatibility = false;
+                    old.hdrCompatibility = old.acmCompatibility = false;
                     old.id = monitor.Id;
                     old.label = monitor.StoredLabel;
                 }
@@ -77,7 +77,7 @@ namespace EasyVibrance
             if (!modes.TryGetValue(m, out var mode)) return m.Description;
             string label;
             if (mode == ColorMode.Sdr) label = "SDR";
-            else if (mode == ColorMode.Wide) label = T(m.Color.WideSelected == true ? "AcmMode" : "WideMode");
+            else if (mode.IsWide()) label = WideLabel(m,mode,editing);
             else if (mode != ColorMode.Hdr) label = T("UnknownMode");
             else if (!m.HasStableId) label = T("HdrIdentity");
             else if (editing) label = "HDR";
@@ -189,7 +189,7 @@ namespace EasyVibrance
             summary.ToolTip = Btn("Screen").ToolTip;
             Label("DeviceDetail").Visibility=VisibleIf(targets.Length>0);
             Label("DeviceDetail").Text = String.Join("\n", targets.OrderByDescending(m =>
-                modes.TryGetValue(m, out var mode) && (mode==ColorMode.Wide || mode==ColorMode.Unknown))
+                modes.TryGetValue(m, out var mode) && (mode.IsWide() || mode==ColorMode.Unknown))
                 .Select(m => CompactDetail(m, targets.Length==1)));
             Label("DeviceDetail").ToolTip = Btn("Screen").ToolTip;
             ShowColorStatus(game, targets);
@@ -256,7 +256,7 @@ namespace EasyVibrance
                 if (draft.mode==MonitorPlan.Primary)
                     foreach (var rule in draft.screens) rule.preset=null;
                 draft.screens.RemoveAll(r=>draft.mode==MonitorPlan.Selected ? !selected.Contains(r.id) :
-                    (r.preset==null && !r.hdrCompatibility));
+                    (r.preset==null && !r.Experimental));
                 look.monitors=draft;
             };
         }
@@ -320,36 +320,46 @@ namespace EasyVibrance
             var toggle=new CheckBox { IsChecked=selected.Contains(rule.id),HorizontalAlignment=HorizontalAlignment.Right,
                 Visibility=manual ? Visibility.Visible : Visibility.Collapsed };
             AutomationProperties.SetName(toggle,detail);
-            bool hdrAvailable=monitor!=null && modes.TryGetValue(monitor,out var detected) && detected==ColorMode.Hdr;
-            Grid hdr=null;
-            if (monitor != null && !monitor.HasStableId) rule.hdrCompatibility=false;
-            if ((hdrAvailable && monitor.HasStableId) || rule.hdrCompatibility)
+            ColorMode detected=ColorMode.Unknown;
+            if (monitor != null)
             {
+                modes.TryGetValue(monitor,out detected);
+                if (!monitor.HasStableId) rule.hdrCompatibility=false;
+                if (!monitor.SinglePanel) rule.acmCompatibility=false;
+            }
+            var options=new List<Grid>();
+            void AddTrial(string prefix, bool allowed, Action<bool> save)
+            {
+                if (options.Count==0) row.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
                 row.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
-                row.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
-                hdr=Columns(Double.NaN,0,58);
-                Grid.SetRow(hdr,1);
-                Grid.SetColumnSpan(hdr,4);
-                hdr.Margin=new Thickness(0,10,0,2);
+                var option=Columns(Double.NaN,0,58);
+                options.Add(option);
+                Grid.SetRow(option,options.Count);
+                Grid.SetColumnSpan(option,4);
+                option.Margin=new Thickness(0,10,0,2);
                 var message=new StackPanel();
-                var label=Text(T("HdrTry"),14,"#FFCA82");
+                var label=Text(T(prefix+"Try"),14,"#FFCA82");
                 label.FontWeight=FontWeights.SemiBold;
-                var hint=Text(T("HdrHint"),13,"#B1BDD6");
+                var hint=Text(T(prefix+"Hint"),13,"#B1BDD6");
                 hint.TextWrapping=TextWrapping.Wrap;
                 hint.LineHeight=19;
                 hint.Margin=new Thickness(0,3,0,0);
                 message.Children.Add(label);
                 message.Children.Add(hint);
-                var trial=new CheckBox { IsChecked=rule.hdrCompatibility,HorizontalAlignment=HorizontalAlignment.Right };
+                var trial=new CheckBox { IsChecked=allowed,HorizontalAlignment=HorizontalAlignment.Right };
                 AutomationProperties.SetName(trial,title+" / "+label.Text);
                 AutomationProperties.SetHelpText(trial,hint.Text);
-                trial.Click+=(s,e)=>rule.hdrCompatibility=trial.IsChecked==true;
-                Put(hdr,message,trial);
+                trial.Click+=(s,e)=>save(trial.IsChecked==true);
+                Put(option,message,trial);
             }
+            if ((detected==ColorMode.Hdr && monitor.HasStableId) || rule.hdrCompatibility)
+                AddTrial("Hdr",rule.hdrCompatibility,on=>rule.hdrCompatibility=on);
+            if ((detected==ColorMode.Acm && monitor.SinglePanel) || rule.acmCompatibility)
+                AddTrial("Acm",rule.acmCompatibility,on=>rule.acmCompatibility=on);
             void Refresh()
             {
                 bool enabled=primary ? monitor.Primary : !manual || selected.Contains(rule.id);
-                if (hdr!=null) hdr.Visibility=enabled ? Visibility.Visible : Visibility.Collapsed;
+                foreach (var option in options) option.Visibility=VisibleIf(enabled);
                 bool choose=enabled && !primary;
                 source.Visibility=choose ? Visibility.Visible : Visibility.Collapsed;
                 fixedValue.Visibility=VisibleIf(!choose && !manual);
@@ -367,7 +377,7 @@ namespace EasyVibrance
             };
             Refresh();
             Put(row,icon,meta,slot,toggle);
-            if (hdr!=null) row.Children.Add(hdr);
+            foreach (var option in options) row.Children.Add(option);
             return card;
         }
     }

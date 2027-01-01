@@ -17,6 +17,7 @@ namespace EasyVibrance
         internal bool Primary;
         internal bool HasStableId => !String.IsNullOrWhiteSpace(Id) &&
             !String.Equals(Id, Device, StringComparison.OrdinalIgnoreCase);
+        internal bool SinglePanel => HasStableId && TargetCount==1;
         internal string StoredLabel => Device + " / " + Resolution;
         internal string Title => T("Monitor", Number);
         internal string Description => Title + "   /   " + Resolution +

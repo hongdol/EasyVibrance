@@ -20,6 +20,11 @@ namespace EasyVibrance
         }
 
         internal static readonly Change[] Entries = {
+            new Change("1.5.3","Improved",
+                "대상 모니터에서 ACM 호환 모드를 켜면 자동 색 관리를 유지한 채 밝기, 대비, 감마를 조절할 수 있습니다.",
+                "Try ACM compatibility for the target display to adjust brightness, contrast and gamma with auto color management on.",
+                "対象の画面で ACM 互換モードを有効にすると、自動色管理を維持したまま明るさ、コントラスト、ガンマを調整できます。",
+                "Режим совместимости с ACM позволяет менять яркость, контраст и гамму, не отключая автоуправление цветом."),
             new Change("1.5.3","Fixed",
                 "색상 상태에서 자동 색 관리로 보류된 항목과 모니터별 마지막 적용 결과를 확인할 수 있습니다.",
                 "Color status shows controls paused by auto color management and the last verified result per display.",

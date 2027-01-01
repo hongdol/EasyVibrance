@@ -119,9 +119,10 @@ namespace EasyVibrance
                 live.Reset();
                 Assert(store.Empty && driver.ramp.SequenceEqual(external),"retry with readable data recovers the new baseline");
             }
-            preset.monitors.screens.Add(new MonitorRule { id="panel",hdrCompatibility=true });
+            preset.monitors.screens.Add(new MonitorRule { id="panel",hdrCompatibility=true,acmCompatibility=true });
             var copy=new Game().PlanCopy(game,preset,"other")[0];
-            Assert(!copy.monitors.screens[0].hdrCompatibility && preset.monitors.screens[0].hdrCompatibility &&
+            Assert(!copy.monitors.screens[0].Experimental && preset.monitors.screens[0].acmCompatibility &&
+                preset.monitors.screens[0].hdrCompatibility &&
                 preset.Duplicate("local",System.Windows.Forms.Keys.None).monitors.screens[0].hdrCompatibility,
                 "HDR opt-in belongs to the original game");
         }

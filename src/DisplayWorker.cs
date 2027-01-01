@@ -226,7 +226,7 @@ namespace EasyVibrance
                 }
                 if (m.HasStableId)
                 {
-                    if (mode.Mode == ColorMode.Wide) nextWide.Add(m.Id);
+                    if (mode.Mode.IsWide()) nextWide.Add(m.Id);
                     if (mode.Mode == ColorMode.Sdr && wide.Contains(m.Id)) settling.Add(m);
                 }
                 capability(m, vendor, mode);

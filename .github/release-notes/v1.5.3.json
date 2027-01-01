@@ -1,7 +1,9 @@
 {
   "en": [
-    "Faster NVIDIA saturation hotkeys when Windows pointer trails are enabled.",
+    "Optional ACM compatibility and faster NVIDIA saturation hotkeys.",
     "",
+    "- **ACM compatibility** Enable it per preset and display to try brightness, contrast and gamma with Windows auto color management on.",
+    "  If another loader changes gamma, EasyVibrance stops adjusting the curve. Check game exceptions in your calibration software.",
     "- **Color status** Check why only saturation changes with HDR off.",
     "  See the last verified count per display and open Windows display settings.",
     "- **Optional mode** Run EasyVibrance.exe with --cursor-pacing to use this improvement.",
@@ -9,8 +11,10 @@
     "- **Late movement** With trails off, the same option waits up to 15 ms longer after late pointer movement to avoid a write during a short pause."
   ],
   "ko": [
-    "Windows에서 포인터 자국 표시를 켜면 NVIDIA 채도 단축키의 대기 시간이 줄어듭니다.",
+    "자동 색 관리(ACM) 호환 모드를 추가하고 NVIDIA 채도 단축키를 개선했습니다.",
     "",
+    "- **ACM 호환 모드** 자동 색 관리를 유지하면서 밝기, 대비, 감마를 사용하려면 대상 모니터에서 실험 옵션을 켜세요.",
+    "  다른 프로그램이 감마를 바꾸면 곡선 적용을 중단합니다. 보정 프로그램의 게임 예외를 확인하세요.",
     "- **색상 상태** HDR이 꺼져 있어도 채도만 바뀌는 이유를 안내합니다.",
     "  모니터별 마지막 적용 결과를 확인하고 Windows 디스플레이 설정을 열 수 있습니다.",
     "- **선택 옵션** EasyVibrance.exe를 --cursor-pacing 옵션으로 실행할 때 적용됩니다.",
@@ -18,8 +22,10 @@
     "- **늦은 입력** 같은 옵션에서 자국 표시가 꺼져 있으면 늦게 감지한 이동 후 최대 15ms 더 기다립니다. 이동 중 잠깐 멈출 때 채도 적용과 다음 움직임이 겹치는 문제를 줄입니다."
   ],
   "ja": [
-    "Windows のポインターの軌跡が有効な場合、NVIDIA の彩度変更の待機時間を短縮します。",
+    "自動色管理 (ACM) 互換モードを追加し、NVIDIA の彩度変更を改善しました。",
     "",
+    "- **ACM 互換モード** 自動色管理を維持して明るさ、コントラスト、ガンマを調整するには、対象の画面で試験機能を有効にします。",
+    "  外部からガンマを変更すると調整を停止します。補正ソフトでゲームの例外を確認してください。",
     "- **色の状態** HDR がオフでも彩度しか変わらない原因を案内します。",
     "  画面ごとの前回の適用結果を確認し、Windows のディスプレイ設定を開けます。",
     "- **オプション** EasyVibrance.exe を --cursor-pacing 付きで起動すると適用されます。",
@@ -27,8 +33,10 @@
     "- **遅い入力** 軌跡が無効なときは、同じオプションで遅れて検出した移動後に最大 15ms 長く待ち、短い停止中の彩度変更を抑えます。"
   ],
   "ru": [
-    "Если в Windows включён след указателя, горячие клавиши быстрее меняют насыщенность NVIDIA.",
+    "Добавлен режим совместимости с ACM и ускорены горячие клавиши насыщенности NVIDIA.",
     "",
+    "- **Совместимость с ACM** Включите экспериментальный режим для нужного дисплея, чтобы менять яркость, контраст и гамму без отключения автоуправления цветом.",
+    "  При внешнем изменении гаммы коррекция прекращается. Проверьте исключения для игры в программе калибровки.",
     "- **Состояние цвета** Узнайте, почему при выключенном HDR меняется только насыщенность.",
     "  Проверьте результат для каждого монитора и откройте параметры дисплея Windows.",
     "- **Дополнительный режим** Запустите EasyVibrance.exe с параметром --cursor-pacing.",

@@ -33,6 +33,11 @@ namespace EasyVibrance
             Click("NoticeClose",CloseDialog);
             Click("RestoreGuide",()=>RestoreGuide());
             Click("OpenDisplay",OpenDisplaySettings);
+            Click("ConfigureAcm",()=>{
+                if (data.Current==null || !outputsReady) return;
+                CloseDialog();
+                Screens();
+            });
             Click("HdrToggle",()=>SetSteps(Find<StackPanel>("HdrSteps").Visibility!=Visibility.Visible));
             Click("BrowseHistory",ToggleHistory);
             Click("EditorClose", CloseDialog);

@@ -9,7 +9,8 @@ namespace EasyVibrance
     public sealed class MonitorRule
     {
         public string id, label, preset;
-        public bool hdrCompatibility;
+        public bool hdrCompatibility, acmCompatibility;
+        internal bool Experimental => hdrCompatibility || acmCompatibility;
         internal MonitorRule Copy() => (MonitorRule)MemberwiseClone();
     }
 
@@ -56,7 +57,7 @@ namespace EasyVibrance
         {
             if (mode == Primary) return;
             var rule = Find(monitor.Id);
-            if (mode == All && presetName == null && rule?.hdrCompatibility != true)
+            if (mode == All && presetName == null && rule?.Experimental != true)
             {
                 screens.Remove(rule);
                 return;
@@ -83,7 +84,8 @@ namespace EasyVibrance
         internal Look ForOutput(Game game, MonitorInfo monitor)
         {
             var rule = Find(monitor.Id);
-            return Resolve(game, monitor, rule)?.Snapshot(monitor.HasStableId && rule?.hdrCompatibility == true);
+            return Resolve(game, monitor, rule)?.Snapshot(monitor.HasStableId && rule?.hdrCompatibility == true,
+                monitor.SinglePanel && rule?.acmCompatibility == true);
         }
 
         internal Look Resolve(Game game, MonitorInfo monitor) => Resolve(game, monitor, Find(monitor.Id));

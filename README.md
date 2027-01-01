@@ -43,7 +43,9 @@ Requires Windows x64 and .NET Framework 4.7.2 or later. The game list is empty o
 
 Open **Color status** to see the output mode and last verified count for each monitor. **Selected** counts settings in your preset. Paused controls remain editable.
 
-Wide gamut output can be active when Windows automatically manages color for apps. EasyVibrance then pauses brightness, contrast and gamma. Choose **Open Windows display settings**, select the affected display and check **Automatically manage color for apps** under Color profile. Changing this affects other apps. If you turn it off and standard SDR returns, the preset is reapplied for the focused game. If the mode is unknown, check display connections and duplication first.
+Windows may manage color even when HDR is off. To try brightness, contrast and gamma without turning off automatic color management, open **Color status → Configure ACM**, enable **ACM compatibility (experimental)** for the target display and save. The option is off by default. Enable it separately per preset on a single identified display reporting active ACM. HDR permission is separate.
+
+EasyVibrance reads the curve back and stops adjusting it for the session if another calibration takes over. Exit the game, check its exception in DisplayCAL or your calibration software, and relaunch. EasyVibrance does not change those settings. Check the visible result on your display. If recovery is pending, reconnect the original display in the same color mode.
 
 ## If only saturation changes in HDR
 

@@ -464,7 +464,7 @@ namespace EasyVibrance
             var sdr=DisplayColor.Decode(0,0x51);
             Assert(hdr.Mode==ColorMode.Hdr && hdr.HdrSelected==true && hdr.WideSelected==true,
                 "active HDR takes priority over a stored WCG preference");
-            Assert(wide.Mode==ColorMode.Wide && wide.HdrSupported==true && wide.HdrSelected==false &&
+            Assert(wide.Mode==ColorMode.Acm && wide.HdrSupported==true && wide.HdrSelected==false &&
                 wide.WideSupported==true && wide.WideSelected==true, "EV-0001 decodes WCG with HDR off");
             Assert(sdr.Mode==ColorMode.Sdr && sdr.WideSelected==false && sdr.WideSupported==true &&
                 DisplayColor.Decode(5,0xf3).Mode==ColorMode.Unknown, "capability is not active mode");
@@ -473,7 +473,7 @@ namespace EasyVibrance
                 new DisplayColor(ColorMode.Unknown).HdrSelected==null, "no invented clone or legacy preferences");
             var test=new Look { brightness=.52,contrast=.51,gamma=1.05,saturation=3,effects=15 };
             var sample=test.Snapshot();
-            var mock=new Driver { Mode=ColorMode.Wide };
+            var mock=new Driver { Mode=ColorMode.Acm };
             long tick=0;
             int seen=-1;
             using (var output=new Output("EV-0001", mock, new RecoveryStore(scratch+".acm",()=>true), _=>{},
@@ -626,6 +626,7 @@ namespace EasyVibrance
             }
             NvidiaSteps(scratch);
             ReturnFromWide(scratch);
+            AcmChecks.Run(scratch);
             Switching(scratch);
             SaturationChanges(scratch);
             FaultIsolation(scratch);

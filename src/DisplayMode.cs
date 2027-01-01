@@ -3,7 +3,13 @@ using System.Runtime.InteropServices;
 
 namespace EasyVibrance
 {
-    internal enum ColorMode { Unknown, Sdr, Hdr, Wide }
+    internal enum ColorMode { Unknown, Sdr, Hdr, Wide, Acm }
+
+    internal static class ColorModes
+    {
+        internal static bool IsWide(this ColorMode mode) => mode==ColorMode.Wide || mode==ColorMode.Acm;
+        internal static bool IsExperimental(this ColorMode mode) => mode==ColorMode.Hdr || mode==ColorMode.Acm;
+    }
 
     // User choices and the mode currently driving the screen can differ.
     internal readonly struct DisplayColor
@@ -25,13 +31,21 @@ namespace EasyVibrance
         internal bool? WideSelected => Bit(0x80);
         bool? Bit(uint bit) => Flags.HasValue ? (Flags.Value & bit) != 0 : (bool?)null;
 
-        internal static DisplayColor Decode(uint mode, uint flags, string model = null) =>
-            new DisplayColor(mode == 0 ? ColorMode.Sdr : mode == 1 ? ColorMode.Wide :
+        internal static DisplayColor Decode(uint mode, uint flags, string model = null)
+        {
+            // DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2. An enabled preference
+            // alone does not establish the active mode. Respect policy limits.
+            const uint active = 2, policy = 8, wideSupported = 64, wideEnabled = 128;
+            const uint required = active | wideSupported | wideEnabled;
+            bool acm = (flags & (required | policy)) == required;
+            return new DisplayColor(mode == 0 ? ColorMode.Sdr : mode == 1 ? (acm ? ColorMode.Acm : ColorMode.Wide) :
                 mode == 2 ? ColorMode.Hdr : ColorMode.Unknown, flags, model);
+        }
 
         // No per-target preference or name can describe a mixed clone set.
         internal DisplayColor Merge(DisplayColor next) =>
-            new DisplayColor(DisplayMode.Combine(Mode, next.Mode), Flags == next.Flags ? Flags : null);
+            new DisplayColor(Mode==ColorMode.Acm && next.Mode==ColorMode.Acm ? ColorMode.Wide :
+                DisplayMode.Combine(Mode, next.Mode), Flags == next.Flags ? Flags : null);
     }
 
     // Query the *output*, not the adapter doing 3D rendering. A cloned source

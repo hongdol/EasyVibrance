@@ -78,7 +78,7 @@ namespace EasyVibrance
             Btn("EditorSubmit").Content=T(other ? "CopyText" : "Duplicate");
             Label("PreviewKey").Text=KeyChord.Label(target.NextPresetKey());
             int extras=other ? target.PlanCopy(data.Current,copyOriginal,next).Count-1 : 0;
-            bool resetHdr=other && copyOriginal.monitors.screens.Any(r=>r.hdrCompatibility);
+            bool resetHdr=other && copyOriginal.monitors.screens.Any(r=>r.Experimental);
             string notice=extras>0 ? T("CopyLinked",extras) : "";
             if (resetHdr) notice=(notice+" "+T("CopyHdrOff")).Trim();
             Label("PresetHint").Text=notice;

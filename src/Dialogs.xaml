@@ -206,7 +206,10 @@
               <StackPanel>
                 <TextBlock x:Name="ColorSteps" TextWrapping="Wrap" Foreground="#E4EAF9" FontSize="14" LineHeight="22"/>
                 <TextBlock x:Name="ColorImpact" Text="{DynamicResource Loc.ColorImpact}" Margin="0,7,0,0" TextWrapping="Wrap" Foreground="#FFCF8C" FontSize="13" LineHeight="19"/>
-                <Button x:Name="OpenDisplay" Content="{DynamicResource Loc.OpenDisplay}" HorizontalAlignment="Left" Height="36" Margin="0,12,0,0" Background="#303955"/>
+                <WrapPanel Margin="0,12,0,0">
+                  <Button x:Name="ConfigureAcm" Content="{DynamicResource Loc.ConfigureAcm}" Style="{DynamicResource primary}" Margin="0,0,8,4" Height="36"/>
+                  <Button x:Name="OpenDisplay" Content="{DynamicResource Loc.OpenDisplay}" Margin="0,0,0,4" Height="36" Background="#303955"/>
+                </WrapPanel>
               </StackPanel>
             </Border>
           </StackPanel>

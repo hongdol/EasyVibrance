@@ -27,16 +27,16 @@ namespace EasyVibrance
         }
 
         // Driver writes use only the captured scalar values.
-        internal bool AllowHdr;
+        internal bool AllowHdr, AllowAcm;
         // Display worker snapshots retain the source identity only for the
         // previous readback label. Never serialize it or use it for writes.
         internal Look Source;
         internal bool Matches(Look look) => Source == look && look != null && Mask == look.Mask &&
             (!Uses(0) || brightness == look.brightness) && (!Uses(1) || contrast == look.contrast) &&
             (!Uses(2) || gamma == look.gamma) && (!Uses(3) || saturation == look.saturation);
-        internal Look Snapshot(bool allowHdr = false) => new Look {
+        internal Look Snapshot(bool allowHdr = false, bool allowAcm = false) => new Look {
             Source = this,
-            AllowHdr = allowHdr,
+            AllowHdr = allowHdr, AllowAcm = allowAcm,
             effects = Mask, brightness = Uses(0) ? brightness : .5, contrast = Uses(1) ? contrast : .5,
             gamma = Uses(2) ? gamma : 1, saturation = Uses(3) ? saturation : 0
         };
@@ -164,8 +164,8 @@ namespace EasyVibrance
             var borrowed=new Dictionary<Look,string>();
             foreach (var rule in copy.monitors.screens)
             {
-                // Borrow the layout, never opt a different game into experimental HDR.
-                rule.hdrCompatibility=false;
+                // Borrow the layout without opting another game into experimental modes.
+                rule.hdrCompatibility=rule.acmCompatibility=false;
                 if (rule.preset==null) continue;
                 var colors=source.presets.Find(p=>String.Equals(p.name,rule.preset,StringComparison.OrdinalIgnoreCase));
                 if (colors==null || colors==original) { rule.preset=null; continue; }

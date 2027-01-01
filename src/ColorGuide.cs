@@ -15,7 +15,7 @@ namespace EasyVibrance
             data.Current.Active.monitors.Resolve(data.Current, m) != null).ToArray();
 
         bool ColorGuideNeeded => !data.hideColorGuide && ColorTargets().Any(m =>
-            modes.TryGetValue(m, out var mode) && mode == ColorMode.Wide &&
+            modes.TryGetValue(m, out var mode) && mode.IsWide() && HoldsCurve(m) &&
             (data.Current == null || (data.Current.Active.monitors.Resolve(data.Current,m).Mask & Look.CurveBits) != 0));
 
         bool checkingColor;
@@ -41,18 +41,36 @@ namespace EasyVibrance
         bool HoldsCurve(MonitorInfo m)
         {
             if (!m.HasStableId || !modes.TryGetValue(m, out var mode)) return true;
-            return mode != ColorMode.Sdr && (mode != ColorMode.Hdr ||
-                data.Current?.Active.monitors.Find(m.Id)?.hdrCompatibility != true);
+            var rule=data.Current?.Active.monitors.Find(m.Id);
+            if (mode==ColorMode.Acm)
+                return !m.SinglePanel || rule?.acmCompatibility!=true || AcmMismatch(m);
+            return mode != ColorMode.Sdr && (mode != ColorMode.Hdr || rule?.hdrCompatibility != true);
+        }
+
+        bool AcmMismatch(MonitorInfo m)
+        {
+            var look=data.Current?.Active.monitors.Resolve(data.Current,m);
+            var check=m.LastCheck;
+            return look!=null && (look.Mask & Look.CurveBits)!=0 && check!=null &&
+                check.Item1.AllowAcm && check.Item1.Matches(look) && (check.Item2 & Look.CurveBits)==0;
+        }
+
+        string WideLabel(MonitorInfo m,ColorMode mode,bool editing=false)
+        {
+            if (mode!=ColorMode.Acm || !m.SinglePanel) return T("WideMode");
+            if (editing) return "ACM";
+            if (data.Current?.Active.monitors.Find(m.Id)?.acmCompatibility!=true) return T("AcmMode");
+            return T(AcmMismatch(m) ? "AcmStopped" : "AcmTry");
         }
 
         string CompactDetail(MonitorInfo m, bool single)
         {
             if (!modes.TryGetValue(m, out var mode)) return m.Description;
-            if (mode != ColorMode.Wide && mode != ColorMode.Unknown)
+            if (!mode.IsWide() && mode != ColorMode.Unknown)
                 return single ? Detail(m).Substring(m.Title.Length).TrimStart(' ','/') :
                     m.Title+"  ·  "+(mode==ColorMode.Hdr ? "HDR" : "SDR");
             string status = mode==ColorMode.Unknown ? T("UnknownMode") :
-                T(m.Color.WideSelected==true ? "AcmMode" : "WideMode");
+                WideLabel(m,mode);
             return single ? (String.IsNullOrWhiteSpace(m.Color.Model) ? m.Title : m.Color.Model)+
                 "  ·  "+m.Resolution+(vendors[m]==null ? "" : "  ·  "+vendors[m])+"\n"+status : m.Title+"  ·  "+status;
         }
@@ -104,6 +122,7 @@ namespace EasyVibrance
         {
             var check=m.LastCheck;
             if (check==null || !check.Item1.Matches(look) || look.Mask==0 ||
+                check.Item1.AllowAcm != (m.SinglePanel && data.Current.Active.monitors.Find(m.Id)?.acmCompatibility==true) ||
                 check.Item1.AllowHdr != (m.HasStableId && data.Current.Active.monitors.Find(m.Id)?.hdrCompatibility==true))
                 return null;
             return CountBits(check.Item2)+" / "+CountBits(look.Mask);
@@ -146,7 +165,7 @@ namespace EasyVibrance
                 ModeFlags("WCG",c.WideSupported,c.WideSelected) };
             box.Children.Add(ColorLine(String.Join("   /   ",meta.Where(s=>!String.IsNullOrWhiteSpace(s))),"#ACBDD5"));
             bool blocked=HoldsCurve(m);
-            string curve=modes[m]==ColorMode.Wide ? T(c.WideSelected==true ? "AcmMode" : "WideMode") :
+            string curve=modes[m].IsWide() ? WideLabel(m,modes[m]) :
                 modes[m]==ColorMode.Unknown ? T("UnknownMode") :
                 blocked ? T("HdrBlocked") : (modes[m]==ColorMode.Hdr ? T("HdrTry") : "SDR");
             if (!m.HasStableId) curve=T("UnidentifiedDisplay");
@@ -162,7 +181,7 @@ namespace EasyVibrance
         {
             var cards=Find<StackPanel>("OutputCards");
             cards.Children.Clear();
-            foreach (var m in targets.OrderByDescending(t=>modes[t]==ColorMode.Wide || modes[t]==ColorMode.Unknown))
+            foreach (var m in targets.OrderByDescending(t=>modes[t].IsWide() || modes[t]==ColorMode.Unknown))
                 cards.Children.Add(OutputCard(m));
         }
 
@@ -171,19 +190,24 @@ namespace EasyVibrance
             if (InDialog || !outputsReady) return;
             var targets=ColorTargets();
             if (targets.Length==0) return;
-            bool wide=targets.Any(m=>modes[m]==ColorMode.Wide);
+            bool wide=targets.Any(m=>modes[m].IsWide());
             bool unknown=targets.Any(m=>modes[m]==ColorMode.Unknown);
             if (wide) guideSeen=true;
             ShowInlineGuide();
             Open(T("ColorStatus"),DialogPage.Color);
-            bool acm=targets.Any(m=>modes[m]==ColorMode.Wide && m.Color.WideSelected==true);
+            bool acm=targets.Any(m=>modes[m]==ColorMode.Acm && m.SinglePanel);
             GuideBanner(acm ? "AcmTitle" : wide ? "WideTitle" : "ColorStatus","ColorStatus");
             Label("NoticeKicker").ToolTip=Label("NoticeKicker").Text=String.Join(", ",targets.Select(m=>m.Title));
             RefreshColorCards(targets);
             Find<Border>("ColorHelp").Visibility=VisibleIf(wide || unknown);
-            Label("ColorSteps").Text=(wide ? T("ColorSteps") : "")+
+            bool selectable=acm && data.Current!=null;
+            Btn("ConfigureAcm").Visibility=VisibleIf(selectable);
+            bool enabled=selectable && targets.Where(m=>modes[m]==ColorMode.Acm && m.SinglePanel)
+                .All(m=>data.Current.Active.monitors.Find(m.Id)?.acmCompatibility==true);
+            Label("ColorSteps").Text=(enabled ? T("AcmInUse") : selectable ? T("AcmSteps") : wide ? T("ColorSteps") : "")+
                 (wide && unknown ? "\n" : "")+(unknown ? T("ModeRetry") : "");
             Label("ColorImpact").Visibility=VisibleIf(wide);
+            Label("ColorImpact").Text=T(selectable ? "AcmConflict" : "ColorImpact");
             Switch("MuteHdr").IsChecked=false;
             Switch("MuteHdr").Visibility=VisibleIf(wide && !data.hideColorGuide);
             Btn("EditorCancel").Visibility=Visibility.Collapsed;
