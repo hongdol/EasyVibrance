@@ -54,6 +54,8 @@ Windows can match app colors to your display automatically. With **Automatically
 
 Open **Color status → Set up compatibility**. Turn on **Auto color compatibility (experimental)** and save. This requires one identifiable display with auto color management active. The choice is saved per display and preset, independently of HDR.
 
+For saturation alone, no changes are needed. If compatibility mode doesn’t help, expand **Colors unchanged?** to see why you might temporarily change a Windows setting and when to turn it back on.
+
 EasyVibrance reads the curve back and stops adjusting it for the session if another calibration takes over. Exit the game, check its exception in DisplayCAL or your calibration software, and relaunch. EasyVibrance does not change those settings. Check the visible result on your display. If recovery is pending, reconnect the original display in the same color mode.
 
 ## If only saturation changes in HDR
@@ -70,13 +72,13 @@ If you see **HDR is on** when you open the app, check the monitor number at the 
 <summary><strong>HDR guide, monitor settings and troubleshooting</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/hdr-guide-en.png" width="840" alt="EasyVibrance 1.6.0 — HDR guide for the primary monitor with setup instructions expanded">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-guide-en.png" width="840" alt="EasyVibrance 1.6.0 — HDR guide for the primary monitor with setup instructions expanded">
 </p>
 
 To hide the guide, select **Don’t show again** and click **OK**. Closing the dialog with × leaves the preference unchanged. Click **Undo** immediately or use **Settings → Show display tips again** to restore the guide for the next launch.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/hdr-en.png" width="840" alt="EasyVibrance 1.6.0 with HDR compatibility enabled only on the primary display for the Night preset">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-en.png" width="840" alt="EasyVibrance 1.6.0 with HDR compatibility enabled only on the primary display for the Night preset">
 </p>
 
 - **The option is missing.** In Windows, open **Settings → System → Display** and check that HDR is on for that display. Select it in EasyVibrance. The app must be able to identify the display and confirm HDR. With mirrored displays, Windows must report HDR on every output.

@@ -54,6 +54,8 @@ Windows の自動色管理（ACM）はアプリの色をモニターに合わせ
 
 **色の状態 → 互換モードを設定** で **自動色管理の互換モード（試験的）** をオンにして保存します。自動色管理が有効で個別に識別できる画面で使用できます。HDR とは別に、画面とプリセットごとに保存されます。
 
+彩度だけを変える場合は設定を変える必要はありません。互換モードでも変わらない場合は **色が変わらないとき** を開くと、Windows の設定を一時的に変える理由と戻し方を確認できます。
+
 読み取ったガンマが異なると調整を停止します。ゲームを終了し、DisplayCAL などでゲームの例外設定を確認してから再起動してください。アプリは Windows や補正ソフトの設定を変更しません。画面で効果を確認してください。復元が保留された場合は元の画面と色モードに戻してください。
 
 ## HDR で彩度だけが変わる場合
@@ -70,13 +72,13 @@ Windows の HDR がオンのとき、初期設定では **明るさ、コント�
 <summary><strong>HDR の案内、モニター設定とトラブルシューティング</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/hdr-guide-ja.png" width="840" alt="EasyVibrance 1.6.0 — メインモニターの HDR 設定手順を開いた画面">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-guide-ja.png" width="840" alt="EasyVibrance 1.6.0 — メインモニターの HDR 設定手順を開いた画面">
 </p>
 
 案内を非表示にするには **今後表示しない** にチェックを入れ、**確認** を押します。× で閉じると選択は保存されません。直後に **元に戻す** を押すか、**設定 → 画面の案内を再表示** を選ぶと、次回の起動時から再び案内が表示されます。
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/hdr-ja.png" width="840" alt="EasyVibrance 1.6.0 の「夜間」プリセットでメインモニターだけに HDR 互換モードを設定した例">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-ja.png" width="840" alt="EasyVibrance 1.6.0 の「夜間」プリセットでメインモニターだけに HDR 互換モードを設定した例">
 </p>
 
 - **項目が表示されない場合**　Windows の **設定 → システム → ディスプレイ** で対象の画面の HDR がオンか確認し、アプリでもその画面を選びます。アプリがモニターを識別し、HDR が有効と確認できる必要があります。複製表示の場合はすべての画面で HDR の確認が必要です。
