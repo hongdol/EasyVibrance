@@ -50,7 +50,9 @@ Windows x64 と .NET Framework 4.7.2 以降が必要です。初回起動時の�
 
 **色の状態** で画面ごとの出力モードと前回の適用結果を確認できます。選択項目の数はプリセットの設定数です。保留中でも編集できます。
 
-自動色管理を維持して明るさ、コントラスト、ガンマを調整するには **色の状態 → ACM 互換モードの設定** で対象画面の **ACM 互換モード（試験版）** を有効にして保存してください。既定では無効です。ACM の有効な、識別可能な単独の画面で、プリセットごとに設定します。HDR の許可とは別です。
+Windows の自動色管理（ACM）はアプリの色をモニターに合わせます。有効な場合、明るさ、コントラスト、ガンマの調整は既定で一時停止します。
+
+**色の状態 → 互換モードを設定** で **自動色管理の互換モード（試験的）** をオンにして保存します。自動色管理が有効で個別に識別できる画面で使用できます。HDR とは別に、画面とプリセットごとに保存されます。
 
 読み取ったガンマが異なると調整を停止します。ゲームを終了し、DisplayCAL などでゲームの例外設定を確認してから再起動してください。アプリは Windows や補正ソフトの設定を変更しません。画面で効果を確認してください。復元が保留された場合は元の画面と色モードに戻してください。
 
@@ -68,13 +70,13 @@ Windows の HDR がオンのとき、初期設定では **明るさ、コント�
 <summary><strong>HDR の案内、モニター設定とトラブルシューティング</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/hdr-guide-ja.png" width="840" alt="EasyVibrance 1.6.0 — メインモニターの HDR 設定手順を開いた画面">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/hdr-guide-ja.png" width="840" alt="EasyVibrance 1.6.0 — メインモニターの HDR 設定手順を開いた画面">
 </p>
 
 案内を非表示にするには **今後表示しない** にチェックを入れ、**確認** を押します。× で閉じると選択は保存されません。直後に **元に戻す** を押すか、**設定 → 画面の案内を再表示** を選ぶと、次回の起動時から再び案内が表示されます。
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/hdr-ja.png" width="840" alt="EasyVibrance 1.6.0 の「夜間」プリセットでメインモニターだけに HDR 互換モードを設定した例">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/hdr-ja.png" width="840" alt="EasyVibrance 1.6.0 の「夜間」プリセットでメインモニターだけに HDR 互換モードを設定した例">
 </p>
 
 - **項目が表示されない場合**　Windows の **設定 → システム → ディスプレイ** で対象の画面の HDR がオンか確認し、アプリでもその画面を選びます。アプリがモニターを識別し、HDR が有効と確認できる必要があります。複製表示の場合はすべての画面で HDR の確認が必要です。
@@ -96,18 +98,18 @@ NVIDIA の SDR 複製表示と HDR・SDR の拡張表示で動作を確認しま
 <summary><strong>更新画面、トレイでの動作とファイルの検証</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/updates-ja.png" width="840" alt="EasyVibrance 1.6.0 — 更新の確認結果とバージョン別の変更点">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/updates-ja.png" width="840" alt="EasyVibrance 1.6.0 — 更新の確認結果とバージョン別の変更点">
 </p>
 
 次の画像は 1.6.0 での更新通知の例です。**1.6.1 は説明用の架空のバージョンです。**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/e4e250522ddc3b57f45fb60222fb3a02b1f63d99/assets/ready-ja.png" width="840" alt="EasyVibrance 1.6.0 — 主な変更点と「後で」「インストールして再起動」を表示した更新通知の例">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/ready-ja.png" width="840" alt="EasyVibrance 1.6.0 — 主な変更点と「後で」「インストールして再起動」を表示した更新通知の例">
 </p>
 
 - 自動更新は既定でオンです。 登録したアプリがバックグラウンドで動作中でも、手動で最新版を確認できます。更新がある場合は表示されたアプリを終了し、画面の復元後に再試行してください。`.easyvibrance-update` は更新用の作業フォルダーです。存在するだけで更新が停止することはありません。
 - トレイだけで使用している場合、通知画面は開きません。更新を保留していなければ、トレイの **終了** で検証済みの更新をインストールします。メイン画面の × はアプリをトレイに隠すだけです。
-- **SHA-256 を表示** でダウンロードした ZIP のハッシュを確認できます。実行ファイルは未署名です。検証に失敗した場合、現在のバージョンとプリセットはそのまま残ります。**再試行** を押して再度確認してください。
+- **検証の詳細** でダウンロードした ZIP の照合値（SHA-256）を確認できます。実行ファイルは未署名です。検証に失敗した場合、現在のバージョンとプリセットはそのまま残ります。**再試行** を押して再度確認してください。
 
 </details>
 

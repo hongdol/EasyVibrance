@@ -44,19 +44,21 @@ Windows x64와 .NET Framework 4.7.2 이상이 필요합니다. 처음 실행하�
 
 - **NVIDIA 채도** — 일부 드라이버에서는 채도 2와 3처럼 인접한 값이 같은 단계로 적용됩니다. 프리셋에는 입력한 값을 그대로 저장합니다. 화면에는 드라이버가 지원하는 가장 가까운 단계를 적용하고 실제 값을 다시 확인합니다.
 - NVIDIA 채도 전환과 마우스 이동이 겹칠 때 게임이 끊기면 트레이에서 앱을 종료하고 `EasyVibrance.exe --cursor-pacing`으로 실행하세요. 포인터가 보이면 약 220ms 동안 움직임을 살핍니다. 일찍 멈추면 채도를 더 빨리 바꾸고, 계속 움직이면 최대 400ms까지 기다립니다. 게임이 Windows 포인터를 숨기는 경우에는 대기를 줄입니다. 옵션 없이 다시 실행하면 해제됩니다.
-- **SDR 감마** — 게임 중 몇 초 만에 감마가 원래대로 돌아오면 보정 프로그램을 확인하세요. DisplayCAL 프로필 로더를 쓴다면 [예외 설정](https://hub.displaycal.net/forums/topic/quick-question-about-profile-loader-exceptions/)에서 해당 게임 실행 파일만 추가하고 회색 옵션으로 게임 실행 중 로더를 일시 중지할 수 있습니다. 예외는 게임을 종료할 때까지 유지됩니다. EasyVibrance는 보정 프로그램의 설정을 자동으로 바꾸지 않습니다.
+- **표준 화면(SDR)의 감마** — 게임 중 몇 초 만에 감마가 원래대로 돌아오면 보정 프로그램을 확인하세요. DisplayCAL 프로필 로더를 쓴다면 [예외 설정](https://hub.displaycal.net/forums/topic/quick-question-about-profile-loader-exceptions/)에서 해당 게임 실행 파일만 추가하고 회색 옵션으로 게임 실행 중 로더를 일시 중지할 수 있습니다. 예외는 게임을 종료할 때까지 유지됩니다. EasyVibrance는 보정 프로그램의 설정을 자동으로 바꾸지 않습니다.
 
 ## HDR이 꺼져 있는데 채도만 바뀐다면
 
 **색상 상태**에서 모니터별 출력 모드와 마지막으로 확인한 적용 개수를 확인하세요. **선택 항목**은 프리셋에 저장한 설정입니다. 보류 중에도 값은 편집할 수 있습니다.
 
-Windows의 **앱의 색 자동 관리**를 켠 상태에서는 기본적으로 밝기·대비·감마를 보류합니다. 자동 색 관리를 유지하려면 해당 프리셋에서 **색상 상태 → ACM 호환 모드 설정**을 열고, 원하는 모니터의 **ACM 호환 모드 (실험적)**를 켠 뒤 저장하세요. **대상 모니터**에서도 설정할 수 있습니다. Windows가 ACM 활성 상태를 보고한 단일 물리 출력에서만 새로 켤 수 있습니다. HDR 허용은 별개입니다.
+Windows의 **앱의 색 자동 관리**(ACM)는 앱의 색을 모니터에 맞춰 조정합니다. 이때 밝기, 대비, 감마는 기본적으로 적용되지 않습니다.
+
+**색상 상태 → 호환 모드 설정**을 열고 **자동 색 관리 호환 모드 (실험적)**를 켠 뒤 저장하세요. 자동 색 관리가 켜져 있고 개별 식별이 가능한 모니터에서만 사용할 수 있습니다. 모니터와 프리셋별로 저장되며 HDR 설정과 별개입니다.
 
 실행 중 드라이버에서 곡선을 다시 읽어 확인합니다. 값이 되돌아가면 다른 보정을 덮어쓰지 않고 이번 적용을 중단합니다. 게임을 종료하고 DisplayCAL 등 보정 프로그램의 해당 게임 예외를 확인한 뒤 다시 시작하세요. EasyVibrance는 Windows 색 관리나 보정 프로그램 설정을 바꾸지 않습니다. 읽은 값이 맞더라도 화면에 보이는 효과는 디스플레이에 따라 다를 수 있습니다. 복구가 보류되면 원래 모니터와 색상 모드로 돌아오세요.
 
 ## HDR에서 채도만 바뀐다면
 
-Windows HDR을 켜면 EasyVibrance는 기본적으로 **밝기, 대비, 감마** 조정을 건너뜁니다. **채도**는 지원되는 NVIDIA 또는 AMD Radeon 드라이버에서 별도로 적용됩니다. 기존 감마 보정을 유지하려면 채도만 켜 두세요.
+HDR은 밝은 곳과 어두운 곳의 차이를 더 세밀하게 표현합니다. HDR을 켜면 EasyVibrance는 기본적으로 **밝기, 대비, 감마** 조정을 건너뜁니다. **채도**는 지원되는 NVIDIA 또는 AMD Radeon 드라이버에서 별도로 적용됩니다. 기존 감마 보정을 유지하려면 채도만 켜 두세요.
 
 앱을 열 때 **HDR이 켜져 있습니다** 안내가 뜨면 상단의 모니터 번호를 확인하세요. **HDR 호환 모드 켜는 방법**을 펼치면 설정 순서가 나옵니다. **확인**은 안내만 닫습니다. Windows HDR과 프리셋은 그대로 유지됩니다.
 
@@ -68,13 +70,13 @@ Windows HDR을 켜면 EasyVibrance는 기본적으로 **밝기, 대비, 감마**
 <summary><strong>HDR 안내, 모니터 설정과 문제 해결</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/hdr-guide-ko.png" width="840" alt="EasyVibrance 1.6.0 — 주 모니터의 HDR 안내와 설정 방법을 펼친 화면">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/hdr-guide-ko.png" width="840" alt="EasyVibrance 1.6.0 — 주 모니터의 HDR 안내와 설정 방법을 펼친 화면">
 </p>
 
 안내를 숨기려면 **다시 보지 않기**를 선택하고 **확인**을 누르세요. ×로 닫으면 선택이 저장되지 않습니다. 숨긴 직후 **실행 취소**를 누르거나 **환경 설정 → 화면 안내 다시 표시**를 선택하면 다음 실행부터 다시 볼 수 있습니다.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/hdr-ko.png" width="840" alt="EasyVibrance 1.6.0의 야간 프리셋에서 주 모니터에만 HDR 호환 모드를 켠 예시">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/hdr-ko.png" width="840" alt="EasyVibrance 1.6.0의 야간 프리셋에서 주 모니터에만 HDR 호환 모드를 켠 예시">
 </p>
 
 - **옵션이 보이지 않아요.** Windows **설정 → 시스템 → 디스플레이**에서 HDR을 켠 화면을 앱에서도 선택하세요. 앱이 모니터를 식별하고 HDR 상태를 확인해야 옵션이 나타납니다. 복제 화면은 모두 HDR로 확인돼야 합니다.
@@ -96,18 +98,18 @@ NVIDIA의 SDR 복제 환경과 HDR·SDR 확장 환경에서 테스트했습니�
 <summary><strong>업데이트 화면, 트레이 동작과 파일 검증</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/updates-ko.png" width="840" alt="EasyVibrance 1.6.0 — 최신 버전 확인 결과와 버전별 변경 내역 목록">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/updates-ko.png" width="840" alt="EasyVibrance 1.6.0 — 최신 버전 확인 결과와 버전별 변경 내역 목록">
 </p>
 
 아래는 1.6.0의 업데이트 알림입니다. **1.6.1은 설명을 위한 예시입니다.**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/e4e250522ddc3b57f45fb60222fb3a02b1f63d99/assets/ready-ko.png" width="840" alt="EasyVibrance 1.6.0 — 업데이트 알림 예시에서 주요 변경 사항, 나중에, 설치 후 다시 시작 버튼이 보이는 화면">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/ready-ko.png" width="840" alt="EasyVibrance 1.6.0 — 업데이트 알림 예시에서 주요 변경 사항, 나중에, 설치 후 다시 시작 버튼이 보이는 화면">
 </p>
 
 - 자동 업데이트는 기본으로 켜져 있습니다. 등록한 앱이 백그라운드에서 실행 중이어도 수동으로 최신 버전을 확인할 수 있습니다. 새 버전이 있으면 표시된 앱을 종료하고 화면 복구를 마친 뒤 다시 시도하세요. `.easyvibrance-update`는 설치 작업 폴더입니다. 폴더가 있다는 것만으로 업데이트가 중단되지는 않습니다.
 - 트레이에서만 사용하면 알림 창을 띄우지 않습니다. 설치를 미루지 않았다면 트레이 메뉴에서 **종료**를 선택할 때 검증된 업데이트가 설치됩니다. 메인 창의 ×는 트레이로 숨기기만 합니다.
-- **SHA-256 보기**에서 내려받은 ZIP의 해시를 확인할 수 있습니다. 실행 파일에는 디지털 서명이 없습니다. 검증에 실패하면 설치하지 않고 기존 버전과 프리셋을 유지합니다. **다시 시도**를 눌러 재확인하세요.
+- **검증 정보**에서 내려받은 설치 파일의 확인값(SHA-256)을 확인할 수 있습니다. 실행 파일에는 디지털 서명이 없습니다. 검증에 실패하면 설치하지 않고 기존 버전과 프리셋을 유지합니다. **다시 시도**를 눌러 재확인하세요.
 
 </details>
 

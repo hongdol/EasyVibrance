@@ -50,7 +50,9 @@ Press `F1` to open **Settings**. You can enable dark mode or hide the channel ic
 
 Open **Color status** to see the output mode and last verified count for each monitor. **Selected** counts settings in your preset. Paused controls remain editable.
 
-Windows may manage color even when HDR is off. To try brightness, contrast and gamma without turning off automatic color management, open **Color status → Configure ACM**, enable **ACM compatibility (experimental)** for the target display and save. The option is off by default. Enable it separately per preset on a single identified display reporting active ACM. HDR permission is separate.
+Windows can match app colors to your display automatically. With **Automatically manage color for apps** (ACM) enabled, brightness, contrast and gamma are paused by default.
+
+Open **Color status → Set up compatibility**. Turn on **Auto color compatibility (experimental)** and save. This requires one identifiable display with auto color management active. The choice is saved per display and preset, independently of HDR.
 
 EasyVibrance reads the curve back and stops adjusting it for the session if another calibration takes over. Exit the game, check its exception in DisplayCAL or your calibration software, and relaunch. EasyVibrance does not change those settings. Check the visible result on your display. If recovery is pending, reconnect the original display in the same color mode.
 
@@ -68,13 +70,13 @@ If you see **HDR is on** when you open the app, check the monitor number at the 
 <summary><strong>HDR guide, monitor settings and troubleshooting</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/hdr-guide-en.png" width="840" alt="EasyVibrance 1.6.0 — HDR guide for the primary monitor with setup instructions expanded">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/hdr-guide-en.png" width="840" alt="EasyVibrance 1.6.0 — HDR guide for the primary monitor with setup instructions expanded">
 </p>
 
 To hide the guide, select **Don’t show again** and click **OK**. Closing the dialog with × leaves the preference unchanged. Click **Undo** immediately or use **Settings → Show display tips again** to restore the guide for the next launch.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/hdr-en.png" width="840" alt="EasyVibrance 1.6.0 with HDR compatibility enabled only on the primary display for the Night preset">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/hdr-en.png" width="840" alt="EasyVibrance 1.6.0 with HDR compatibility enabled only on the primary display for the Night preset">
 </p>
 
 - **The option is missing.** In Windows, open **Settings → System → Display** and check that HDR is on for that display. Select it in EasyVibrance. The app must be able to identify the display and confirm HDR. With mirrored displays, Windows must report HDR on every output.
@@ -96,18 +98,18 @@ Click the version number at the top to check for updates. Select a version under
 <summary><strong>Update screens, tray behavior and file verification</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/updates-en.png" width="840" alt="EasyVibrance 1.6.0 — Update status and the version selector under What’s new">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/updates-en.png" width="840" alt="EasyVibrance 1.6.0 — Update status and the version selector under What’s new">
 </p>
 
 The next screenshot shows an update prompt in 1.6.0. **Version 1.6.1 is an example only.**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/e4e250522ddc3b57f45fb60222fb3a02b1f63d99/assets/ready-en.png" width="840" alt="EasyVibrance 1.6.0 — Sample update prompt with expandable changes, Later and Install and restart">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/ready-en.png" width="840" alt="EasyVibrance 1.6.0 — Sample update prompt with expandable changes, Later and Install and restart">
 </p>
 
 - Automatic updates are on by default. Manual version checks work even while a registered app runs in the background. If a newer version is available, close the named app and let display recovery finish before retrying. The `.easyvibrance-update` folder holds installer files. Its presence alone does not pause updates.
 - When you only use the tray, no prompt opens. Choosing **Quit** from the tray installs a verified update unless you postponed it. The main window’s × only hides the app.
-- Click **Show SHA-256** to see the downloaded ZIP’s hash. The executable is unsigned. If verification fails, the app keeps your current version and presets. Click **Try again** to repeat the check.
+- Click **Verification details** to see the downloaded file’s SHA-256 checksum. The executable is unsigned. If verification fails, the app keeps your current version and presets. Click **Try again** to repeat the check.
 
 </details>
 
