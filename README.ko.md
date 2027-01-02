@@ -15,8 +15,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dark-ko.png">
-    <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dashboard-ko.png" width="840" alt="EasyVibrance 1.6.0에서 타르코프 야간 프리셋의 색상 설정과 단축키 Ctrl + Shift + F8을 보여 주는 화면">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/dark-ko.png">
+    <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/dashboard-ko.png" width="840" alt="EasyVibrance 1.6.0에서 타르코프 야간 프리셋의 색상 설정과 단축키 Ctrl + Shift + F8을 보여 주는 화면">
   </picture>
 </p>
 
@@ -54,6 +54,10 @@ Windows의 **앱의 색 자동 관리**(ACM)는 앱의 색을 모니터에 맞�
 
 **색상 상태 → 호환 모드 설정**을 열고 **자동 색 관리 호환 모드 (실험적)**를 켠 뒤 저장하세요. 자동 색 관리가 켜져 있고 개별 식별이 가능한 모니터에서만 사용할 수 있습니다. 모니터와 프리셋별로 저장되며 HDR 설정과 별개입니다.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/auto-color-ko.png" width="840" alt="자동 색 관리에서 조절 가능한 항목과 호환 모드 설정 화면">
+</p>
+
 채도만 조절한다면 설정을 바꿀 필요가 없습니다. 호환 모드에서도 색이 그대로라면 **색이 그대로인가요?**를 펼치세요. Windows 설정을 잠시 바꾸는 이유와 되돌리는 방법이 나옵니다.
 
 실행 중 드라이버에서 곡선을 다시 읽어 확인합니다. 값이 되돌아가면 다른 보정을 덮어쓰지 않고 이번 적용을 중단합니다. 게임을 종료하고 DisplayCAL 등 보정 프로그램의 해당 게임 예외를 확인한 뒤 다시 시작하세요. EasyVibrance는 Windows 색 관리나 보정 프로그램 설정을 바꾸지 않습니다. 읽은 값이 맞더라도 화면에 보이는 효과는 디스플레이에 따라 다를 수 있습니다. 복구가 보류되면 원래 모니터와 색상 모드로 돌아오세요.
@@ -72,13 +76,13 @@ HDR은 밝은 곳과 어두운 곳의 차이를 더 세밀하게 표현합니다
 <summary><strong>HDR 안내, 모니터 설정과 문제 해결</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-guide-ko.png" width="840" alt="EasyVibrance 1.6.0 — 주 모니터의 HDR 안내와 설정 방법을 펼친 화면">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/hdr-guide-ko.png" width="840" alt="EasyVibrance 1.6.0 — 주 모니터의 HDR 안내와 설정 방법을 펼친 화면">
 </p>
 
 안내를 숨기려면 **다시 보지 않기**를 선택하고 **확인**을 누르세요. ×로 닫으면 선택이 저장되지 않습니다. 숨긴 직후 **실행 취소**를 누르거나 **환경 설정 → 화면 안내 다시 표시**를 선택하면 다음 실행부터 다시 볼 수 있습니다.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-ko.png" width="840" alt="EasyVibrance 1.6.0의 야간 프리셋에서 주 모니터에만 HDR 호환 모드를 켠 예시">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/hdr-ko.png" width="840" alt="EasyVibrance 1.6.0의 야간 프리셋에서 주 모니터에만 HDR 호환 모드를 켠 예시">
 </p>
 
 - **옵션이 보이지 않아요.** Windows **설정 → 시스템 → 디스플레이**에서 HDR을 켠 화면을 앱에서도 선택하세요. 앱이 모니터를 식별하고 HDR 상태를 확인해야 옵션이 나타납니다. 복제 화면은 모두 HDR로 확인돼야 합니다.
@@ -100,13 +104,13 @@ NVIDIA의 SDR 복제 환경과 HDR·SDR 확장 환경에서 테스트했습니�
 <summary><strong>업데이트 화면, 트레이 동작과 파일 검증</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/updates-ko.png" width="840" alt="EasyVibrance 1.6.0 — 최신 버전 확인 결과와 버전별 변경 내역 목록">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/updates-ko.png" width="840" alt="EasyVibrance 1.6.0 — 최신 버전 확인 결과와 버전별 변경 내역 목록">
 </p>
 
 아래는 1.6.0의 업데이트 알림입니다. **1.6.1은 설명을 위한 예시입니다.**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/ready-ko.png" width="840" alt="EasyVibrance 1.6.0 — 업데이트 알림 예시에서 주요 변경 사항, 나중에, 설치 후 다시 시작 버튼이 보이는 화면">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/ready-ko.png" width="840" alt="EasyVibrance 1.6.0 — 업데이트 알림 예시에서 주요 변경 사항, 나중에, 설치 후 다시 시작 버튼이 보이는 화면">
 </p>
 
 - 자동 업데이트는 기본으로 켜져 있습니다. 등록한 앱이 백그라운드에서 실행 중이어도 수동으로 최신 버전을 확인할 수 있습니다. 새 버전이 있으면 표시된 앱을 종료하고 화면 복구를 마친 뒤 다시 시도하세요. `.easyvibrance-update`는 설치 작업 폴더입니다. 폴더가 있다는 것만으로 업데이트가 중단되지는 않습니다.

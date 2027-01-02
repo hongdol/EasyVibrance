@@ -15,8 +15,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dark-ja.png">
-    <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dashboard-ja.png" width="840" alt="EasyVibrance 1.6.0 で Escape from Tarkov の「夜間」プリセットとショートカット Ctrl + Shift + F8 を表示した画面">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/dark-ja.png">
+    <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/dashboard-ja.png" width="840" alt="EasyVibrance 1.6.0 で Escape from Tarkov の「夜間」プリセットとショートカット Ctrl + Shift + F8 を表示した画面">
   </picture>
 </p>
 
@@ -54,6 +54,10 @@ Windows の自動色管理（ACM）はアプリの色をモニターに合わせ
 
 **色の状態 → 互換モードを設定** で **自動色管理の互換モード（試験的）** をオンにして保存します。自動色管理が有効で個別に識別できる画面で使用できます。HDR とは別に、画面とプリセットごとに保存されます。
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/auto-color-ja.png" width="840" alt="Windows の自動色管理で調整できる項目と互換モードの設定">
+</p>
+
 彩度だけを変える場合は設定を変える必要はありません。互換モードでも変わらない場合は **色が変わらないとき** を開くと、Windows の設定を一時的に変える理由と戻し方を確認できます。
 
 読み取ったガンマが異なると調整を停止します。ゲームを終了し、DisplayCAL などでゲームの例外設定を確認してから再起動してください。アプリは Windows や補正ソフトの設定を変更しません。画面で効果を確認してください。復元が保留された場合は元の画面と色モードに戻してください。
@@ -72,13 +76,13 @@ Windows の HDR がオンのとき、初期設定では **明るさ、コント�
 <summary><strong>HDR の案内、モニター設定とトラブルシューティング</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-guide-ja.png" width="840" alt="EasyVibrance 1.6.0 — メインモニターの HDR 設定手順を開いた画面">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/hdr-guide-ja.png" width="840" alt="EasyVibrance 1.6.0 — メインモニターの HDR 設定手順を開いた画面">
 </p>
 
 案内を非表示にするには **今後表示しない** にチェックを入れ、**確認** を押します。× で閉じると選択は保存されません。直後に **元に戻す** を押すか、**設定 → 画面の案内を再表示** を選ぶと、次回の起動時から再び案内が表示されます。
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-ja.png" width="840" alt="EasyVibrance 1.6.0 の「夜間」プリセットでメインモニターだけに HDR 互換モードを設定した例">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/hdr-ja.png" width="840" alt="EasyVibrance 1.6.0 の「夜間」プリセットでメインモニターだけに HDR 互換モードを設定した例">
 </p>
 
 - **項目が表示されない場合**　Windows の **設定 → システム → ディスプレイ** で対象の画面の HDR がオンか確認し、アプリでもその画面を選びます。アプリがモニターを識別し、HDR が有効と確認できる必要があります。複製表示の場合はすべての画面で HDR の確認が必要です。
@@ -100,13 +104,13 @@ NVIDIA の SDR 複製表示と HDR・SDR の拡張表示で動作を確認しま
 <summary><strong>更新画面、トレイでの動作とファイルの検証</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/updates-ja.png" width="840" alt="EasyVibrance 1.6.0 — 更新の確認結果とバージョン別の変更点">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/updates-ja.png" width="840" alt="EasyVibrance 1.6.0 — 更新の確認結果とバージョン別の変更点">
 </p>
 
 次の画像は 1.6.0 での更新通知の例です。**1.6.1 は説明用の架空のバージョンです。**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/ready-ja.png" width="840" alt="EasyVibrance 1.6.0 — 主な変更点と「後で」「インストールして再起動」を表示した更新通知の例">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/ready-ja.png" width="840" alt="EasyVibrance 1.6.0 — 主な変更点と「後で」「インストールして再起動」を表示した更新通知の例">
 </p>
 
 - 自動更新は既定でオンです。 登録したアプリがバックグラウンドで動作中でも、手動で最新版を確認できます。更新がある場合は表示されたアプリを終了し、画面の復元後に再試行してください。`.easyvibrance-update` は更新用の作業フォルダーです。存在するだけで更新が停止することはありません。

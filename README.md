@@ -15,8 +15,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dark-en.png">
-    <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dashboard-en.png" width="840" alt="EasyVibrance 1.6.0 showing the Night preset for Escape from Tarkov and its Ctrl + Shift + F8 shortcut">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/dark-en.png">
+    <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/dashboard-en.png" width="840" alt="EasyVibrance 1.6.0 showing the Night preset for Escape from Tarkov and its Ctrl + Shift + F8 shortcut">
   </picture>
 </p>
 
@@ -54,6 +54,10 @@ Windows can match app colors to your display automatically. With **Automatically
 
 Open **Color status → Set up compatibility**. Turn on **Auto color compatibility (experimental)** and save. This requires one identifiable display with auto color management active. The choice is saved per display and preset, independently of HDR.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/auto-color-en.png" width="840" alt="Available controls and compatibility settings with Windows auto color management">
+</p>
+
 For saturation alone, no changes are needed. If compatibility mode doesn’t help, expand **Colors unchanged?** to see why you might temporarily change a Windows setting and when to turn it back on.
 
 EasyVibrance reads the curve back and stops adjusting it for the session if another calibration takes over. Exit the game, check its exception in DisplayCAL or your calibration software, and relaunch. EasyVibrance does not change those settings. Check the visible result on your display. If recovery is pending, reconnect the original display in the same color mode.
@@ -72,13 +76,13 @@ If you see **HDR is on** when you open the app, check the monitor number at the 
 <summary><strong>HDR guide, monitor settings and troubleshooting</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-guide-en.png" width="840" alt="EasyVibrance 1.6.0 — HDR guide for the primary monitor with setup instructions expanded">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/hdr-guide-en.png" width="840" alt="EasyVibrance 1.6.0 — HDR guide for the primary monitor with setup instructions expanded">
 </p>
 
 To hide the guide, select **Don’t show again** and click **OK**. Closing the dialog with × leaves the preference unchanged. Click **Undo** immediately or use **Settings → Show display tips again** to restore the guide for the next launch.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-en.png" width="840" alt="EasyVibrance 1.6.0 with HDR compatibility enabled only on the primary display for the Night preset">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/hdr-en.png" width="840" alt="EasyVibrance 1.6.0 with HDR compatibility enabled only on the primary display for the Night preset">
 </p>
 
 - **The option is missing.** In Windows, open **Settings → System → Display** and check that HDR is on for that display. Select it in EasyVibrance. The app must be able to identify the display and confirm HDR. With mirrored displays, Windows must report HDR on every output.
@@ -100,13 +104,13 @@ Click the version number at the top to check for updates. Select a version under
 <summary><strong>Update screens, tray behavior and file verification</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/updates-en.png" width="840" alt="EasyVibrance 1.6.0 — Update status and the version selector under What’s new">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/updates-en.png" width="840" alt="EasyVibrance 1.6.0 — Update status and the version selector under What’s new">
 </p>
 
 The next screenshot shows an update prompt in 1.6.0. **Version 1.6.1 is an example only.**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/ready-en.png" width="840" alt="EasyVibrance 1.6.0 — Sample update prompt with expandable changes, Later and Install and restart">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/ready-en.png" width="840" alt="EasyVibrance 1.6.0 — Sample update prompt with expandable changes, Later and Install and restart">
 </p>
 
 - Automatic updates are on by default. Manual version checks work even while a registered app runs in the background. If a newer version is available, close the named app and let display recovery finish before retrying. The `.easyvibrance-update` folder holds installer files. Its presence alone does not pause updates.

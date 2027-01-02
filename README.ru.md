@@ -15,8 +15,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dark-ru.png">
-    <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dashboard-ru.png" width="840" alt="Пресет «Ночь» для Escape from Tarkov и сочетание клавиш Ctrl + Shift + F8 в EasyVibrance 1.6.0">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/dark-ru.png">
+    <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/dashboard-ru.png" width="840" alt="Пресет «Ночь» для Escape from Tarkov и сочетание клавиш Ctrl + Shift + F8 в EasyVibrance 1.6.0">
   </picture>
 </p>
 
@@ -54,6 +54,10 @@
 
 Откройте **Состояние цвета → Настроить совместимость**. Включите **Совместимость с автоуправлением цветом (эксперимент)** и сохраните настройки. Нужен отдельно определяемый экран с активным автоуправлением цветом. Выбор сохраняется для каждого экрана и профиля независимо от HDR.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/auto-color-ru.png" width="840" alt="Доступные настройки и режим совместимости с автоуправлением цветом Windows">
+</p>
+
 Для изменения насыщенности ничего настраивать не нужно. Если режим совместимости не помог, откройте **Цвета не изменились?** Там объясняется, зачем временно менять настройки Windows и когда их вернуть.
 
 Если другая программа изменит гамму, коррекция приостановится. Закройте игру, проверьте её исключение в DisplayCAL или другой программе калибровки и снова запустите игру. EasyVibrance не меняет эти настройки. Проверьте результат на экране. Если восстановление отложено, верните исходный монитор и цветовой режим.
@@ -72,13 +76,13 @@
 <summary><strong>Подсказки HDR, настройка монитора и решение проблем</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-guide-ru.png" width="840" alt="EasyVibrance 1.6.0 — Подсказка HDR с развёрнутой инструкцией для основного монитора">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/hdr-guide-ru.png" width="840" alt="EasyVibrance 1.6.0 — Подсказка HDR с развёрнутой инструкцией для основного монитора">
 </p>
 
 Чтобы скрыть подсказку, отметьте **Больше не показывать** и нажмите **ОК**. Если закрыть окно крестиком, выбор не сохранится. Чтобы вернуть подсказку при следующем запуске, сразу нажмите **Отменить** или выберите **Настройки → Снова показывать подсказки экрана**.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/ceece51490052abdc99a0c0f4cb4c9905270bd84/assets/hdr-ru.png" width="840" alt="EasyVibrance 1.6.0, пресет «Ночь». Совместимость с HDR включена только для основного монитора">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/hdr-ru.png" width="840" alt="EasyVibrance 1.6.0, пресет «Ночь». Совместимость с HDR включена только для основного монитора">
 </p>
 
 - **Переключателя нет.** В Windows откройте **Параметры → Система → Дисплей** и убедитесь, что для нужного экрана включён HDR. Выберите этот экран в EasyVibrance. Приложение должно распознать монитор и подтвердить режим HDR. При дублировании Windows должна подтвердить HDR для всех экранов.
@@ -100,13 +104,13 @@
 <summary><strong>Окна обновления, работа в трее и проверка файла</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/updates-ru.png" width="840" alt="EasyVibrance 1.6.0 — Результат проверки обновлений и выбор версии в истории изменений">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/updates-ru.png" width="840" alt="EasyVibrance 1.6.0 — Результат проверки обновлений и выбор версии в истории изменений">
 </p>
 
 Ниже показан пример уведомления в приложении 1.6.0. **Номер 1.6.1 приведён только для иллюстрации.**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/55555610301ad5f7dc1a62dc8017972fd77b0f2c/assets/ready-ru.png" width="840" alt="EasyVibrance 1.6.0 — Пример уведомления с описанием изменений и кнопками «Позже» и «Установить и перезапустить»">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/56ec87d01aa0858f1e3a34e6498079965cc91c25/assets/ready-ru.png" width="840" alt="EasyVibrance 1.6.0 — Пример уведомления с описанием изменений и кнопками «Позже» и «Установить и перезапустить»">
 </p>
 
 - Автообновление включено по умолчанию. Проверить версию вручную можно и при работе зарегистрированного приложения в фоне. Если доступно обновление, закройте указанное приложение, дождитесь восстановления экрана и повторите попытку. Наличие служебной папки `.easyvibrance-update` само по себе не блокирует обновление.
