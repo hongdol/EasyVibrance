@@ -671,7 +671,9 @@ namespace EasyVibrance
                 Shot(view,"welcome");
                 Shot(view,"add-game-welcome");
                 Assert(view.Find<System.Windows.Controls.Border>("Welcome").IsVisible &&
-                    !view.Find<System.Windows.Controls.Grid>("Workspace").IsVisible,"empty dashboard");
+                    !view.Find<System.Windows.Controls.Grid>("Workspace").IsVisible &&
+                    System.Windows.Controls.Grid.GetColumnSpan(view.Find<System.Windows.Controls.Border>("StatusBar"))==2,
+                    "empty dashboard centers status without a sidebar");
                 Click(view.Find<System.Windows.Controls.Button>("FirstGame"));
                 var edge=view.Find<System.Windows.Controls.Border>("WindowEdge");
                 Assert(!edge.IsHitTestVisible && edge.BorderThickness.Left==1,"one-pixel edge does not intercept input");

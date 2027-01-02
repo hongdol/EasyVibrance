@@ -183,7 +183,7 @@
       <Setter Property="Foreground" Value="{DynamicResource EV.Text}"/>
       <Setter Property="ItemContainerStyle"><Setter.Value>
         <Style TargetType="ListBoxItem">
-      <Setter Property="FocusVisualStyle" Value="{StaticResource keyboardFocus}"/>
+          <Setter Property="FocusVisualStyle" Value="{StaticResource keyboardFocus}"/>
           <Setter Property="Cursor" Value="Hand"/>
           <Setter Property="Foreground" Value="{DynamicResource EV.Text}"/>
           <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
@@ -202,7 +202,6 @@
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="tile" Property="Background" Value="{DynamicResource EV.Selected}"/>
-
               </Trigger>
               <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
@@ -424,7 +423,22 @@
     <Border x:Name="LinkBar" Margin="22,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource EV.Line}">
       <StackPanel x:Name="Links" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center"/>
     </Border>
-    <Border Grid.Column="1" Margin="34,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource EV.Line}">
+    <Border x:Name="StatusBar" BorderBrush="{DynamicResource EV.Line}">
+      <Border.Style>
+        <Style TargetType="Border">
+          <Setter Property="Grid.Column" Value="1"/>
+          <Setter Property="Margin" Value="34,0"/>
+          <Setter Property="BorderThickness" Value="0,1,0,0"/>
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Visibility,ElementName=Welcome}" Value="Visible">
+              <Setter Property="Grid.Column" Value="0"/>
+              <Setter Property="Grid.ColumnSpan" Value="2"/>
+              <Setter Property="BorderThickness" Value="0"/>
+              <Setter Property="HorizontalAlignment" Value="Center"/>
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Border.Style>
       <DockPanel>
         <Button x:Name="ColorStatus" Content="{DynamicResource Loc.ColorStatus}" DockPanel.Dock="Right" Height="36" Background="Transparent" Foreground="{DynamicResource EV.Link}" Padding="7,0"/>
     <StackPanel Orientation="Horizontal">

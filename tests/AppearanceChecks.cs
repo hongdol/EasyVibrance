@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Keys=System.Windows.Forms.Keys;
 using static EasyVibrance.Checks;
 
@@ -70,6 +71,13 @@ namespace EasyVibrance
 
         internal void CheckTour(string file,Action<string> shot)
         {
+            bool SendKey(Key key)
+            {
+                var args=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(Window),
+                    Environment.TickCount,key) { RoutedEvent=Keyboard.PreviewKeyDownEvent };
+                Window.RaiseEvent(args);
+                return args.Handled;
+            }
             Assert(page==DialogPage.Tour && InDialog,"first game offers shortcuts");
             shot("ready-tour-ko");
             PressButton("TourKey0");
@@ -96,12 +104,17 @@ namespace EasyVibrance
                 data.Current.Active.Shortcut==KeyChord.Default(0),"skip discards changes");
             StartTour();
             PressButton("TourKey1");
-            capture(Keys.Control|Keys.F7);
+            Assert(SendKey(Key.Escape) && tourSlot<0 && InDialog,"escape stops capture before closing tour");
+            PressButton("TourKey1");
+            Assert(SendKey(Key.F7) && tourSlot<0,"dashboard key event commits tour shortcut");
             PressButton("EditorSubmit");
+            var sample=Find<Border>("TourSample");
+            var original=sample.Background;
+            Assert(SendKey(Key.F7) && sample.Background!=original,"routed shortcut switches practice sample");
             PressButton("EditorSubmit");
             var saved=Library.Open(file);
             Assert(!InDialog && saved.skipKeyTour && saved.Current.presets.Count==2 &&
-                saved.Current.Active.Mask==0 && saved.Current.presets[1].Shortcut==(Keys.Control|Keys.F7) &&
+                saved.Current.Active.Mask==0 && saved.Current.presets[1].Shortcut==Keys.F7 &&
                 saved.Current.presets[1].Mask==Look.ColorBit,"finish persists two presets with original active");
         }
     }
