@@ -52,9 +52,9 @@ namespace EasyVibrance
                     bool handled=false;
                     Message(IntPtr.Zero,0x0312,new IntPtr(1),IntPtr.Zero,ref handled);
                     Checks.Assert(handled && view.ReadInt32(0)==0,"same selection produces no timing event");
-                    HeldDisplayBurst(driver);
+                    int expected=HeldDisplayBurst(driver);
                     int n=view.ReadInt32(0);
-                    Checks.Assert(n==135 && view.ReadInt64(8)==Stopwatch.Frequency &&
+                    Checks.Assert(n==expected && view.ReadInt64(8)==Stopwatch.Frequency &&
                         view.ReadInt64(16)>=start && view.ReadInt64(16+8*(n-1))<=Stopwatch.GetTimestamp(),
                         "one QPC timestamp per accepted preset change");
                     for (int i=0;i<SwitchTrace.Capacity;i++) trace.Record(i+1);
@@ -65,14 +65,16 @@ namespace EasyVibrance
             }
         }
 
-        void HeldDisplayBurst(DisplayChecks.Driver driver)
+        int HeldDisplayBurst(DisplayChecks.Driver driver)
         {
             var game=data.Current;
+            int expected=0;
             void Key(int slot)
             {
+                if (game.selected!=slot) expected++;
                 bool handled=false;
                 Message(IntPtr.Zero,0x0312,new IntPtr(slot),IntPtr.Zero,ref handled);
-                if (!handled) throw new InvalidOperationException("unhandled fixture key");
+                if (!handled || game.selected!=slot) throw new InvalidOperationException("unhandled fixture key");
             }
             using (var entered=new ManualResetEventSlim())
             using (var resume=new ManualResetEventSlim())
@@ -86,10 +88,12 @@ namespace EasyVibrance
                 {
                     Key(0);
                     Checks.Assert(entered.Wait(4000),"mock display holds an in-flight write");
-                    var burst=new HotkeyProbe(128);
+                    const int count=128;
+                    var burst=new HotkeyProbe(count);
                     // The first slot is already selected. Start with the other one.
                     Key(1);
-                    for (int i=0;i<128;i++) burst.Dispatch(this,i);
+                    for (int i=0;i<count;i++) burst.Dispatch(this,i);
+                    expected+=count; // Dispatch alternates from slot zero after Key(1).
                     Key(0);
                     burst.Report("burst");
                     Checks.Assert(game.selected==0 && pending.IsEnabled && unsaved && deferredLook && !CanDraw,
@@ -151,6 +155,7 @@ namespace EasyVibrance
             DrawGames();
             Key(0);
             HideToTray();
+            return expected;
         }
 
         sealed class HotkeyProbe
