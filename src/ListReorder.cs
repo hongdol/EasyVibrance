@@ -51,7 +51,7 @@ namespace EasyVibrance
 
         sealed class InsertionLine : Adorner
         {
-            static readonly Pen pen=new Pen(ColorOf("#65E4C7"),2);
+            static readonly Pen pen=new Pen(ColorOf("EV.Green"),2);
             internal double Y;
             internal InsertionLine(ListBox list) : base(list) { IsHitTestVisible=false; }
             protected override void OnRender(DrawingContext dc)

@@ -143,16 +143,16 @@ namespace EasyVibrance
                 var symbol=EffectIcon(i,15);
                 symbol.Margin=new Thickness(0,0,6,0);
                 title.Children.Add(symbol);
-                title.Children.Add(Text(T(ColorKeys[i]),13,"#CDD4E6"));
+                title.Children.Add(Text(T(ColorKeys[i]),13,"EV.Secondary"));
                 stack.Children.Add(title);
                 var value=Text(look.Uses(i) ? values[i].ToString(i==3 ? "0" : "0.00",Locale.Culture) : T("Off"),
-                    16,look.Uses(i) ? "#F4F6FF" : "#A1ABC4");
+                    16,look.Uses(i) ? "EV.Text" : "EV.Secondary");
                 value.Margin=new Thickness(0,7,0,0);
                 value.HorizontalAlignment=HorizontalAlignment.Center;
                 value.FontWeight=FontWeights.SemiBold;
                 stack.Children.Add(value);
                 effects.Children.Add(new Border { Child=stack, Margin=new Thickness(4,0,4,0), Padding=new Thickness(0,12,0,12),
-                    Background=ColorOf("#1F2637"),CornerRadius=new CornerRadius(9) });
+                    Background=ColorOf("EV.Layer"),CornerRadius=new CornerRadius(9) });
             }
             // A game hotkey can change the active look while this editor is open.
             commitPreset=()=>{
@@ -172,13 +172,13 @@ namespace EasyVibrance
             AutomationProperties.SetName(Find<Border>("KeyCapture"),T("Bind")+"  "+label);
             foreach (var part in label.Split(new[] { " + " },StringSplitOptions.None))
             {
-                if (caps.Children.Count!=0) caps.Children.Add(Text("+",19,"#9E94DC"));
-                var text=Text(part,20,key==Keys.None ? "#C2CBE3" : "#FAFAFF");
+                if (caps.Children.Count!=0) caps.Children.Add(Text("+",19,"EV.Link"));
+                var text=Text(part,20,key==Keys.None ? "EV.Secondary" : "EV.Text");
                 text.FontWeight=FontWeights.SemiBold;
                 text.HorizontalAlignment=HorizontalAlignment.Center;
                 caps.Children.Add(new Border { Child=text, MinWidth=56, Height=50, Margin=new Thickness(10,2,10,2),
-                    Padding=new Thickness(15,0,15,0), CornerRadius=new CornerRadius(10), Background=ColorOf("#302D50"),
-                    BorderThickness=new Thickness(1,1,1,3), BorderBrush=ColorOf("#7566B7") });
+                    Padding=new Thickness(15,0,15,0), CornerRadius=new CornerRadius(10), Background=ColorOf("EV.Tint"),
+                    BorderThickness=new Thickness(1,1,1,3), BorderBrush=ColorOf("EV.Blue") });
             }
         }
 

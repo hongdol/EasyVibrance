@@ -13,10 +13,13 @@ namespace EasyVibrance
 {
     internal sealed partial class Dashboard
     {
-        static TextBlock Text(string title, int size=14, string color="#F1F3FD") => new TextBlock {
-            Text=title, FontSize=size, Foreground=ColorOf(color), VerticalAlignment=VerticalAlignment.Center,
-            TextTrimming=TextTrimming.CharacterEllipsis
-        };
+        static TextBlock Text(string title, int size=14, string color="EV.Text")
+        {
+            var label=new TextBlock { Text=title, FontSize=size, VerticalAlignment=VerticalAlignment.Center,
+                TextTrimming=TextTrimming.CharacterEllipsis };
+            label.SetResourceReference(TextBlock.ForegroundProperty,color);
+            return label;
+        }
         static Grid Columns(double height, params int[] widths)
         {
             var grid = new Grid { Height=height };
@@ -36,13 +39,13 @@ namespace EasyVibrance
         // Leave the title flexible. A short executable should not reserve half the row.
         static Grid GameRow(Game game,Image picture,int height)
         {
-            var row=Columns(height,picture==null ? 1 : 40,0,0);
+            var row=Columns(height,picture==null ? 1 : 36,0,0);
             row.ColumnDefinitions[2].Width=GridLength.Auto;
             string file=game.process+".exe";
-            var executable=Text(file,13,"#B6BFD6");
+            var executable=Text(file,13,"EV.Secondary");
             executable.MaxWidth=192;
             executable.Margin=new Thickness(12,0,0,0);
-            executable.Visibility=VisibleIf(!String.Equals(game.title,file,StringComparison.OrdinalIgnoreCase) &&
+            executable.Visibility=VisibleIf(picture==null && !String.Equals(game.title,file,StringComparison.OrdinalIgnoreCase) &&
                 !String.Equals(game.title,game.process,StringComparison.OrdinalIgnoreCase));
             if (picture!=null) row.Children.Add(picture);
             var name=Text(game.title);
@@ -61,12 +64,16 @@ namespace EasyVibrance
             var icons=new ApplicationIcons();
             foreach (Game g in data.games)
             {
-                var row=GameRow(g,icons.Picture(g.executable,24,g.process),30);
+                var row=GameRow(g,icons.Picture(g.executable,26,g.process),34);
                 row.ToolTip = g.title + "\n" + (g.executable ?? g.process) + "\n" + T("DragHint");
                 games.Items.Add(row);
             }
             Label("GameCount").Text = games.Items.Count.ToString();
             bool empty = data.Current == null;
+            Find<Border>("Rail").Visibility=VisibleIf(!empty);
+            Find<Border>("LinkBar").Visibility=VisibleIf(!empty && !data.hideChannels);
+            Switch("Enabled").Visibility=VisibleIf(!empty);
+            Btn("ColorStatus").Visibility=VisibleIf(!empty);
             Find<Grid>("Workspace").Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
             Find<Border>("Welcome").Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
             if (empty)
@@ -83,6 +90,10 @@ namespace EasyVibrance
             DrawLooks();
         }
 
+        static System.Windows.Data.Binding InheritedInk() => new System.Windows.Data.Binding("Foreground") {
+            RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(ListBoxItem),1)
+        };
+
         void DrawLooks()
         {
             updating=true;
@@ -95,21 +106,28 @@ namespace EasyVibrance
                 looks.Items.Clear();
                 foreach (Look p in game.presets)
                 {
-                    Grid row=Columns(27,30,0,175);
+                    Grid row=Columns(34,29,0,0);
+                    row.ColumnDefinitions[2].Width=GridLength.Auto;
                     row.Tag=p.name+"|"+p.binding;
                     var mark=new System.Windows.Shapes.Path {
                         Data=Geometry.Parse("M1,6 L9,2 17,6 9,10 Z M1,10 L9,14 17,10 M1,14 L9,18 17,14"),
-                        Stroke=ColorOf("#B6A6FE"),StrokeThickness=1.4, StrokeLineJoin=PenLineJoin.Round,
+                        StrokeThickness=1.4, StrokeLineJoin=PenLineJoin.Round,
                         Height=21,VerticalAlignment=VerticalAlignment.Center
                     };
-                    var key=Text(KeyChord.Label(p.Shortcut),13,"#C9CFE4");
+                    var key=Text(KeyChord.Label(p.Shortcut),13,"EV.Secondary");
+                    mark.SetBinding(System.Windows.Shapes.Shape.StrokeProperty,InheritedInk());
+                    key.SetBinding(TextBlock.ForegroundProperty,InheritedInk());
+                    key.MaxWidth=114;
+                    key.Margin=new Thickness(8,0,0,0);
                     key.HorizontalAlignment=HorizontalAlignment.Right;
                     if (p.Shortcut==System.Windows.Forms.Keys.None)
                     {
                         key.Visibility=Visibility.Collapsed;
                         row.ColumnDefinitions[2].Width=new GridLength(0);
                     }
-                    Put(row,mark,Text(p.name,14),key);
+                    var title=Text(p.name,15);
+                    title.SetBinding(TextBlock.ForegroundProperty,InheritedInk());
+                    Put(row,mark,title,key);
                     AutomationProperties.SetName(row,p.name+" "+key.Text);
                     row.ToolTip=p.name+"    "+key.Text+"\n"+T("DragHint");
                     looks.Items.Add(row);
@@ -139,7 +157,7 @@ namespace EasyVibrance
         readonly CheckBox[] switches=new CheckBox[4];
         void PaintEffect(int i)
         {
-            double opacity=switches[i].IsChecked==true ? 1 : .55;
+            double opacity=switches[i].IsChecked==true ? 1 : .68;
             if (bars[i].GetAnimationBaseValue(UIElement.OpacityProperty).Equals(opacity)) return;
             double old=bars[i].Opacity;
             bars[i].Opacity=inputs[i].Opacity=opacity;
@@ -162,10 +180,10 @@ namespace EasyVibrance
         static readonly string[] ColorKeys = { "Brightness", "Contrast", "Gamma", "Saturation" };
 
         static readonly string[] Symbols={"\uE706","◐","γ","\uE790"};
-        static readonly string[] Shades={"#FFC36A","#8EB8FF","#AC8CFF","#51DFCC"};
+
         static TextBlock EffectIcon(int index,int size)
         {
-            var icon=Text(Symbols[index],size,Shades[index]);
+            var icon=Text(Symbols[index],size,"EV.Text");
             icon.FontFamily=new FontFamily(index==0 || index==3 ? "Segoe MDL2 Assets" : "Segoe UI Symbol");
             return icon;
         }
@@ -176,7 +194,7 @@ namespace EasyVibrance
             for(int n=0;n<4;n++)
             {
                 int i=n;
-                var row=rows[i]=Columns(62,32,0,0,73,55);
+                var row=rows[i]=Columns(65,32,0,0,73,57);
                 row.ColumnDefinitions[1].Width = GridLength.Auto;
                 row.ColumnDefinitions[1].SharedSizeGroup = "ColorLabels";
                 var enable=switches[i]=new CheckBox { HorizontalAlignment=HorizontalAlignment.Right };
@@ -184,8 +202,9 @@ namespace EasyVibrance
                 enable.SetResourceReference(FrameworkElement.ToolTipProperty,"Loc.EffectHelp");
                 enable.Click+=(s,e)=>ToggleEffect(i);
                 var emblem=EffectIcon(i,i==0 || i==3 ? 19 : 21);
-                var caption=Text("",15);
-                caption.Margin = new Thickness(0,0,22,0);
+                var caption=Text("",16);
+                caption.Margin = new Thickness(0,0,24,0);
+                caption.MinWidth=78;
                 caption.SetResourceReference(TextBlock.TextProperty, "Loc." + ColorKeys[i]);
                 caption.SetResourceReference(FrameworkElement.ToolTipProperty, "Loc.ResetHint");
                 caption.MouseLeftButtonDown+=(s,e)=>{
@@ -194,18 +213,26 @@ namespace EasyVibrance
                     enable.IsChecked=false;
                     ToggleEffect(i);
                 };
-                var bar=bars[i]=new Slider { Minimum=mins[i],Maximum=maxes[i],Foreground=ColorOf(Shades[i]),
+                var bar=bars[i]=new Slider { Minimum=mins[i],Maximum=maxes[i],
                     VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,20,0),LargeChange=5 };
+                bar.SetResourceReference(Control.ForegroundProperty,"EV.Blue");
                 var box=inputs[i]=new TextBox { TextAlignment=TextAlignment.Center, FontSize=15, Height=36,
                     VerticalAlignment=VerticalAlignment.Center, MaxLength=7 };
                 bar.SetResourceReference(AutomationProperties.NameProperty, "Loc." + ColorKeys[i]);
                 box.SetResourceReference(AutomationProperties.NameProperty, "Input." + ColorKeys[i]);
                 var labels = new StackPanel { VerticalAlignment=VerticalAlignment.Center };
                 labels.Children.Add(caption);
-                limits[i]=Text("",12,"#FFC780");
+                limits[i]=Text("",12,"EV.Orange");
                 limits[i].Visibility=Visibility.Collapsed;
                 labels.Children.Add(limits[i]);
                 Put(row,emblem,labels,bar,box,enable);
+                if (i!=0)
+                {
+                    var line=new Border { Height=1, VerticalAlignment=VerticalAlignment.Top, IsHitTestVisible=false };
+                    line.SetResourceReference(Border.BackgroundProperty,"EV.Line");
+                    Grid.SetColumnSpan(line,row.ColumnDefinitions.Count);
+                    row.Children.Add(line);
+                }
                 Find<UniformGrid>("Sliders").Children.Add(row);
                 bar.ValueChanged+=(s,e)=>{
                     if (updating || data.Current == null) return;

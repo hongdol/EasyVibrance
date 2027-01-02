@@ -108,7 +108,6 @@ namespace EasyVibrance
                 displayed=null;
                 keyButtons.Clear();
                 draftKeys=null;
-                crests.Clear();
                 Array.Clear(inputs,0,inputs.Length);
                 Array.Clear(bars,0,bars.Length);
                 Array.Clear(rows,0,rows.Length);

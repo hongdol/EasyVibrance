@@ -50,17 +50,11 @@ namespace EasyVibrance
             action();
         };
         static Stream Resource(string name) => Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
-        static SolidColorBrush ColorOf(string hex)
-        {
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-            brush.Freeze();
-            return brush;
-        }
-
         internal Dashboard(Library model, string file, bool preview = false, RecoveryStore recovery = null,
             bool paceCursor = false)
         {
             data = model;
+            SetPalette(model.darkMode);
             data.appKeys = AppCommand.Resolve(data.appKeys);
             output = new DisplayWorker(recovery, DisplayReport, DisplayCapability,
                 visiblePointer: paceCursor ? new Func<long?>(CursorPacing.VisiblePointer) : null);
@@ -134,6 +128,7 @@ namespace EasyVibrance
         {
             if (Root!=null) return;
             using (var markup=Resource("Studio.xaml")) Root=(Grid)XamlReader.Load(markup);
+            AttachPalette(Root.Resources);
             double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Width-12)/Root.Width,
                 (SystemParameters.WorkArea.Height-12)/Root.Height));
             Window.Width=Root.Width*scale;
@@ -237,7 +232,7 @@ namespace EasyVibrance
             int ms=watcher!=null && watcher.Connected && !session.Active && updateCheck==null ? 2000 : 250;
             if (pulse.Interval.TotalMilliseconds!=ms) pulse.Interval=TimeSpan.FromMilliseconds(ms);
             if (wasActive && !session.Active) QueueUpdatePrompt();
-            if (session.Active && (idle.IsEnabled || transitions.Count>0)) StopMotion();
+            if (session.Active && transitions.Count>0) StopMotion();
             if (updateCheck!=null && (session.Active || data.Match(name)!=null)) updateCheck.Cancel();
         }
 
@@ -403,7 +398,7 @@ namespace EasyVibrance
             if (Label("Status").Text!=text && !InDialog) Fade(Label("Status"),.65,130);
             Label("Status").Text = text;
             Label("Status").ToolTip = text;
-            Find<System.Windows.Shapes.Ellipse>("StatusDot").Fill = ColorOf(warning ? "#FF858F" : "#5DE1C4");
+            Find<System.Windows.Shapes.Ellipse>("StatusDot").Fill = ColorOf(warning ? "EV.Red" : "EV.Green");
         }
         void Warn(string reason)
         {

@@ -71,8 +71,7 @@ namespace EasyVibrance
                     m.Title+"  ·  "+(mode==ColorMode.Hdr ? "HDR" : "SDR");
             string status = mode==ColorMode.Unknown ? T("UnknownMode") :
                 WideLabel(m,mode);
-            return single ? (String.IsNullOrWhiteSpace(m.Color.Model) ? m.Title : m.Color.Model)+
-                "  ·  "+m.Resolution+(vendors[m]==null ? "" : "  ·  "+vendors[m])+"\n"+status : m.Title+"  ·  "+status;
+            return single ? m.Title+"  ·  "+m.Resolution+(vendors[m]==null ? "" : "  ·  "+vendors[m])+"\n"+status : m.Title+"  ·  "+status;
         }
 
         bool showingLastCheck;
@@ -97,7 +96,7 @@ namespace EasyVibrance
                 Label("ScreenSummary").Text=T("ColorVerified",count);
                 showingLastCheck = true;
             }
-            button.Foreground = ColorOf(limited ? "#FFCF8C" : "#BBCEEB");
+            button.Foreground = ColorOf(limited ? "EV.Orange" : "EV.Link");
             button.ToolTip = String.Join("\n",targets.Select(m=>m.Title+"  ·  "+
                 LastCheck(m,game.Active.monitors.Resolve(game,m))));
             // The guide can stay open while a game becomes the foreground
@@ -163,17 +162,17 @@ namespace EasyVibrance
             box.Children.Add(title);
             var meta=new[] { m.Resolution, vendors[m], ModeFlags("HDR",c.HdrSupported,c.HdrSelected),
                 ModeFlags("WCG",c.WideSupported,c.WideSelected) };
-            box.Children.Add(ColorLine(String.Join("   /   ",meta.Where(s=>!String.IsNullOrWhiteSpace(s))),"#ACBDD5"));
+            box.Children.Add(ColorLine(String.Join("   /   ",meta.Where(s=>!String.IsNullOrWhiteSpace(s))),"EV.Secondary"));
             bool blocked=HoldsCurve(m);
             string curve=modes[m].IsWide() ? WideLabel(m,modes[m]) :
                 modes[m]==ColorMode.Unknown ? T("UnknownMode") :
                 blocked ? T("HdrBlocked") : (modes[m]==ColorMode.Hdr ? T("HdrTry") : "SDR");
             if (!m.HasStableId) curve=T("UnidentifiedDisplay");
-            box.Children.Add(ColorLine(curve,blocked ? "#FFCA82" : "#70E2CE"));
+            box.Children.Add(ColorLine(curve,blocked ? "EV.Orange" : "EV.Green"));
             bool canColor=vendors[m]!=null && m.HasStableId;
             box.Children.Add(ColorLine(canColor ? T("Saturation")+"  ·  "+T("AvailableNow") : T("NoSaturation"),
-                canColor ? "#70E2CE" : "#FFCA82"));
-            if (look!=null) box.Children.Add(ColorLine(look.name+"   /   "+LastCheck(m,look),"#D0DBEF"));
+                canColor ? "EV.Green" : "EV.Orange"));
+            if (look!=null) box.Children.Add(ColorLine(look.name+"   /   "+LastCheck(m,look),"EV.Secondary"));
             return box;
         }
 

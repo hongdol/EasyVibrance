@@ -24,7 +24,7 @@ namespace EasyVibrance
             {
                 var monitor = monitors.FirstOrDefault(m => m.Device == screen.DeviceName);
                 if (monitor == null) continue;
-                var caption = Text(monitor.Title,24,"#A9F7E9");
+                var caption = Text(monitor.Title,24,"EV.Green");
                 caption.HorizontalAlignment=HorizontalAlignment.Center;
                 caption.Margin=new Thickness(4,24,4,24);
                 var badge = Floating(Root.Resources,caption,220);
@@ -131,7 +131,7 @@ namespace EasyVibrance
             var all=states.OrderByDescending(p=>warnings.Contains(p.Key)).Select(p=>p.Value).ToArray();
             label.Text=globalDisplayError ?? String.Join("   /   ",all);
             label.ToolTip=globalDisplayError ?? String.Join("\n",all);
-            label.Foreground=ColorOf(globalDisplayError!=null || warnings.Count>0 ? "#FF969D" : "#5DE1C4");
+            label.Foreground=ColorOf(globalDisplayError!=null || warnings.Count>0 ? "EV.Red" : "EV.Green");
         }
 
         void ConnectMonitors()
@@ -172,6 +172,7 @@ namespace EasyVibrance
             if (game == null) return;
             var plan = game.Active.monitors;
             var targets = monitors.Where(m => plan.Resolve(game, m) != null).ToArray();
+            DisplayArt(targets);
             string caption = plan.mode == MonitorPlan.All ? T("AllCount", targets.Length) :
                 targets.Length == 0 ? T("Offline") : targets.Length == 1 ? targets[0].Title :
                 T("ScreenCount", targets.Length);
@@ -230,7 +231,7 @@ namespace EasyVibrance
                 var counter=Label("TargetCount");
                 counter.Visibility=VisibleIf(manual || count==0);
                 counter.Text=T("TargetCount",count+" / "+monitors.Length);
-                counter.Foreground=ColorOf(count==0 ? "#FFCA82" : "#72EBD4");
+                counter.Foreground=ColorOf(count==0 ? "EV.Orange" : "EV.Green");
                 Label("Error").Text=invalid ? T("SelectOne") : "";
                 Btn("EditorSubmit").IsEnabled=!invalid;
             }
@@ -283,23 +284,23 @@ namespace EasyVibrance
             number.Margin=new Thickness(0,0,0,7);
             icon.Children.Add(number);
             var meta=new StackPanel { VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,12,0), ToolTip=detail };
-            var caption=Text(title,15,monitor==null ? "#FFCA82" : "#F2F3FC");
+            var caption=Text(title,15,monitor==null ? "EV.Orange" : "EV.Text");
             caption.FontWeight=FontWeights.SemiBold;
             meta.Children.Add(caption);
             string info=monitor==null ? detail : detail.Substring(monitor.Title.Length).TrimStart(' ','/');
-            var description=Text(info,13,"#B1BDD6");
+            var description=Text(info,13,"EV.Secondary");
             description.Margin=new Thickness(0,4,0,0);
             if (monitor!=null)
             {
                 description.TextWrapping=TextWrapping.Wrap;
                 description.LineHeight=19;
                 if (modes.TryGetValue(monitor,out var modeInfo) && modeInfo!=ColorMode.Sdr)
-                    description.Foreground=ColorOf("#FFCA82");
+                    description.Foreground=ColorOf("EV.Orange");
             }
             meta.Children.Add(description);
 
             var slot=new Grid();
-            var fixedValue=Text(look.name,14,"#CBC2FF");
+            var fixedValue=Text(look.name,14,"EV.Link");
             fixedValue.TextAlignment=TextAlignment.Right;
             slot.Children.Add(fixedValue);
             var source=new ComboBox { Style=(Style)Modal.Resources["monitorSource"],IsSynchronizedWithCurrentItem=false,
@@ -338,9 +339,9 @@ namespace EasyVibrance
                 Grid.SetColumnSpan(option,4);
                 option.Margin=new Thickness(0,10,0,2);
                 var message=new StackPanel();
-                var label=Text(T(prefix+"Try"),14,"#FFCA82");
+                var label=Text(T(prefix+"Try"),14,"EV.Orange");
                 label.FontWeight=FontWeights.SemiBold;
-                var hint=Text(T(prefix+"Hint"),13,"#B1BDD6");
+                var hint=Text(T(prefix+"Hint"),13,"EV.Secondary");
                 hint.TextWrapping=TextWrapping.Wrap;
                 hint.LineHeight=19;
                 hint.Margin=new Thickness(0,3,0,0);
@@ -364,9 +365,9 @@ namespace EasyVibrance
                 source.Visibility=choose ? Visibility.Visible : Visibility.Collapsed;
                 fixedValue.Visibility=VisibleIf(!choose && !manual);
                 fixedValue.ToolTip=fixedValue.Text=enabled ? look.name : T("Off");
-                card.Background=ColorOf(enabled ? "#1C2435" : "#121721");
-                card.BorderBrush=ColorOf(enabled ? "#384663" : "#292F40");
-                frame.Stroke=number.Foreground=ColorOf(monitor==null ? "#FFCA82" : enabled ? "#B9ACFF" : "#808CA8");
+                card.Background=ColorOf(enabled ? "EV.Layer" : "EV.Surface");
+                card.BorderBrush=ColorOf(enabled ? "EV.Blue" : "EV.Line");
+                frame.Stroke=number.Foreground=ColorOf(monitor==null ? "EV.Orange" : enabled ? "EV.Link" : "EV.Secondary");
                 meta.Opacity=enabled ? 1 : .72;
             }
             toggle.Click+=(s,e)=>{

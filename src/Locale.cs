@@ -32,6 +32,20 @@ namespace EasyVibrance
         // Columns follow Codes. Keep complete sentences together so word order can vary.
         static readonly Dictionary<string, string[]> translations = new Dictionary<string, string[]>
         {
+            { "TourTitle", new[] { "단축키 설정", "Set up shortcuts", "ショートカットの設定", "Настройка клавиш" } },
+            { "TourIntro", new[] { "버튼을 누르고 원하는 키를 입력하세요. Esc를 누르면 입력을 취소합니다.", "Select a shortcut and press the new keys. Press Esc to cancel an edit.", "ボタンを選び、使いたいキーを押します。Esc で入力を取り消せます。", "Выберите сочетание и нажмите новые клавиши. Esc отменяет ввод." } },
+            { "TourVivid", new[] { "선명하게", "Vivid", "鮮やか", "Яркие цвета" } },
+            { "TourGame", new[] { "게임에서 프리셋 전환", "Switch presets in game", "ゲーム内でプリセットを切り替え", "Смена профиля в игре" } },
+            { "TourApp", new[] { "EasyVibrance 창에서만", "Only in the EasyVibrance window", "EasyVibrance ウィンドウ内のみ", "Только в окне EasyVibrance" } },
+            { "TourTry", new[] { "연습하기", "Try shortcuts", "試してみる", "Попробовать" } },
+            { "TourDemo", new[] { "두 단축키를 눌러 보세요. 아래 예시만 바뀌며 모니터 색상은 그대로입니다.", "Press either preset shortcut. Only the sample changes. Your display stays as it is.", "ショートカットを押してみましょう。下の画像だけが変わり、画面の色は変わりません。", "Нажмите клавиши профиля. Меняется только пример, цвета монитора остаются прежними." } },
+            { "TourBack", new[] { "이전", "Back", "戻る", "Назад" } },
+            { "TourSkip", new[] { "건너뛰기", "Skip", "スキップ", "Пропустить" } },
+            { "TourFinish", new[] { "프리셋 2개 저장", "Save both presets", "両方を保存", "Сохранить оба профиля" } },
+            { "FirstTitle", new[] { "어떤 게임에 적용할까요?", "Choose your first game", "最初のゲームを選択", "Выберите первую игру" } },
+            { "FirstBody", new[] { "게임으로 전환하면 선택한 색상을 적용하고\n다른 창으로 돌아오면 원래대로 복원합니다.", "Apply your colors when the game is in focus.\nSwitch windows to restore your desktop colors.", "ゲームに切り替えると選択した色を適用し、\n別のウィンドウに戻ると元の色に戻します。", "Цвета применяются при переходе в игру.\nПри смене окна возвращаются исходные цвета." } },
+            { "DarkMode", new[] { "다크 모드", "Dark mode", "ダークモード", "Тёмная тема" } },
+            { "ShowChannels", new[] { "홍돌 채널 아이콘 표시", "Show Hongdol links", "チャンネルのリンクを表示", "Ссылки Hongdol" } },
             { "VerificationIssue", new[] { "업데이트를 검증하지 못했습니다", "Update verification failed", "更新を検証できませんでした", "Не удалось проверить обновление" } },
             { "VerificationStopped", new[] { "안전을 위해 설치하지 않았습니다. 현재 버전과 프리셋은 그대로 유지됩니다.", "Installation was stopped. Your version and presets are unchanged.", "インストールを中止しました。現在のバージョンとプリセットは変わりません。", "Установка остановлена. Версия и профили не изменились." } },
             { "SomeDisplays", new[] { "일부 모니터에서 가능", "Available on some displays", "一部の画面で調整可能", "Доступно на части мониторов" } },

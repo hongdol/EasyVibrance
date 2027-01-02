@@ -70,12 +70,12 @@ namespace EasyVibrance
             if (kind!=null)
             {
                 var badge=new Border { VerticalAlignment=VerticalAlignment.Top, CornerRadius=new CornerRadius(6),
-                    Background=ColorOf(kind=="Added" ? "#173E3B" : kind=="Fixed" ? "#443529" : "#342E53"),
+                    Background=ColorOf(kind=="Added" ? "EV.GreenTint" : kind=="Fixed" ? "EV.OrangeTint" : "EV.Tint"),
                     Padding=new Thickness(8,3,8,3), Margin=new Thickness(0,0,10,0),
-                    Child=Text(T(kind),12,kind=="Added" ? "#7BEDD3" : kind=="Fixed" ? "#FFCC88" : "#C7BAFF") };
+                    Child=Text(T(kind),12,kind=="Added" ? "EV.Green" : kind=="Fixed" ? "EV.Orange" : "EV.Link") };
                 line.Children.Add(badge);
             }
-            var text=Text(summary,14,"#DEE5F6");
+            var text=Text(summary,14,"EV.Text");
             text.TextWrapping=TextWrapping.Wrap;
             text.TextTrimming=TextTrimming.None;
             text.LineHeight=21;

@@ -599,6 +599,7 @@ namespace EasyVibrance
                         (string)view.Find<System.Windows.Controls.Button>("Reset").Content==Locale.ForLanguage("Reset",i) &&
                         view.Find<System.Windows.Controls.TextBlock>("Chord").Text==Locale.T("Unbound"),"quick language applies and persists "+code);
                     Shot(view,"preview-"+code);
+                    view.CheckAppearance(code,temp,name=>Shot(view,name));
                     if (code!="ko")
                     {
                         Shot(view,"preset-dashboard-"+code);
@@ -682,6 +683,7 @@ namespace EasyVibrance
                 Click(submit);
                 Assert(model.Current.title=="FirstGame" && list.Items.Count==1 && looks.Items.Count==1,
                     "first game populates dashboard");
+                view.CheckTour(temp,name=>Shot(view,name));
                 Click(view.Find<System.Windows.Controls.Button>("Export"));
                 Shot(view,"preset-export");
                 Click(view.Find<System.Windows.Controls.Button>("Cancel"));

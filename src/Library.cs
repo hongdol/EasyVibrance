@@ -245,6 +245,7 @@ namespace EasyVibrance
         public string deferredUpdate;
         public bool hideHdrGuide, hideColorGuide;
         public bool minimizeOnStart, hotkeys = true;
+        public bool darkMode, hideChannels, skipKeyTour;
         public Dictionary<string,int> appKeys;
         [ScriptIgnore] public Game Current => games.Count == 0 ? null : games[selectedGame];
 

@@ -132,9 +132,9 @@ namespace EasyVibrance
             {
                 view.Show();
                 Pump(150);
-                Assert(new WindowInteropHelper(view.Window).Handle==handle && view.crests.Count==29 &&
+                Assert(new WindowInteropHelper(view.Window).Handle==handle && view.Find<StackPanel>("Links").Children.Count==4 &&
                     view.looks.SelectedIndex==view.data.Current.selected && view.bars[2].Value==180,
-                    "rebuild keeps HWND, selection and one set of wave paths");
+                    "rebuild keeps HWND, selection and one set of channel links");
                 Assert(view.Modal==null,"rebuilding the dashboard does not create editors");
                 if (i==0) view.Btn("Settings").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 else if (i==1) view.Window.Dispatcher.InvokeAsync(()=>view.EditGame(view.data.Current));
@@ -226,7 +226,7 @@ namespace EasyVibrance
                             label,elapsed.Elapsed.TotalSeconds,processes.Length,cpu,100*cpu/elapsed.Elapsed.TotalMilliseconds/Environment.ProcessorCount,
                             cycles/1e6,processes.Sum(p=>p.WorkingSet64)/1048576d,processes.Sum(p=>p.PrivateMemorySize64)/1048576d,
                             ticks,reads,checks,driver.reads+driver.colorReads-samples,driver.writes+driver.boosts-writes,GC.CollectionCount(0)-gen0,PrivateResident(processes)));
-                        Assert(!view.Window.IsVisible && !view.idle.IsEnabled && view.transitions.Count==0,"no background animations "+label);
+                        Assert(!view.Window.IsVisible && view.transitions.Count==0,"no background animations "+label);
                         if (label!="switch") Assert(driver.reads+driver.colorReads==samples && driver.writes+driver.boosts==writes,
                             "no steady driver traffic "+label);
                     }

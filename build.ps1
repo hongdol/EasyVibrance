@@ -59,7 +59,8 @@ try {
         "/r:$wpf/WindowsBase.dll","/r:$wpf/PresentationCore.dll","/r:$wpf/PresentationFramework.dll",
         '/resource:src/Studio.xaml,Studio.xaml','/resource:src/Dialogs.xaml,Dialogs.xaml','/resource:out/Logo.png,EasyVibrance.png')
     $params += Get-ChildItem assets/links/*.png | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
-    # Only ship the two flattened banners. SVG sources and build tools stay out of the app.
+    # The dashboard and practice view share a locally rendered display image.
+    $params += '/resource:assets/banners/ridge.png,ridge.png'
     $params += '/resource:assets/banners/display.jpg,display.jpg','/resource:assets/banners/prism.jpg,prism.jpg'
     $assemblyVersion = "$Version.0"
     @(

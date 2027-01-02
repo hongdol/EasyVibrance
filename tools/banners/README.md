@@ -1,6 +1,7 @@
 # HDR and update artwork
 
-The desktop app ships only `assets/banners/display.jpg` and `prism.jpg`.
+The desktop app embeds `assets/banners/display.jpg`, `prism.jpg` and `ridge.png`.
+`ridge.svg` is the source of the monitor and shortcut practice illustration.
 Windows decodes the matching asset on demand. Neither SVG parsing nor Node.js is
 part of the Windows build or the installed app.
 

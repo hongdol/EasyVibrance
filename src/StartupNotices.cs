@@ -103,7 +103,7 @@ namespace EasyVibrance
             var color=Label("HdrColor");
             int supported=targets.Count(m=>vendors.TryGetValue(m,out var vendor) && vendor!=null);
             color.Text=T(supported==targets.Length ? "AvailableNow" : supported==0 ? "NoSaturation" : "SomeDisplays");
-            color.Foreground=ColorOf(supported==targets.Length ? "#69E1CA" : "#FFCD89");
+            color.Foreground=ColorOf(supported==targets.Length ? "EV.Green" : "EV.Orange");
             Label("HdrInstructions").Text="1    "+T("PickGameStep")+"\n2    "+WithKey("Screen",T("PickMonitorStep"))+
                 "\n3    "+T("SaveHdrStep");
             Switch("MuteHdr").IsChecked=false;
@@ -193,23 +193,23 @@ namespace EasyVibrance
             }
             foreach (var note in notes)
             {
-                if (rows.Children.Count>0) rows.Children.Add(new Border { Height=1, Background=ColorOf("#2C3549") });
+                if (rows.Children.Count>0) rows.Children.Add(new Border { Height=1, Background=ColorOf("EV.Line") });
                 AddOfferRow(rows,note);
             }
         }
 
         void AddOfferRow(StackPanel rows, ReleaseHistory.Note note)
         {
-            var summary=Text(note.Summary,15,"#E2E8F4");
+            var summary=Text(note.Summary,15,"EV.Text");
             summary.TextWrapping=TextWrapping.Wrap;
             summary.TextTrimming=TextTrimming.None;
             summary.LineHeight=22;
-            var arrow=new Path { Stroke=ColorOf("#AFBFDB"), StrokeThickness=1.6, VerticalAlignment=VerticalAlignment.Center,
+            var arrow=new Path { Stroke=ColorOf("EV.Secondary"), StrokeThickness=1.6, VerticalAlignment=VerticalAlignment.Center,
                 Visibility=VisibleIf(note.Detail!=null), Data=Geometry.Parse("M1,1 L6,6 11,1") };
             bool hdr=note.Title.IndexOf("HDR",StringComparison.OrdinalIgnoreCase)>=0;
             var icon=new Border { Width=38, Height=38, CornerRadius=new CornerRadius(11), HorizontalAlignment=HorizontalAlignment.Left,
-                Background=ColorOf(hdr ? "#1B393E" : "#342F54"),
-                Child=new Path { Stroke=ColorOf(hdr ? "#6BE4CE" : "#BEAFFF"), StrokeThickness=1.6,
+                Background=ColorOf(hdr ? "EV.GreenTint" : "EV.Tint"),
+                Child=new Path { Stroke=ColorOf(hdr ? "EV.Green" : "EV.Link"), StrokeThickness=1.6,
                     VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,
                     Data=Geometry.Parse(hdr ? "M1,1 H19 V14 H1 Z M10,14 V18 M5,18 H15" :
                         "M1,1 H11 L16,6 V19 H1 Z M10,1 V7 H16 M5,11 H12 M5,15 H10") }};
@@ -226,11 +226,11 @@ namespace EasyVibrance
                 return;
             }
             button.ToolTip=note.Title;
-            var detail=Text(note.Detail,14,"#B6C2D8");
+            var detail=Text(note.Detail,14,"EV.Secondary");
             detail.TextWrapping=TextWrapping.Wrap;
             detail.TextTrimming=TextTrimming.None;
             detail.LineHeight=21;
-            var more=new Border { BorderBrush=ColorOf("#705DB3"),BorderThickness=new Thickness(2,0,0,0),
+            var more=new Border { BorderBrush=ColorOf("EV.Blue"),BorderThickness=new Thickness(2,0,0,0),
                 Padding=new Thickness(12,0,0,0),Margin=new Thickness(52,0,22,14),Child=detail,Visibility=Visibility.Collapsed };
             System.Windows.Automation.AutomationProperties.SetName(button,note.Title+" / "+note.Summary);
             button.Click+=(s,e)=>{

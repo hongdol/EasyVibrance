@@ -40,10 +40,12 @@ namespace EasyVibrance
             });
             Click("HdrToggle",()=>SetSteps(Find<StackPanel>("HdrSteps").Visibility!=Visibility.Visible));
             Click("BrowseHistory",ToggleHistory);
+            SetUpTour();
             Click("EditorClose", CloseDialog);
-            Click("EditorCancel",()=>{ if (historyOpen) ToggleHistory(); else CloseDialog(); });
+            Click("EditorCancel",()=>{ if (historyOpen) ToggleHistory(); else if (page==DialogPage.Tour && practicing) TourStep(false); else CloseDialog(); });
             Click("EditorSubmit", () => {
-                if (page==DialogPage.Game) TryAction(SaveGame);
+                if (page==DialogPage.Tour) TryAction(AdvanceTour);
+                else if (page==DialogPage.Game) TryAction(SaveGame);
                 else if (IsGuide) ConfirmGuide();
                 else if (page==DialogPage.Update && !historyOpen) UpdateAction();
                 else if (commitPreset!=null && Btn("EditorSubmit").IsEnabled) TryAction(() => {
@@ -61,6 +63,8 @@ namespace EasyVibrance
         void OpenSettings()
         {
             EnsureDialogs();
+            Switch("DarkMode").IsChecked=data.darkMode;
+            Switch("ShowChannels").IsChecked=!data.hideChannels;
             Switch("StartInTray").IsChecked=data.minimizeOnStart;
             Switch("AutomaticUpdates").IsChecked=data.autoUpdates;
             Btn("RestoreGuide").Visibility=VisibleIf(data.hideHdrGuide || data.hideColorGuide);
@@ -75,7 +79,7 @@ namespace EasyVibrance
         Action<WF.Keys> capture;
         IInputElement focusBeforeDialog;
 
-        enum DialogPage { Standard, Settings, Game, Update, Hdr, Color, Preset, Shortcut, Monitor }
+        enum DialogPage { Standard, Settings, Game, Tour, Update, Hdr, Color, Preset, Shortcut, Monitor }
         bool IsGuide => page==DialogPage.Hdr || page==DialogPage.Color;
         Action commitPreset;
         DialogPage page;
@@ -104,7 +108,7 @@ namespace EasyVibrance
             Find<Border>("EditorPanel").Visibility=editor ? Visibility.Visible : Visibility.Collapsed;
             if (editor)
             {
-                foreach (var panel in new[] { DialogPage.Game,DialogPage.Update,DialogPage.Hdr,DialogPage.Color,DialogPage.Preset,DialogPage.Shortcut,DialogPage.Monitor })
+                foreach (var panel in new[] { DialogPage.Game,DialogPage.Tour,DialogPage.Update,DialogPage.Hdr,DialogPage.Color,DialogPage.Preset,DialogPage.Shortcut,DialogPage.Monitor })
                     Find<StackPanel>(panel+"Editor").Visibility=page==panel ? Visibility.Visible : Visibility.Collapsed;
                 var context=Label("EditorGame");
                 bool updates=page==DialogPage.Update;
@@ -139,6 +143,7 @@ namespace EasyVibrance
             if (data.NeedsReview && !preview) { FinishMigration(false); return; }
             if (page==DialogPage.Update && InDialog) DismissUpdate();
             HideBadges();
+            if (page==DialogPage.Tour && InDialog) EndTour();
             if (page==DialogPage.Preset) ClearCopyDestination();
             editingMonitors = false;
             capture=null;
@@ -161,21 +166,25 @@ namespace EasyVibrance
             {
                 if ((page==DialogPage.Preset && CopyGame.IsDropDownOpen) ||
                     (page==DialogPage.Update && HistoryVersion.IsDropDownOpen)) return;
-                if (historyOpen) ToggleHistory();
+                if (page==DialogPage.Tour && tourSlot>=0) StopTourCapture();
+                else if (historyOpen) ToggleHistory();
                 else if (recording!=null) EndRecording(); else CloseDialog();
                 e.Handled=true;
                 return;
             }
-            if (InDialog && capture==null && recording==null) return;
-            if (capture!=null && (e.Key==Key.Tab || !Find<Border>("KeyCapture").IsKeyboardFocusWithin &&
+            bool tour=InDialog && page==DialogPage.Tour;
+            if (InDialog && capture==null && recording==null && !(tour && practicing)) return;
+            if (tour && (e.Key==Key.Tab || e.IsRepeat)) return;
+            if (!tour && capture!=null && (e.Key==Key.Tab || !Find<Border>("KeyCapture").IsKeyboardFocusWithin &&
                 (e.Key==Key.Enter || e.Key==Key.Space))) return;
-            if (InDialog) e.Handled=true;
+            if (InDialog && !(tour && practicing)) e.Handled=true;
             Key key=e.Key==Key.System ? e.SystemKey : e.Key;
             if (key == Key.LeftCtrl || key==Key.RightCtrl || key==Key.LeftShift || key==Key.RightShift ||
                 key==Key.LeftAlt || key==Key.RightAlt) return;
             if ((Keyboard.Modifiers & ModifierKeys.Windows)!=0 || key==Key.LWin || key==Key.RWin)
             {
-                if (recording!=null) Label("ShortcutHint").Text=T("NoWinKey");
+                if (tour) { if (!practicing) Label("TourHint").Text=T("NoWinKey"); }
+                else if (recording!=null) Label("ShortcutHint").Text=T("NoWinKey");
                 else if (InDialog)
                 {
                     Label("Error").Text=T("NoWinKey");
@@ -188,12 +197,13 @@ namespace EasyVibrance
             if ((Keyboard.Modifiers & ModifierKeys.Control)!=0) chord |= WF.Keys.Control;
             if ((Keyboard.Modifiers & ModifierKeys.Alt)!=0) chord |= WF.Keys.Alt;
             if (!InDialog) e.Handled=InvokeAppKey(chord,e.IsRepeat);
+            else if (tour && practicing) e.Handled=PracticeKey(chord);
             else if (recording!=null) AssignAppKey(chord);
             else capture(chord);
         }
         void Note(string text)
         {
-            var label=Text(text,14,"#B1BBD2");
+            var label=Text(text,14,"EV.Secondary");
             label.TextWrapping=TextWrapping.Wrap;
             label.LineHeight=21;
             label.Margin=new Thickness(0,6,0,10);
@@ -278,7 +288,9 @@ namespace EasyVibrance
         void RefreshPending()
         {
             if (draftKeys==null) return;
-            bool changed=Switch("StartInTray").IsChecked!=data.minimizeOnStart ||
+            bool changed=Switch("DarkMode").IsChecked!=data.darkMode ||
+                Switch("ShowChannels").IsChecked!=!data.hideChannels ||
+                Switch("StartInTray").IsChecked!=data.minimizeOnStart ||
                 Switch("AutomaticUpdates").IsChecked!=data.autoUpdates ||
                 draftKeys.Any(pair=>data.appKeys[pair.Key]!=pair.Value);
             Btn("SaveSettings").IsEnabled=changed && recording==null;
@@ -294,7 +306,7 @@ namespace EasyVibrance
                 draftKeys=AppCommand.Resolve(null);
                 UpdateKeyRows();
             });
-            foreach (var option in new[] { minimize, auto })
+            foreach (var option in new[] { minimize, auto, Switch("DarkMode"), Switch("ShowChannels") })
             {
                 option.Checked += (s,e) => RefreshPending();
                 option.Unchecked += (s,e) => RefreshPending();
@@ -310,8 +322,13 @@ namespace EasyVibrance
                     if (!data.autoUpdates) updateCheck?.Cancel();
                     ScheduleCheck(1);
                 }
+                bool repaint=data.darkMode!=(Switch("DarkMode").IsChecked==true) ||
+                    data.hideChannels!=(Switch("ShowChannels").IsChecked!=true);
+                data.darkMode=Switch("DarkMode").IsChecked==true;
+                data.hideChannels=Switch("ShowChannels").IsChecked!=true;
                 data.appKeys=draftKeys;
                 CloseDialog();
+                if (repaint) ApplyAppearance();
                 RefreshAppHints();
                 Save();
             });

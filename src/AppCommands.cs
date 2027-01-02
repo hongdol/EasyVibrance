@@ -140,11 +140,11 @@ namespace EasyVibrance
                 var button=keyButtons[command.Id];
                 var key=(Keys)draftKeys[command.Id];
                 button.Content=recording==command.Id ? T("KeyPrompt") : KeyChord.Label(key);
-                button.Background=ColorOf(recording==command.Id ? "#5647AF" : "#292F43");
+                button.Background=ColorOf(recording==command.Id ? "EV.Tint" : "EV.Control");
                 button.ToolTip=T("PressKey",T(command.Caption));
                 AutomationProperties.SetName(button,T(command.Caption)+"  "+button.Content);
             }
-            Label("ShortcutHint").Foreground=ColorOf("#AFBAD1");
+            Label("ShortcutHint").Foreground=ColorOf("EV.Secondary");
             Label("ShortcutHint").Visibility=VisibleIf(recording!=null);
             Label("ShortcutHint").Text=recording==null ? "" : T("RecordHint");
             RefreshPending();
@@ -163,7 +163,7 @@ namespace EasyVibrance
             if (other!=null || !AppCommand.Allowed(chord))
             {
                 Label("ShortcutHint").Text=other==null ? T("RecordHint") : T("KeyTaken",T(other.Caption));
-                Label("ShortcutHint").Foreground=ColorOf("#FFB7A6");
+                Label("ShortcutHint").Foreground=ColorOf("EV.Red");
                 return;
             }
             draftKeys[recording]=(int)chord;

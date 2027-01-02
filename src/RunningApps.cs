@@ -222,10 +222,13 @@ namespace EasyVibrance
 
         void SaveGame()
         {
+            bool first=data.games.Count==0 && editingGame==null && !data.skipKeyTour;
             data.Configure(editingGame,GameTitle.Text,GameFile.Text);
+            if (first) data.skipKeyTour=true;
             CloseDialog();
             DrawGames();
             Changed();
+            if (first) StartTour();
         }
 
         void ProcessMessage(string key,string glyph)
@@ -249,7 +252,7 @@ namespace EasyVibrance
                 var file=Text(item.FileName,14);
                 file.Margin=new Thickness(0,0,14,0);
                 file.FontWeight=FontWeights.SemiBold;
-                Put(row,pickerIcons.Picture(item.Executable,26),file,Text(showTitle ? item.Title : "",13,"#B6BFD6"));
+                Put(row,pickerIcons.Picture(item.Executable,26),file,Text(showTitle ? item.Title : "",13,"EV.Secondary"));
                 Results.Items.Add(row);
                 if (String.Equals(GameFile.Text,item.Executable ?? item.FileName,StringComparison.OrdinalIgnoreCase))
                     Results.SelectedItem=row;
