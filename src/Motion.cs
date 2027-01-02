@@ -19,8 +19,6 @@ namespace EasyVibrance
         // are valid immediately, even if a transition is interrupted or skipped.
         readonly Dictionary<Tuple<IAnimatable,DependencyProperty>,AnimationClock> transitions =
             new Dictionary<Tuple<IAnimatable,DependencyProperty>,AnimationClock>();
-        readonly DispatcherTimer idle = new DispatcherTimer { Interval=TimeSpan.FromSeconds(7) };
-        int lastInput;
         Func<bool> motionPreference;
         bool MotionAllowed => Root!=null && !disposed && Window.IsVisible && Window.WindowState!=WindowState.Minimized &&
             session?.Active!=true && motionPreference();
@@ -30,16 +28,11 @@ namespace EasyVibrance
             motionPreference=()=>!preview && Window.IsActive && SystemParameters.ClientAreaAnimation &&
                 !SystemParameters.HighContrast;
             SystemParameters.StaticPropertyChanged+=MotionSettingsChanged;
-            Window.Activated+=(s,e)=>ScheduleIdle();
             Window.Deactivated+=(s,e)=>StopMotion();
             Window.StateChanged+=(s,e)=>RefreshMotion();
             Window.IsVisibleChanged+=(s,e)=>RefreshMotion();
-            Window.PreviewKeyDown+=(s,e)=>ScheduleIdle();
-            Window.PreviewMouseDown+=(s,e)=>ScheduleIdle();
-            Window.PreviewMouseWheel+=(s,e)=>ScheduleIdle();
             Window.PreviewMouseMove+=PointerMoved;
             Window.MouseLeave+=(s,e)=>{ lastHit=null; hovered=null; };
-            idle.Tick+=(s,e)=>IdleAccent();
         }
 
         void SetUpMotion()
@@ -69,12 +62,11 @@ namespace EasyVibrance
 
         void RefreshMotion()
         {
-            if (MotionAllowed) ScheduleIdle(); else StopMotion();
+            if (!MotionAllowed) StopMotion();
         }
 
         void StopMotion()
         {
-            idle.Stop();
             lastHit=null;
             hovered=null;
             foreach (var key in transitions.Keys.ToArray()) StopTransition(key);
@@ -133,12 +125,11 @@ namespace EasyVibrance
             double start=shade.Opacity;
             StopMotion();
             shade.Opacity=panel==null ? 0 : 1;
-            if (panel==null) ScheduleIdle();
             if (!MotionAllowed) return;
             Fade(shade,start,panel==null ? 100 : 150);
             if (panel==null) return;
             Fade(panel,.88,125);
-            Slide(panel,7,170);
+            Slide(panel,4,155);
         }
 
         void DragAccent(object source,double from)
@@ -158,17 +149,13 @@ namespace EasyVibrance
             double travel=rail.Width-rail.Height;
             Slide(knob,on ? -travel : travel,150,true);
             var accent=(Border)box.Template.FindName("accent",box);
-            var ink=(Ellipse)box.Template.FindName("ink",box);
-            // Keep the knob legible at both ends, including a mid-slide reversal.
             double start=accent.HasAnimatedProperties ? accent.Opacity : on ? 0 : 1;
             Fade(accent,start,120);
-            Fade(ink,start,120);
         }
 
         void WatchMenu(ComboBox menu)
         {
             menu.DropDownOpened+=(s,e)=>{
-                idle.Stop();
                 TurnArrow(menu,-1);
                 if (!MotionAllowed) return;
                 var popup=menu.Template.FindName("PART_Popup",menu) as Popup;
@@ -176,7 +163,6 @@ namespace EasyVibrance
             };
             menu.DropDownClosed+=(s,e)=>{
                 TurnArrow(menu,1);
-                ScheduleIdle();
             };
         }
 
@@ -205,7 +191,6 @@ namespace EasyVibrance
         Button hovered;
         void PointerMoved(object sender,MouseEventArgs e)
         {
-            lastInput=Environment.TickCount;
             if (lastHit==e.OriginalSource || !MotionAllowed) return;
             lastHit=e.OriginalSource;
             for (var hit=lastHit as Visual;hit!=null;hit=VisualTreeHelper.GetParent(hit) as Visual)
@@ -219,53 +204,13 @@ namespace EasyVibrance
             hovered=null;
         }
 
-        void ScheduleIdle()
-        {
-            idle.Stop();
-            if (!MotionAllowed || InDialog || Find<ComboBox>("Language").IsDropDownOpen) return;
-            lastInput=Environment.TickCount;
-            idle.Start();
-        }
-
-        void IdleAccent()
-        {
-            if (!MotionAllowed || InDialog) { idle.Stop(); return; }
-            if (unchecked((uint)(Environment.TickCount-lastInput))<7000 || Mouse.LeftButton==MouseButtonState.Pressed) return;
-            idle.Stop(); // One breath per interaction, never an ambient rendering loop.
-            if (data.Current!=null) { ShapeWave(true); return; }
-            var pad=Find<Canvas>("Gamepad");
-            var lift=new TranslateTransform();
-            pad.RenderTransform=lift;
-            Play(lift,TranslateTransform.YProperty,new DoubleAnimation(0,-3,Ms(1100)) {
-                AutoReverse=true,EasingFunction=new SineEase { EasingMode=EasingMode.EaseInOut }
-            });
-        }
-
-        void ShapeWave(bool ambient)
-        {
-            if (!MotionAllowed || InDialog) return;
-            int i=0;
-            foreach (var crest in crests)
-            {
-                var end=(Point)crest.GetAnimationBaseValue(BezierSegment.Point2Property);
-                double bend=Math.Cos(Math.PI*i++/(crests.Count-1));
-                var start=new Point(end.X+12*bend,end.Y-22*bend);
-                var curve=new PointAnimation(end,start,Ms(ambient ? 1450 : 195)) {
-                    AutoReverse=true,EasingFunction=new SineEase { EasingMode=EasingMode.EaseInOut }
-                };
-                if (ambient) Timeline.SetDesiredFrameRate(curve,24);
-                Play(crest,BezierSegment.Point2Property,curve);
-            }
-        }
-
         Look displayed;
         void SelectLook(Look look)
         {
             var previous=displayed;
             displayed=look;
             if (previous==null || previous==look || !MotionAllowed || InDialog) return;
-            Fade(Label("LookTitle"),.58,150);
-            ShapeWave(false);
+            Fade(Label("LookTitle"),.76,135);
         }
     }
 }

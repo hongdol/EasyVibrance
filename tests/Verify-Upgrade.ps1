@@ -5,7 +5,7 @@ if ((Get-Process -Name EasyVibrance -ErrorAction SilentlyContinue) -or
     (Test-Path (Join-Path $env:LOCALAPPDATA 'hongdol/EasyVibrance/recovery-v1.json'))) {
     throw 'Update integration test needs an idle application and an empty recovery queue'
 }
-foreach ($mode in 'success','rollback','tampered','interrupted','restart') {
+foreach ($mode in 'success','rollback','tampered','interrupted','restart','legacy','legacy-invalid','both') {
     $root=Join-Path $base $mode
     $work=Join-Path $root '.easyvibrance-update'
     New-Item -ItemType Directory -Path $work -Force | Out-Null
@@ -13,11 +13,16 @@ foreach ($mode in 'success','rollback','tampered','interrupted','restart') {
     Copy-Item out/UpgradeFixture.exe $exe
     Copy-Item (Join-Path (Split-Path $Candidate) 'NvAPIWrapper.dll') $root
     Copy-Item out/EasyVibrance-win-x64.zip (Join-Path $root 'release.zip')
-    $settings=Join-Path $root 'profiles.json'
-    $data=if($mode -eq 'rollback') { 'invalid test profile' } else { '{"autoUpdates":false,"autoApply":false,"minimizeOnStart":true,"games":[{"process":"EVFixtureNoMatch","presets":[{"name":"one","saturation":22,"effects":8}]}]}' }
+    $legacy=$mode -in 'legacy','legacy-invalid'
+    $settings=Join-Path $root $(if ($legacy) { 'settings.json' } else { 'profiles.json' })
+    if ($mode -eq 'both') { Set-Content -LiteralPath (Join-Path $root 'settings.json') -Value 'invalid, superseded' -Encoding ASCII }
+    $data=if($mode -in 'rollback','legacy-invalid') { 'invalid test profile' } else { '{"autoUpdates":false,"autoApply":false,"minimizeOnStart":true,"games":[{"process":"EVFixtureNoMatch","presets":[{"name":"one","saturation":22,"effects":8}]}]}' }
     Set-Content -LiteralPath $settings -Value $data -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $root 'README.md') -Value 'old readme' -Encoding ASCII
     $original=(Get-FileHash $settings).Hash
+    $backup=Join-Path $root 'profiles.json.bak'
+    Set-Content -LiteralPath $backup -Value 'pre-existing backup' -Encoding ASCII
+    $backupHash=(Get-FileHash $backup).Hash
     $launch=$exe
     if ($mode -eq 'interrupted') {
         $launch=Join-Path $root 'InterruptHost.exe'
@@ -37,10 +42,16 @@ foreach ($mode in 'success','rollback','tampered','interrupted','restart') {
         $failed=Test-Path (Join-Path $work 'failed')
         $pending=Test-Path (Join-Path $work 'EasyVibrance-win-x64.zip')
     } while (!$failed -and $pending -and [DateTime]::UtcNow -lt $until)
-    if ($failed -ne ($mode -in 'rollback','tampered','interrupted') -or ($pending -and !$failed)) { throw "Unexpected installation outcome $mode" }
+    if ($failed -ne ($mode -in 'rollback','tampered','interrupted','legacy-invalid') -or ($pending -and !$failed)) { throw "Unexpected installation outcome $mode" }
     $expected=if($failed) { 'out/UpgradeFixture.exe' } else { $Candidate }
     if ((Get-FileHash $exe).Hash -ne (Get-FileHash $expected).Hash -or (Get-FileHash $settings).Hash -ne $original -or
         (Test-Path (Join-Path $work 'installing'))) { throw "Unexpected executable, profile or journal $mode" }
+    if ((Get-FileHash $backup).Hash -ne $backupHash -or ($legacy -and (Test-Path (Join-Path $root 'profiles.json')))) {
+        throw "Startup probe wrote profile data in $mode"
+    }
+    if ($mode -eq 'both' -and (Get-Content -LiteralPath (Join-Path $root 'settings.json')) -ne 'invalid, superseded') {
+        throw 'Superseded import was changed'
+    }
     if ($failed -and (Get-Content (Join-Path $root 'README.md')) -ne 'old readme') { throw 'Rollback incomplete' }
     if ($failed -and (Test-Path (Join-Path $root 'notices/Components.md'))) { throw 'Rollback left new files behind' }
     if ($mode -eq 'interrupted') {
@@ -49,7 +60,7 @@ foreach ($mode in 'success','rollback','tampered','interrupted','restart') {
         if ((Get-Content -LiteralPath $receipt) -ne 'previous' -or
             (Get-Content (Join-Path $work 'failed')) -ne 'Interrupted') { throw 'Previous version did not restart after recovery' }
     }
-    if ($mode -in 'tampered','rollback') {
+    if ($mode -in 'tampered','rollback','legacy-invalid') {
         $failure=Get-Content (Join-Path $work 'failed')
         if ($failure[1] -ne "v$(([version]$Version).ToString(3))") { throw 'Missing failed version' }
     }

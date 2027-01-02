@@ -76,13 +76,13 @@ namespace EasyVibrance
                 CheckUpdates(false, gamesChecked:true);
                 return;
             }
-            OpenGuide(GuideDisplays());
+            OpenDisplayGuide();
         }
 
         void DismissUpdate()
         {
             // Do not stack a second modal on a manual check or a postponed update.
-            if (!guideSeen && !data.hideHdrGuide)
+            if (!guideSeen && (!data.hideHdrGuide || !data.hideColorGuide))
             {
                 guideInline=true;
                 ShowInlineGuide();
@@ -235,8 +235,8 @@ namespace EasyVibrance
                 staged?.RequiresRetry==true || state==UpdateState.InstallFailed ? "RetryPolicy" :
                 ready ? "LaterPolicy" : "UpdateHelp");
             Label("UpdatePolicy").Visibility=VisibleIf(state==UpdateState.InstallFailed);
-            var color=ColorOf(busy ? "#BDAEFF" : success ? "#66E6CA" : "#FFCA82");
-            Find<Border>("UpdateMark").Background=ColorOf(busy ? "#342D55" : success ? "#173A38" : "#412F24");
+            var color=ColorOf(busy ? "EV.Link" : success ? "EV.Green" : "EV.Orange");
+            Find<Border>("UpdateMark").Background=ColorOf(busy ? "EV.Tint" : success ? "EV.GreenTint" : "EV.OrangeTint");
             var mark=Find<System.Windows.Shapes.Path>("UpdateSymbol");
             mark.Stroke=color;
             mark.Data=System.Windows.Media.Geometry.Parse(success ? "M4,12 L10,18 21,6" :
@@ -398,9 +398,8 @@ namespace EasyVibrance
         {
             gameExitRetry.Stop();
             Open(T("Updates"),DialogPage.Update);
-            Label("EditorGame").ToolTip=Label("EditorGame").Text=T("InstalledVersion",ReleaseFeed.Installed.ToString(3));
             Label("UpdateMode").Text=T(data.autoUpdates ? "On" : "Off");
-            Label("UpdateMode").Foreground=ColorOf(data.autoUpdates ? "#65E6CC" : "#BEC7DB");
+            Label("UpdateMode").Foreground=ColorOf(data.autoUpdates ? "EV.Green" : "EV.Secondary");
             LoadHistory();
             HideDigest();
             if (staged!=null)

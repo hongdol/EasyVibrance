@@ -2,14 +2,14 @@
       x:Name="Modal" Background="Transparent" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
   <Grid.Resources>
       <Style x:Key="settingIcon" TargetType="Path">
-        <Setter Property="Stroke" Value="#B6ABFF"/><Setter Property="StrokeThickness" Value="1.7"/>
+        <Setter Property="Stroke" Value="{DynamicResource EV.Link}"/><Setter Property="StrokeThickness" Value="1.7"/>
         <Setter Property="StrokeLineJoin" Value="Round"/><Setter Property="StrokeStartLineCap" Value="Round"/>
         <Setter Property="StrokeEndLineCap" Value="Round"/><Setter Property="Width" Value="24"/>
         <Setter Property="Height" Value="24"/><Setter Property="VerticalAlignment" Value="Top"/>
       </Style>
       <Geometry x:Key="KeyIcon">M1,5 H23 V19 H1 Z M5,9 H6 M9,9 H10 M13,9 H14 M17,9 H18 M5,12 H6 M9,12 H10 M13,12 H14 M17,12 H18 M8,15 H16</Geometry>
       <Style x:Key="monitorMode" TargetType="RadioButton">
-        <Setter Property="Foreground" Value="#C0C8DA"/><Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="{DynamicResource EV.Secondary}"/><Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
           <Border x:Name="choice" Background="Transparent" CornerRadius="8" BorderThickness="1" Height="50">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -18,12 +18,12 @@
             </StackPanel>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="choice" Property="Background" Value="#242B3C"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="choice" Property="Background" Value="{DynamicResource EV.Control}"/></Trigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="choice" Property="Background" Value="Transparent"/>
-              <Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/>
+              <Setter Property="Foreground" Value="{DynamicResource EV.Link}"/><Setter Property="FontWeight" Value="SemiBold"/>
             </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="choice" Property="BorderBrush" Value="#DED8FF"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="choice" Property="BorderBrush" Value="{DynamicResource EV.Link}"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
       </Style>
@@ -32,27 +32,27 @@
           <DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></DataTemplate>
         </Setter.Value></Setter>
         <Setter Property="Height" Value="38"/><Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Foreground" Value="#F3F5FF"/>
+        <Setter Property="Foreground" Value="{DynamicResource EV.Text}"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
           <Grid>
             <ToggleButton ClickMode="Press" Focusable="False"
                           IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
               <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
-                <Border x:Name="selector" Background="#272F42" CornerRadius="8"/>
+                <Border x:Name="selector" Background="{DynamicResource EV.Line}" CornerRadius="8"/>
                 <ControlTemplate.Triggers>
-                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="selector" Property="Background" Value="#39435D"/></Trigger>
-                  <Trigger Property="IsChecked" Value="True"><Setter TargetName="selector" Property="Background" Value="#393257"/></Trigger>
+                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="selector" Property="Background" Value="{DynamicResource EV.Line}"/></Trigger>
+                  <Trigger Property="IsChecked" Value="True"><Setter TargetName="selector" Property="Background" Value="{DynamicResource EV.Hover}"/></Trigger>
                 </ControlTemplate.Triggers>
               </ControlTemplate></ToggleButton.Template>
             </ToggleButton>
             <DockPanel IsHitTestVisible="False" Margin="12,0">
-              <Path x:Name="arrow" RenderTransformOrigin="0.5,0.5" DockPanel.Dock="Right" Data="M0,0 L4,4 8,0" Stroke="#B6ABFF" StrokeThickness="1.5" VerticalAlignment="Center" Margin="8,0,0,0"/>
+              <Path x:Name="arrow" RenderTransformOrigin="0.5,0.5" DockPanel.Dock="Right" Data="M0,0 L4,4 8,0" Stroke="{DynamicResource EV.Link}" StrokeThickness="1.5" VerticalAlignment="Center" Margin="8,0,0,0"/>
               <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                 VerticalAlignment="Center"/>
             </DockPanel>
             <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True"
                    IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False">
-              <Border MinWidth="292" Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Padding="6" CornerRadius="12" Background="#191F2F" BorderBrush="#46516A" BorderThickness="1">
+              <Border MinWidth="292" Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Padding="6" CornerRadius="12" Background="{DynamicResource EV.Surface}" BorderBrush="{DynamicResource EV.Line}" BorderThickness="1">
                 <ScrollViewer MaxHeight="252" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                   <ItemsPresenter/>
                 </ScrollViewer>
@@ -62,14 +62,14 @@
         </ControlTemplate></Setter.Value></Setter>
         <Setter Property="ItemContainerStyle"><Setter.Value>
           <Style TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="#EAEFFF"/><Setter Property="ToolTip" Value="{Binding}"/>
+            <Setter Property="Foreground" Value="{DynamicResource EV.Text}"/><Setter Property="ToolTip" Value="{Binding}"/>
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
               <Border x:Name="option" Background="Transparent" CornerRadius="7" Height="36" Padding="10,0">
                 <ContentPresenter VerticalAlignment="Center"/>
               </Border>
               <ControlTemplate.Triggers>
-                <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#72EBD4"/><Setter TargetName="option" Property="Background" Value="#183238"/></Trigger>
-                <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="option" Property="Background" Value="#393257"/></Trigger>
+                <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="{DynamicResource EV.Green}"/><Setter TargetName="option" Property="Background" Value="{DynamicResource EV.GreenTint}"/></Trigger>
+                <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="option" Property="Background" Value="{DynamicResource EV.Hover}"/></Trigger>
               </ControlTemplate.Triggers>
             </ControlTemplate></Setter.Value></Setter>
           </Style>
@@ -78,17 +78,13 @@
       <Style x:Key="dialogHeader" TargetType="Border">
         <Setter Property="CornerRadius" Value="19,19,0,0"/>
         <Setter Property="Padding" Value="28,23,24,22"/>
-        <Setter Property="BorderBrush" Value="#32394F"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource EV.Line}"/>
         <Setter Property="BorderThickness" Value="0,0,0,1"/>
-        <Setter Property="Background"><Setter.Value>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.45">
-            <GradientStop Color="#2B284B" Offset="0"/><GradientStop Color="#191F2D" Offset="0.85"/>
-          </LinearGradientBrush>
-        </Setter.Value></Setter>
+        <Setter Property="Background" Value="{DynamicResource EV.Layer}"/>
       </Style>
   </Grid.Resources>
   <Border x:Name="EditorPanel" Visibility="Collapsed" Width="664" MaxHeight="704" VerticalAlignment="Center"
-          Style="{DynamicResource panel}" BorderBrush="#48506B" CornerRadius="20">
+          Style="{DynamicResource panel}" BorderBrush="{DynamicResource EV.Line}" CornerRadius="20">
     <Border.Resources>
       <Style x:Key="editorLabel" TargetType="TextBlock">
         <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/>
@@ -105,66 +101,68 @@
                   ToolTip="{DynamicResource Loc.Close}" AutomationProperties.Name="{DynamicResource Loc.Close}"/>
           <Image x:Name="UpdateLogo" Width="40" Height="40" Margin="0,0,14,0" Visibility="Collapsed"
                  ToolTip="GitHub / hongdol / EasyVibrance" RenderOptions.BitmapScalingMode="HighQuality"/>
-          <Border x:Name="EditorMark" Width="40" Height="40" Background="#403970" CornerRadius="12" Margin="0,0,14,0">
-            <Path x:Name="EditorIcon" Style="{StaticResource settingIcon}" VerticalAlignment="Center" Stroke="#DBD5FF"/>
+          <Border x:Name="EditorMark" Width="40" Height="40" Background="{DynamicResource EV.Tint}" CornerRadius="12" Margin="0,0,14,0">
+            <Path x:Name="EditorIcon" Style="{StaticResource settingIcon}" VerticalAlignment="Center" Stroke="{DynamicResource EV.Link}"/>
           </Border>
-          <TextBlock Style="{DynamicResource heading}" FontSize="22" VerticalAlignment="Center"
+          <TextBlock x:Name="EditorTitle" Style="{DynamicResource heading}" FontSize="22" VerticalAlignment="Center"
                      Text="{Binding Text, ElementName=ModalTitle}" Margin="0,0,14,0"/>
           <TextBlock x:Name="EditorGame" Style="{DynamicResource sub}" VerticalAlignment="Center" TextAlignment="Right"
                      Margin="0,0,16,0" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
       </Border>
-      <Border x:Name="NoticeHeader" Visibility="Collapsed" CornerRadius="19,19,0,0" Height="158">
-        <Grid>
-          <Button x:Name="NoticeClose" Style="{DynamicResource iconButton}" Content="{DynamicResource CloseIcon}"
-                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0"
-                  ToolTip="{DynamicResource Loc.Close}" AutomationProperties.Name="{DynamicResource Loc.Close}"/>
-          <StackPanel Margin="29,0,0,0" Width="378" HorizontalAlignment="Left" VerticalAlignment="Center">
-            <StackPanel x:Name="HdrHeading" ToolTip="{DynamicResource Loc.KeepHdr}" AutomationProperties.HelpText="{DynamicResource Loc.KeepHdr}">
-              <StackPanel Orientation="Horizontal">
-                <Path Style="{StaticResource settingIcon}" VerticalAlignment="Center" Data="M2,4 H22 V18 H2 Z M12,18 V22 M7,22 H17"
-                      Width="20" Height="20" Margin="0,0,9,0" Stretch="Uniform"/>
-                <TextBlock x:Name="NoticeKicker" Foreground="#C5BAFF" FontWeight="SemiBold" MaxWidth="340" TextTrimming="CharacterEllipsis"/>
-              </StackPanel>
-              <TextBlock Text="{DynamicResource Loc.NoticeHdr}" FontSize="29" FontWeight="Bold" Margin="0,9,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
-            <StackPanel x:Name="UpdateHeading">
-              <TextBlock Text="{DynamicResource Loc.NoticeUpdate}" FontSize="27" FontWeight="Bold" TextWrapping="Wrap"/>
-              <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                <TextBlock x:Name="FromVersion" Foreground="#BDC6DA" FontSize="17" VerticalAlignment="Center"/>
-                <Path Data="M0,6 H20 M14,0 L20,6 14,12" Stroke="#A99AF5" StrokeThickness="1.6"
-                      StrokeLineJoin="Round" Margin="13,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="ToVersion" Foreground="#DFDAFF" FontWeight="SemiBold" FontSize="21" VerticalAlignment="Center"/>
-              </StackPanel>
-            </StackPanel>
-          </StackPanel>
-        </Grid>
-      </Border>
       <ScrollViewer x:Name="EditorBody" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="28,20,28,22">
+          <StackPanel x:Name="TourEditor" Visibility="Collapsed">
+            <TextBlock x:Name="TourIntro" TextWrapping="Wrap" LineHeight="22" Margin="0,0,0,16"/>
+            <StackPanel x:Name="TourSetup">
+              <TextBlock Text="{DynamicResource Loc.TourGame}" FontWeight="SemiBold" Foreground="{DynamicResource EV.Secondary}" Margin="0,4"/>
+              <DockPanel Height="52">
+                <Button x:Name="TourKey0" DockPanel.Dock="Right" Width="222" Height="38" AutomationProperties.Name="{DynamicResource Loc.Original}"/>
+                <TextBlock VerticalAlignment="Center" FontSize="16" TextWrapping="Wrap" Text="{DynamicResource Loc.Original}"/>
+              </DockPanel>
+              <DockPanel Height="52">
+                <Button x:Name="TourKey1" DockPanel.Dock="Right" Width="222" Height="38" AutomationProperties.Name="{DynamicResource Loc.TourVivid}"/>
+                <TextBlock VerticalAlignment="Center" FontSize="16" TextWrapping="Wrap" Text="{DynamicResource Loc.TourVivid}"/>
+              </DockPanel>
+              <Border Height="1" Background="{DynamicResource EV.Line}" Margin="0,12"/>
+              <TextBlock Text="{DynamicResource Loc.TourApp}" FontWeight="SemiBold" Foreground="{DynamicResource EV.Secondary}" Margin="0,4"/>
+              <DockPanel Height="52">
+                <Button x:Name="TourKey2" DockPanel.Dock="Right" Width="222" Height="38" AutomationProperties.Name="{DynamicResource Loc.AutoApply}"/>
+                <TextBlock VerticalAlignment="Center" FontSize="16" TextWrapping="Wrap" Text="{DynamicResource Loc.AutoApply}"/>
+              </DockPanel>
+            </StackPanel>
+            <StackPanel x:Name="TourPractice">
+              <Border x:Name="TourSample" Height="218" CornerRadius="14"/>
+              <UniformGrid Columns="2" Margin="-4,14,-4,0">
+                <Button x:Name="TourLook0" Height="48" Margin="4,0"/>
+                <Button x:Name="TourLook1" Height="48" Margin="4,0"/>
+              </UniformGrid>
+            </StackPanel>
+            <TextBlock x:Name="TourHint" TextWrapping="Wrap" Foreground="{DynamicResource EV.Red}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
           <StackPanel x:Name="GameEditor" Visibility="Collapsed">
             <DockPanel Margin="0,0,0,12">
-              <Button x:Name="BrowseGame" DockPanel.Dock="Right" Height="38" Background="#343054"
+              <Button x:Name="BrowseGame" DockPanel.Dock="Right" Height="38" Background="{DynamicResource EV.Tint}"
                       AutomationProperties.Name="{DynamicResource Loc.Browse}">
                 <StackPanel Orientation="Horizontal">
                   <Path Data="M1,4 Q1,2 3,2 H8 L11,5 H19 Q21,5 21,7 V16 Q21,18 19,18 H3 Q1,18 1,16 Z M1,8 H21"
-                        Stroke="#C4BAFF" StrokeThickness="1.6" StrokeLineJoin="Round" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        Stroke="{DynamicResource EV.Link}" StrokeThickness="1.6" StrokeLineJoin="Round" Margin="0,0,10,0" VerticalAlignment="Center"/>
                   <TextBlock Text="{DynamicResource Loc.Browse}" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Path Style="{StaticResource settingIcon}" Data="M2,4 H22 V17 H2 Z M12,17 V21 M7,21 H17" Margin="0,0,10,0"/>
                 <TextBlock Style="{StaticResource editorLabel}" Text="{DynamicResource Loc.Running}"/>
-                <TextBlock x:Name="ProcessCount" Margin="9,0,0,0" Style="{DynamicResource sub}" Foreground="#BEB3FF"/>
+                <TextBlock x:Name="ProcessCount" Margin="9,0,0,0" Style="{DynamicResource sub}" Foreground="{DynamicResource EV.Link}"/>
               </StackPanel>
             </DockPanel>
-            <Border Background="#10141E" BorderThickness="1" CornerRadius="12" BorderBrush="#343E55">
+            <Border Background="{DynamicResource EV.Layer}" BorderThickness="1" CornerRadius="12" BorderBrush="{DynamicResource EV.Line}">
               <StackPanel>
-                <Border Padding="10,7" BorderThickness="0,0,0,1" BorderBrush="#30384D">
+                <Border Padding="10,7" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource EV.Control}">
                   <DockPanel>
                     <Button x:Name="RefreshProcesses" Style="{DynamicResource iconButton}" DockPanel.Dock="Right" Content="{DynamicResource RefreshIcon}"
                             ToolTip="{DynamicResource Loc.Refresh}" AutomationProperties.Name="{DynamicResource Loc.Refresh}"/>
-                    <Path Data="M1,8 A7,7 0 1 0 15,8 A7,7 0 1 0 1,8 M13,13 L19,19" Stroke="#B6ABFF" StrokeThickness="1.7"
+                    <Path Data="M1,8 A7,7 0 1 0 15,8 A7,7 0 1 0 1,8 M13,13 L19,19" Stroke="{DynamicResource EV.Link}" StrokeThickness="1.7"
                           VerticalAlignment="Center" Margin="5,0,0,0"/>
                     <Grid>
                       <TextBox x:Name="ProcessQuery" AutomationProperties.Name="{DynamicResource Loc.ProcessSearch}"
@@ -177,15 +175,15 @@
                   <ListBox x:Name="ProcessResults" AutomationProperties.Name="{DynamicResource Loc.Running}"/>
                   <StackPanel x:Name="ProcessMessage" VerticalAlignment="Center" Margin="26,0" IsHitTestVisible="False">
                     <TextBlock x:Name="ProcessMessageIcon" Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="25"
-                               Foreground="#B6ABFF" Margin="0,0,0,10" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="ProcessHint" TextAlignment="Center" LineHeight="21" TextWrapping="Wrap" Foreground="#C5CDE4"/>
+                               Foreground="{DynamicResource EV.Link}" Margin="0,0,0,10" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="ProcessHint" TextAlignment="Center" LineHeight="21" TextWrapping="Wrap" Foreground="{DynamicResource EV.Secondary}"/>
                   </StackPanel>
                 </Grid>
               </StackPanel>
             </Border>
-            <Border Height="1" Background="#303749" Margin="0,16,0,16"/>
+            <Border Height="1" Background="{DynamicResource EV.Line}" Margin="0,16,0,16"/>
             <DockPanel>
-              <Border x:Name="GamePicture" Width="42" Height="42" CornerRadius="9" Background="#262D40" Margin="0,0,10,0"
+              <Border x:Name="GamePicture" Width="42" Height="42" CornerRadius="9" Background="{DynamicResource EV.Control}" Margin="0,0,10,0"
                       Padding="7"/>
               <Grid>
                 <TextBox x:Name="GameFile" AutomationProperties.HelpText="{DynamicResource Loc.GameHint}" MaxLength="2048" Height="42" AutomationProperties.Name="{DynamicResource Loc.GameSource}"/>
@@ -200,35 +198,72 @@
               </Grid>
             </DockPanel>
           </StackPanel>
+          <StackPanel x:Name="ColorEditor" Visibility="Collapsed">
+            <StackPanel x:Name="OutputCards"/>
+            <Border x:Name="ColorHelp" Background="{DynamicResource EV.Layer}" Padding="16,13" Margin="0,4,0,0" CornerRadius="12">
+              <StackPanel>
+                <TextBlock x:Name="ColorSteps" TextWrapping="Wrap" Foreground="{DynamicResource EV.Text}" FontSize="14" LineHeight="22"/>
+                <WrapPanel x:Name="ColorActions" Margin="0,12,0,0">
+                  <Button x:Name="ConfigureAcm" Content="{DynamicResource Loc.ConfigureAcm}" Style="{DynamicResource primary}" Margin="0,0,10,0" Height="36"/>
+                  <Button x:Name="ColorMore" Background="Transparent" Foreground="{DynamicResource EV.Link}" Padding="8,0" Height="36"
+                          AutomationProperties.Name="{DynamicResource Loc.ColorTrouble}">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{DynamicResource Loc.ColorTrouble}"/>
+                      <Path x:Name="ColorArrow" Stroke="{DynamicResource EV.Link}" StrokeThickness="1.6" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="9,0,0,0"/>
+                    </StackPanel>
+                  </Button>
+                </WrapPanel>
+                <StackPanel x:Name="ColorDetails" Visibility="Collapsed">
+                  <Border Height="1" Background="{DynamicResource EV.Line}" Margin="0,14,0,12"/>
+                  <TextBlock x:Name="ColorExplanation" Text="{DynamicResource Loc.ColorExplanation}" FontSize="14" LineHeight="22" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="ColorFallback" Text="{DynamicResource Loc.ColorFallback}" Margin="0,5,0,0" FontSize="14" LineHeight="22" TextWrapping="Wrap"/>
+                </StackPanel>
+                <TextBlock x:Name="ColorImpact" Margin="0,7,0,0" TextWrapping="Wrap" Foreground="{DynamicResource EV.Orange}" FontSize="13" LineHeight="19"/>
+                <Button x:Name="OpenDisplay" Content="{DynamicResource Loc.OpenDisplay}" HorizontalAlignment="Left" Margin="0,12,0,0" Height="36"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
           <StackPanel x:Name="HdrEditor" Visibility="Collapsed">
             <DockPanel Margin="0,1,0,15">
-              <TextBlock x:Name="HdrColor" DockPanel.Dock="Right" Foreground="#6BE4CD" FontWeight="SemiBold"/>
-              <Path Data="M10,1 Q3,9 3,14 A7,7 0 1 0 17,14 Q17,9 10,1 Z M6,14 Q6,17 9,18" StrokeThickness="1.6" Stroke="#BFA7FF" Margin="0,0,12,0"/>
+              <TextBlock x:Name="HdrColor" DockPanel.Dock="Right" Foreground="{DynamicResource EV.Green}" FontWeight="SemiBold"/>
+              <Path Data="M10,1 Q3,9 3,14 A7,7 0 1 0 17,14 Q17,9 10,1 Z M6,14 Q6,17 9,18" StrokeThickness="1.6" Stroke="{DynamicResource EV.Link}" Margin="0,0,12,0"/>
               <TextBlock Text="{DynamicResource Loc.Saturation}" Style="{StaticResource editorLabel}"/>
             </DockPanel>
-            <Border Height="1" Background="#30394D"/>
+            <Border Height="1" Background="{DynamicResource EV.Line}"/>
             <DockPanel Margin="0,15,0,22">
-              <TextBlock Text="{DynamicResource Loc.NeedsHdr}" DockPanel.Dock="Right" Foreground="#D3CAFF" FontWeight="SemiBold" MaxWidth="260" TextWrapping="Wrap"/>
-              <Path Data="M11,6 A5,5 0 1 1 10.99,6 M11,0 V3 M11,19 V22 M0,11 H3 M19,11 H22 M3,3 L5,5 M17,17 L19,19 M3,19 L5,17 M17,5 L19,3" StrokeThickness="1.6" Stroke="#FFD087" Margin="0,0,12,0"/>
+              <TextBlock Text="{DynamicResource Loc.NeedsHdr}" DockPanel.Dock="Right" Foreground="{DynamicResource EV.Link}" FontWeight="SemiBold" MaxWidth="260" TextWrapping="Wrap"/>
+              <Path Data="M11,6 A5,5 0 1 1 10.99,6 M11,0 V3 M11,19 V22 M0,11 H3 M19,11 H22 M3,3 L5,5 M17,17 L19,19 M3,19 L5,17 M17,5 L19,3" StrokeThickness="1.6" Stroke="{DynamicResource EV.Orange}" Margin="0,0,12,0"/>
               <TextBlock Text="{DynamicResource Loc.CurveControls}" Style="{StaticResource editorLabel}"/>
             </DockPanel>
-            <Border Background="#101622" BorderBrush="#333E58" BorderThickness="1" CornerRadius="13">
+            <Border Background="{DynamicResource EV.Layer}" BorderBrush="{DynamicResource EV.Line}" BorderThickness="1" CornerRadius="13">
               <StackPanel>
                 <Button x:Name="HdrToggle" Height="Auto" MinHeight="54" Padding="16,10" Background="Transparent" HorizontalContentAlignment="Stretch"
                         AutomationProperties.Name="{DynamicResource Loc.HowHdr}">
                   <DockPanel>
-                    <Path x:Name="HdrArrow" Data="M0,0 L5,5 10,0" DockPanel.Dock="Right" Stroke="#BCC6E4" StrokeThickness="1.6" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    <Path x:Name="HdrArrow" Data="M0,0 L5,5 10,0" DockPanel.Dock="Right" Stroke="{DynamicResource EV.Secondary}" StrokeThickness="1.6" VerticalAlignment="Center" Margin="10,0,0,0"/>
                     <Path Style="{StaticResource settingIcon}" VerticalAlignment="Center" Margin="0,0,10,0"
                           Data="M2,7 H6 M12,7 H22 M6,7 A3,3 0 1 0 12,7 A3,3 0 1 0 6,7 M2,17 H12 M18,17 H22 M12,17 A3,3 0 1 0 18,17 A3,3 0 1 0 12,17"/>
-                    <Border Padding="7,3" Background="#392F26" CornerRadius="6" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0">
-                      <TextBlock Text="{DynamicResource Loc.Experimental}" Foreground="#FFD089" FontSize="12"/>
+                    <Border Padding="7,3" Background="{DynamicResource EV.OrangeTint}" CornerRadius="6" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0">
+                      <TextBlock Text="{DynamicResource Loc.Experimental}" Foreground="{DynamicResource EV.Orange}" FontSize="12"/>
                     </Border>
                     <TextBlock Text="{DynamicResource Loc.HowHdr}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                   </DockPanel>
                 </Button>
                 <StackPanel x:Name="HdrSteps" Margin="18,0,18,16" Visibility="Collapsed">
-                  <Border Height="1" Margin="0,0,0,12" Background="#30394D"/>
-                  <TextBlock x:Name="HdrInstructions" LineHeight="25" TextWrapping="Wrap" Foreground="#E1E7F7"/>
+                  <Border Height="1" Margin="0,0,0,12" Background="{DynamicResource EV.Line}"/>
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <TextBlock Text="1" LineHeight="25" Foreground="{DynamicResource EV.Secondary}"/>
+                    <TextBlock Grid.Row="1" Text="2" LineHeight="25" Foreground="{DynamicResource EV.Secondary}"/>
+                    <TextBlock Grid.Row="2" Text="3" LineHeight="25" Foreground="{DynamicResource EV.Secondary}"/>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource Loc.PickGameStep}" LineHeight="25" TextWrapping="Wrap"/>
+                    <DockPanel Grid.Column="1" Grid.Row="1">
+                      <TextBlock x:Name="HdrShortcut" DockPanel.Dock="Right" LineHeight="25" Margin="12,0,0,0" Foreground="{DynamicResource EV.Secondary}"/>
+                      <TextBlock Text="{DynamicResource Loc.PickMonitorStep}" LineHeight="25" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <TextBlock x:Name="HdrSaveStep" Grid.Column="1" Grid.Row="2" Text="{DynamicResource Loc.SaveHdrStep}" LineHeight="25" TextWrapping="Wrap"/>
+                  </Grid>
                   <TextBlock Text="{DynamicResource Loc.HdrScope}" Style="{DynamicResource sub}" TextWrapping="Wrap" LineHeight="19" Margin="0,10,0,0"/>
                 </StackPanel>
               </StackPanel>
@@ -236,7 +271,7 @@
           </StackPanel>
           <StackPanel x:Name="UpdateEditor" Visibility="Collapsed" Margin="0,4,0,2">
             <StackPanel x:Name="UpdateSummary">
-            <Border Margin="0,0,0,14" Background="#101520" BorderBrush="#30394E" BorderThickness="1" CornerRadius="14" Padding="20">
+            <Border Margin="0,0,0,14" Background="{DynamicResource EV.Layer}" BorderBrush="{DynamicResource EV.Line}" BorderThickness="1" CornerRadius="14" Padding="20">
               <StackPanel>
                 <DockPanel>
                   <Border x:Name="UpdateMark" VerticalAlignment="Top" Width="46" Height="46" CornerRadius="23" Margin="0,0,16,0">
@@ -244,14 +279,14 @@
                   </Border>
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="UpdateHeadline" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="UpdateDetail" TextWrapping="Wrap" LineHeight="21" Foreground="#B1BDD6" Margin="0,5,0,0"/>
+                    <TextBlock x:Name="UpdateDetail" TextWrapping="Wrap" LineHeight="21" Foreground="{DynamicResource EV.Secondary}" Margin="0,5,0,0"/>
                   </StackPanel>
                 </DockPanel>
                 <ProgressBar x:Name="UpdateProgress" Visibility="Collapsed" Height="6" Margin="0,17,0,0" Maximum="100"
                              AutomationProperties.Name="{DynamicResource Loc.Updates}">
                   <ProgressBar.Template><ControlTemplate TargetType="ProgressBar">
-                    <Grid x:Name="PART_Track" Background="#343A53">
-                      <Border x:Name="PART_Indicator" Background="#67E7CF" HorizontalAlignment="Left" CornerRadius="3"/>
+                    <Grid x:Name="PART_Track" Background="{DynamicResource EV.Line}">
+                      <Border x:Name="PART_Indicator" Background="{DynamicResource EV.Blue}" HorizontalAlignment="Left" CornerRadius="3"/>
                     </Grid>
                   </ControlTemplate></ProgressBar.Template>
                 </ProgressBar>
@@ -260,44 +295,47 @@
             </StackPanel>
             <StackPanel x:Name="Offer" Visibility="Collapsed">
               <DockPanel>
-                <Button x:Name="BrowseHistory" DockPanel.Dock="Right" Background="Transparent" Foreground="#C5B9FF"
+                <Button x:Name="BrowseHistory" DockPanel.Dock="Right" Background="Transparent" Foreground="{DynamicResource EV.Link}"
                         Content="{DynamicResource Loc.ReviewPast}" Padding="10,0" FontSize="13"/>
                 <TextBlock Text="{DynamicResource Loc.KeyChanges}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
               </DockPanel>
               <StackPanel x:Name="OfferRows"/>
-              <Border Background="#101622" CornerRadius="11" Padding="14,8" Margin="0,8,0,0">
+              <Border Background="{DynamicResource EV.Layer}" CornerRadius="11" Padding="14,8" Margin="0,8,0,0">
                 <DockPanel>
-                  <Button x:Name="PackageToggle" DockPanel.Dock="Right" Background="#252F46" Foreground="#CABFFF"
+                  <Button x:Name="PackageToggle" DockPanel.Dock="Right" Background="{DynamicResource EV.Control}" Foreground="{DynamicResource EV.Link}"
                           FontSize="13" Height="32" Padding="10,0" Margin="10,0,0,0"/>
                   <StackPanel x:Name="PackageInfo" VerticalAlignment="Center" Orientation="Horizontal">
-                    <Path Data="M1,4 L9,1 17,4 V9 Q17,15 9,19 Q1,15 1,9 Z M5,9 L8,12 13,6" Stroke="#66E6CA"
+                    <Path Data="M1,4 L9,1 17,4 V9 Q17,15 9,19 Q1,15 1,9 Z M5,9 L8,12 13,6" Stroke="{DynamicResource EV.Green}"
                           StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,9,0"/>
-                    <TextBlock x:Name="PackageLabel" Foreground="#8DE8D5" VerticalAlignment="Center" FontSize="13"/>
+                    <TextBlock x:Name="PackageLabel" Foreground="{DynamicResource EV.Text}" VerticalAlignment="Center" FontSize="13"/>
                   </StackPanel>
                 </DockPanel>
               </Border>
-              <Border x:Name="DigestPanel" Visibility="Collapsed" Background="#1D2435" CornerRadius="9"
+              <Border x:Name="DigestPanel" Visibility="Collapsed" Background="{DynamicResource EV.Layer}" CornerRadius="9"
                       Padding="12,10" Margin="0,10,0,0">
                 <DockPanel>
                   <Button x:Name="CopyDigest" DockPanel.Dock="Right" FontSize="13" Height="34"
-                          Padding="12,0" Margin="12,0,0,0" Background="#343054"
+                          Padding="12,0" Margin="12,0,0,0" Background="{DynamicResource EV.Tint}"
                           AutomationProperties.Name="{DynamicResource Loc.CopyDigest}"/>
-                  <TextBlock x:Name="DigestValue" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
-                             Foreground="#DEE5F6" VerticalAlignment="Center" AutomationProperties.Name="SHA-256"/>
+                  <StackPanel>
+                    <TextBlock Text="{DynamicResource Loc.CheckValue}" FontSize="13" Foreground="{DynamicResource EV.Secondary}" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="DigestValue" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
+                               Foreground="{DynamicResource EV.Text}" AutomationProperties.Name="{DynamicResource Loc.CheckValue}"/>
+                  </StackPanel>
                 </DockPanel>
               </Border>
             </StackPanel>
-            <Border x:Name="HistoryCard" Background="#1D2435" BorderBrush="#333D54" BorderThickness="1" CornerRadius="14"
+            <Border x:Name="HistoryCard" Background="{DynamicResource EV.Layer}" BorderBrush="{DynamicResource EV.Line}" BorderThickness="1" CornerRadius="14"
                     Padding="17,12,17,14" Margin="0,0,0,15">
               <StackPanel>
                 <DockPanel>
                   <ComboBox DockPanel.Dock="Right" x:Name="HistoryVersion" Style="{StaticResource monitorSource}"
                             Width="139" Height="34" AutomationProperties.Name="{DynamicResource Loc.History}"/>
                   <Button x:Name="ReleaseLink" DockPanel.Dock="Right" Height="34" Margin="8,0,10,0" Padding="10,0"
-                          Background="#252F46" Foreground="#CABFFF" AutomationProperties.Name="GitHub Releases">
+                          Background="{DynamicResource EV.Control}" Foreground="{DynamicResource EV.Link}" AutomationProperties.Name="GitHub Releases">
                     <StackPanel Orientation="Horizontal">
                       <TextBlock Text="GitHub" FontSize="13" VerticalAlignment="Center"/>
-                      <Path Stroke="#C4BAFF" StrokeThickness="1.5" Data="M2,11 L11,2 M4,2 H11 V9"
+                      <Path Stroke="{DynamicResource EV.Link}" StrokeThickness="1.5" Data="M2,11 L11,2 M4,2 H11 V9"
                             VerticalAlignment="Center" Margin="7,0,0,0"/>
                     </StackPanel>
                   </Button>
@@ -308,12 +346,12 @@
             </Border>
             <DockPanel x:Name="UpdatePreferences" Background="Transparent"
                        ToolTip="{Binding Text, ElementName=UpdatePolicy}" AutomationProperties.HelpText="{Binding Text, ElementName=UpdatePolicy}">
-              <Border DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" CornerRadius="9" Background="#222B3A" Padding="12,7">
+              <Border DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" CornerRadius="9" Background="{DynamicResource EV.Hover}" Padding="12,7">
                 <TextBlock x:Name="UpdateMode" FontWeight="SemiBold" FontSize="13"/>
               </Border>
               <StackPanel VerticalAlignment="Center">
                 <TextBlock Style="{StaticResource editorLabel}" Text="{DynamicResource Loc.AutoUpdate}"/>
-                <TextBlock x:Name="UpdatePolicy" Style="{DynamicResource sub}" Foreground="#B1BDD6" LineHeight="20" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                <TextBlock x:Name="UpdatePolicy" Style="{DynamicResource sub}" Foreground="{DynamicResource EV.Secondary}" LineHeight="20" Margin="0,6,0,0" TextWrapping="Wrap"/>
               </StackPanel>
             </DockPanel>
           </StackPanel>
@@ -328,7 +366,7 @@
                     <DockPanel VerticalAlignment="Center">
                       <Image Source="{Binding Icon.Source}" Width="22" Height="22" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Process}" FontSize="12" MaxWidth="168" Margin="12,0,0,0"
-                                 Foreground="#B6BFD6" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                 Foreground="{DynamicResource EV.Secondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                       <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     </DockPanel>
                   </DataTemplate>
@@ -340,15 +378,15 @@
               <TextBlock Text="{DynamicResource Loc.PresetName}" Style="{StaticResource editorLabel}"/>
             </DockPanel>
             <TextBox x:Name="PresetInput" Height="44" FontSize="15" MaxLength="80" AutomationProperties.Name="{DynamicResource Loc.PresetName}"/>
-            <Border Background="#101520" BorderBrush="#30394E" BorderThickness="1" CornerRadius="14" Padding="18,15" Margin="0,20,0,0">
+            <Border Background="{DynamicResource EV.Layer}" BorderBrush="{DynamicResource EV.Line}" BorderThickness="1" CornerRadius="14" Padding="18,15" Margin="0,20,0,0">
               <StackPanel>
                 <DockPanel>
-                  <TextBlock x:Name="EffectCount" DockPanel.Dock="Right" Margin="16,0,0,0" Foreground="#72EBD4" Style="{DynamicResource sub}"/>
+                  <TextBlock x:Name="EffectCount" DockPanel.Dock="Right" Margin="16,0,0,0" Foreground="{DynamicResource EV.Green}" Style="{DynamicResource sub}"/>
                   <TextBlock x:Name="PreviewName" Style="{StaticResource editorLabel}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
-                <TextBlock x:Name="PresetHint" Foreground="#ADB7D0" TextWrapping="Wrap" LineHeight="20" Margin="0,5,0,0"/>
+                <TextBlock x:Name="PresetHint" Foreground="{DynamicResource EV.Secondary}" TextWrapping="Wrap" LineHeight="20" Margin="0,5,0,0"/>
                 <UniformGrid x:Name="EffectPreview" Columns="4" Rows="1" Margin="-4,14,-4,0"/>
-                <Border Background="#2D3549" Height="1" Margin="0,16,0,11"/>
+                <Border Background="{DynamicResource EV.Line}" Height="1" Margin="0,16,0,11"/>
                 <DockPanel>
                   <Path Style="{StaticResource settingIcon}" Data="M2,4 H22 V17 H2 Z M12,17 V21 M7,21 H17" Margin="0,0,10,0"/>
                   <TextBlock Style="{DynamicResource sub}" Text="{DynamicResource Loc.Target}" Margin="0,0,12,0"/>
@@ -357,7 +395,7 @@
                 <DockPanel Margin="0,10,0,0">
                   <Path Style="{StaticResource settingIcon}" Data="{StaticResource KeyIcon}" Margin="0,0,10,0"/>
                   <TextBlock Style="{DynamicResource sub}" Text="{DynamicResource Loc.PresetKey}" Margin="0,0,12,0"/>
-                  <TextBlock x:Name="PreviewKey" Foreground="#C9C0FF" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Right"/>
+                  <TextBlock x:Name="PreviewKey" Foreground="{DynamicResource EV.Link}" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Right"/>
                 </DockPanel>
               </StackPanel>
             </Border>
@@ -367,24 +405,24 @@
               <TextBlock x:Name="SavedKey" DockPanel.Dock="Right" Style="{DynamicResource sub}" Margin="14,0,0,0" MaxWidth="310" TextTrimming="CharacterEllipsis"/>
               <TextBlock x:Name="ShortcutPreset" Style="{StaticResource editorLabel}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
-            <Border x:Name="KeyCapture" CornerRadius="14" Background="#121628" BorderThickness="1" BorderBrush="#7766D1"
+            <Border x:Name="KeyCapture" CornerRadius="14" Background="{DynamicResource EV.Line}" BorderThickness="1" BorderBrush="{DynamicResource EV.Blue}"
                     Padding="18,25,18,21" Focusable="True" Cursor="Hand" AutomationProperties.Name="{DynamicResource Loc.Bind}">
               <StackPanel>
                 <WrapPanel x:Name="KeyCaps" HorizontalAlignment="Center" VerticalAlignment="Center" MinHeight="54"/>
-                <TextBlock x:Name="CaptureHint" Foreground="#C2C9E0" TextAlignment="Center" TextWrapping="Wrap" LineHeight="21" Margin="0,16,0,0"/>
+                <TextBlock x:Name="CaptureHint" Foreground="{DynamicResource EV.Secondary}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="21" Margin="0,16,0,0"/>
               </StackPanel>
             </Border>
-            <TextBlock x:Name="ShortcutNote" Foreground="#FFD090" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="21"/>
+            <TextBlock x:Name="ShortcutNote" Foreground="{DynamicResource EV.Orange}" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="21"/>
           </StackPanel>
           <StackPanel x:Name="MonitorEditor" Visibility="Collapsed">
             <DockPanel Margin="0,0,0,14">
-              <TextBlock x:Name="TargetCount" DockPanel.Dock="Right" Style="{DynamicResource sub}" Foreground="#72EBD4" Margin="14,0,0,0"/>
+              <TextBlock x:Name="TargetCount" DockPanel.Dock="Right" Style="{DynamicResource sub}" Foreground="{DynamicResource EV.Green}" Margin="14,0,0,0"/>
               <TextBlock x:Name="MonitorPreset" Style="{StaticResource editorLabel}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
-            <Border Padding="4" CornerRadius="12" BorderThickness="1" BorderBrush="#30374A" Background="#0E121D">
+            <Border Padding="4" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource EV.Line}" Background="{DynamicResource EV.Layer}">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <Border x:Name="ModeMarker" CornerRadius="8" Background="#393261" BorderBrush="#8876EB" BorderThickness="1" IsHitTestVisible="False"/>
+                <Border x:Name="ModeMarker" CornerRadius="8" Background="{DynamicResource EV.Tint}" BorderBrush="{DynamicResource EV.Blue}" BorderThickness="1" IsHitTestVisible="False"/>
                 <UniformGrid Grid.ColumnSpan="3" x:Name="MonitorModes" Columns="3" Rows="1">
                   <RadioButton x:Name="PrimaryOnly" ToolTip="{DynamicResource Loc.PrimaryHint}" AutomationProperties.HelpText="{DynamicResource Loc.PrimaryHint}"
                                Style="{StaticResource monitorMode}" Content="{DynamicResource Loc.Primary}"
@@ -400,7 +438,7 @@
             </Border>
             <StackPanel x:Name="MonitorRows" Margin="0,10,0,0"/>
           </StackPanel>
-          <TextBlock Text="{Binding Text, ElementName=Error}" TextWrapping="Wrap" Foreground="#FF9A9F" LineHeight="20">
+          <TextBlock Text="{Binding Text, ElementName=Error}" TextWrapping="Wrap" Foreground="{DynamicResource EV.Red}" LineHeight="20">
             <TextBlock.Style><Style TargetType="TextBlock">
               <Setter Property="Margin" Value="0,10,0,0"/>
               <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
@@ -408,35 +446,35 @@
           </TextBlock>
         </StackPanel>
       </ScrollViewer>
-      <Border Grid.Row="2" Background="#131823" BorderBrush="#303749" BorderThickness="0,1,0,0" CornerRadius="0,0,19,19" Padding="28,17">
+      <Border Grid.Row="2" Background="{DynamicResource EV.Surface}" BorderBrush="{DynamicResource EV.Line}" BorderThickness="0,1,0,0" CornerRadius="0,0,19,19" Padding="28,17">
         <DockPanel>
           <Button x:Name="EditorSubmit" DockPanel.Dock="Right" Style="{DynamicResource primary}" MinWidth="114" Height="40"/>
           <Button x:Name="EditorCancel" DockPanel.Dock="Right" MinWidth="92" Height="40" Margin="0,0,10,0"/>
           <Grid>
             <TextBlock x:Name="NoticePolicy" Visibility="Collapsed" VerticalAlignment="Center" TextWrapping="Wrap"
-                       FontSize="13" Foreground="#B8C5DE" LineHeight="18" Margin="0,0,12,0"/>
+                       FontSize="13" Foreground="{DynamicResource EV.Secondary}" LineHeight="18" Margin="0,0,12,0"/>
             <CheckBox x:Name="MuteHdr" Visibility="Collapsed" Content="{DynamicResource Loc.MuteHdr}" Cursor="Hand"
-                      Foreground="#D6DCF0" VerticalContentAlignment="Center" HorizontalAlignment="Left" MinHeight="40" Padding="8,0">
+                      Foreground="{DynamicResource EV.Text}" VerticalContentAlignment="Center" HorizontalAlignment="Left" MinHeight="40" Padding="8,0">
               <CheckBox.Template><ControlTemplate TargetType="CheckBox">
                 <StackPanel Orientation="Horizontal" Background="Transparent">
-                  <Border x:Name="box" Width="19" Height="19" CornerRadius="5" BorderThickness="1" BorderBrush="#7E90AD">
+                  <Border x:Name="box" Width="19" Height="19" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource EV.Secondary}">
                     <Path x:Name="mark" Data="M0,4 L4,8 12,0" Stroke="White" StrokeThickness="2" StrokeLineJoin="Round"
                           Visibility="Hidden" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                   </Border>
                   <ContentPresenter VerticalAlignment="Center" Margin="10,0,0,0"/>
                 </StackPanel>
                 <ControlTemplate.Triggers>
-                  <Trigger Property="IsChecked" Value="True"><Setter TargetName="mark" Property="Visibility" Value="Visible"/><Setter TargetName="box" Property="Background" Value="#735AED"/></Trigger>
-                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#BEAEFF"/></Trigger>
-                  <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="White"/></Trigger>
+                  <Trigger Property="IsChecked" Value="True"><Setter TargetName="mark" Property="Visibility" Value="Visible"/><Setter TargetName="box" Property="Background" Value="{DynamicResource EV.Blue}"/></Trigger>
+                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource EV.Link}"/></Trigger>
+                  <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource EV.Text}"/></Trigger>
                 </ControlTemplate.Triggers>
               </ControlTemplate></CheckBox.Template>
             </CheckBox>
-            <Button x:Name="ClearPresetKey" HorizontalAlignment="Left" Height="40" Visibility="Collapsed" Background="#252C3E"
+            <Button x:Name="ClearPresetKey" HorizontalAlignment="Left" Height="40" Visibility="Collapsed" Background="{DynamicResource EV.Control}"
                     Content="{DynamicResource Loc.Unbind}"/>
             <Button x:Name="IdentifyScreens" HorizontalAlignment="Left" Height="40" Visibility="Collapsed" AutomationProperties.Name="{DynamicResource Loc.Identify}">
               <StackPanel Orientation="Horizontal">
-                <Path Data="M1,1 H19 V14 H1 Z M10,14 V18 M6,18 H14 M8,6 L10,4 V11" Stroke="#BEB4FF"
+                <Path Data="M1,1 H19 V14 H1 Z M10,14 V18 M6,18 H14 M8,6 L10,4 V11" Stroke="{DynamicResource EV.Link}"
                       StrokeThickness="1.6" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <TextBlock Text="{DynamicResource Loc.Identify}" VerticalAlignment="Center"/>
               </StackPanel>
@@ -447,15 +485,15 @@
     </Grid>
   </Border>
   <Border x:Name="SettingsPanel" Visibility="Collapsed" Width="616" VerticalAlignment="Center"
-          Style="{DynamicResource panel}" BorderBrush="#48506B" CornerRadius="20">
+          Style="{DynamicResource panel}" BorderBrush="{DynamicResource EV.Line}" CornerRadius="20">
     <Border.Resources>
       <Style x:Key="settingName" TargetType="TextBlock">
         <Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="#F4F5FF"/><Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Foreground" Value="{DynamicResource EV.Text}"/><Setter Property="TextWrapping" Value="Wrap"/>
       </Style>
       <Style x:Key="settingNote" TargetType="TextBlock">
         <Setter Property="FontSize" Value="14"/><Setter Property="LineHeight" Value="21"/>
-        <Setter Property="Foreground" Value="#ADB7D0"/><Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Foreground" Value="{DynamicResource EV.Secondary}"/><Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="Margin" Value="0,5,0,0"/>
       </Style>
       <Style x:Key="settingSwitch" TargetType="CheckBox">
@@ -464,12 +502,11 @@
           <Border x:Name="row" Background="Transparent" CornerRadius="10" BorderThickness="1" Padding="11,10">
             <DockPanel>
               <Border x:Name="rail" DockPanel.Dock="Right" Margin="20,0,0,0" VerticalAlignment="Center"
-                      Background="#505871" CornerRadius="12" Width="44" Height="24">
+                      Background="{DynamicResource EV.Thumb}" CornerRadius="12" Width="44" Height="24">
                 <Grid>
-                  <Border x:Name="accent" Background="#65E6CC" CornerRadius="12" Opacity="0"/>
+                  <Border x:Name="accent" Background="{DynamicResource EV.Blue}" CornerRadius="12" Opacity="0"/>
                   <Grid x:Name="knob" Width="16" Height="16" HorizontalAlignment="Left" Margin="4,0">
-                    <Ellipse Fill="#EDF0FA"/>
-                    <Ellipse x:Name="ink" Fill="#123132" Opacity="0"/>
+                    <Ellipse Fill="White"/>
                   </Grid>
                 </Grid>
               </Border>
@@ -479,11 +516,11 @@
           <ControlTemplate.Triggers>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="accent" Property="Opacity" Value="1"/>
-              <Setter TargetName="ink" Property="Opacity" Value="1"/>
+
               <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
             </Trigger>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="#202638"/></Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="row" Property="BorderBrush" Value="#A697FA"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource EV.Layer}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource EV.Link}"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
       </Style>
@@ -493,8 +530,8 @@
         <DockPanel>
           <Button x:Name="CloseSettings" DockPanel.Dock="Right" Style="{DynamicResource iconButton}" Content="{DynamicResource CloseIcon}"
                   ToolTip="{DynamicResource Loc.Close}" AutomationProperties.Name="{DynamicResource Loc.Close}"/>
-          <Border Width="40" Height="40" Background="#403970" CornerRadius="12" Margin="0,0,14,0">
-            <Path Style="{StaticResource settingIcon}" VerticalAlignment="Center" Stroke="#DBD5FF"
+          <Border Width="40" Height="40" Background="{DynamicResource EV.Tint}" CornerRadius="12" Margin="0,0,14,0">
+            <Path Style="{StaticResource settingIcon}" VerticalAlignment="Center" Stroke="{DynamicResource EV.Link}"
                   Data="M2,7 H6 M12,7 H22 M6,7 A3,3 0 1 0 12,7 A3,3 0 1 0 6,7 M2,17 H12 M18,17 H22 M12,17 A3,3 0 1 0 18,17 A3,3 0 1 0 12,17"/>
           </Border>
           <TextBlock x:Name="SettingsTitle" Style="{DynamicResource heading}" FontSize="22" Text="{DynamicResource Loc.Settings}"/>
@@ -508,7 +545,7 @@
             <TextBlock Style="{StaticResource settingName}" VerticalAlignment="Center" Text="{DynamicResource Loc.TrayStart}"/>
           </DockPanel>
         </CheckBox>
-        <Border Height="1" Background="#303749" Margin="48,0,12,0"/>
+        <Border Height="1" Background="{DynamicResource EV.Line}" Margin="48,0,12,0"/>
         <CheckBox x:Name="AutomaticUpdates" ToolTip="{DynamicResource Loc.UpdateHelp}" Style="{StaticResource settingSwitch}" Margin="0,3,0,6"
                   AutomationProperties.Name="{DynamicResource Loc.AutoUpdate}" AutomationProperties.HelpText="{DynamicResource Loc.UpdateHelp}">
           <DockPanel>
@@ -519,21 +556,26 @@
             </StackPanel>
           </DockPanel>
         </CheckBox>
-        <Border Height="1" Background="#303749" Margin="12,0"/>
+        <Border Height="1" Background="{DynamicResource EV.Line}" Margin="12,0"/>
         <Button x:Name="RestoreGuide" Content="{DynamicResource Loc.RestoreHdrTip}" Margin="12,4" Height="32" Visibility="Collapsed"/>
+        <Grid Margin="12,5">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="1.45*"/></Grid.ColumnDefinitions>
+          <CheckBox x:Name="DarkMode" Content="{DynamicResource Loc.DarkMode}"/>
+          <CheckBox Grid.Column="1" HorizontalAlignment="Right" x:Name="ShowChannels" Content="{DynamicResource Loc.ShowChannels}"/>
+        </Grid>
         <DockPanel Margin="12,13,12,10">
           <Button x:Name="DefaultKeys" DockPanel.Dock="Right" Content="{DynamicResource Loc.RestoreKeys}" Height="32" FontSize="13"/>
           <Path Style="{StaticResource settingIcon}" VerticalAlignment="Center" Margin="0,0,12,0"
                 Data="M1,5 H23 V19 H1 Z M5,9 H6 M9,9 H10 M13,9 H14 M17,9 H18 M5,12 H6 M9,12 H10 M13,12 H14 M17,12 H18 M8,15 H16"/>
           <TextBlock Style="{StaticResource settingName}" VerticalAlignment="Center" Text="{DynamicResource Loc.AppKeys}" ToolTip="{DynamicResource Loc.AppKeysHint}"/>
         </DockPanel>
-        <Border Margin="12,0,12,18" BorderBrush="#333B50" Background="#10151F" BorderThickness="1" CornerRadius="12" Padding="12,5,6,5">
+        <Border Margin="12,0,12,18" BorderBrush="{DynamicResource EV.Line}" Background="{DynamicResource EV.Layer}" BorderThickness="1" CornerRadius="12" Padding="12,5,6,5">
           <ScrollViewer x:Name="CommandScroll" Height="230" AutomationProperties.HelpText="{DynamicResource Loc.AppKeysHint}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel x:Name="CommandRows" Margin="0,0,6,0"/>
           </ScrollViewer>
         </Border>
       </StackPanel>
-      <Border Background="#131823" BorderBrush="#303749" BorderThickness="0,1,0,0" CornerRadius="0,0,19,19" Padding="28,18">
+      <Border Background="{DynamicResource EV.Surface}" BorderBrush="{DynamicResource EV.Line}" BorderThickness="0,1,0,0" CornerRadius="0,0,19,19" Padding="28,18">
         <DockPanel>
           <Button x:Name="SaveSettings" DockPanel.Dock="Right" Content="{DynamicResource Loc.Save}" Style="{DynamicResource primary}"
                   MinWidth="102" Height="40" Margin="10,0,0,0"/>
@@ -542,15 +584,15 @@
             <TextBlock x:Name="ShortcutHint" FontSize="13" TextWrapping="Wrap" LineHeight="19"
                        VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed"/>
             <StackPanel x:Name="PendingSettings" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-              <Ellipse Width="7" Height="7" Fill="#FFCA82" Margin="0,0,9,0"/>
-              <TextBlock FontSize="13" Foreground="#E6C79B" Text="{DynamicResource Loc.PendingSettings}"/>
+              <Ellipse Width="7" Height="7" Fill="{DynamicResource EV.Orange}" Margin="0,0,9,0"/>
+              <TextBlock FontSize="13" Foreground="{DynamicResource EV.Orange}" Text="{DynamicResource Loc.PendingSettings}"/>
             </StackPanel>
           </Grid>
         </DockPanel>
       </Border>
     </StackPanel>
   </Border>
-  <Border x:Name="DialogPanel" Style="{DynamicResource panel}" Width="610" MaxHeight="700" VerticalAlignment="Center" Padding="26" BorderBrush="#444B60">
+  <Border x:Name="DialogPanel" Style="{DynamicResource panel}" Width="610" MaxHeight="700" VerticalAlignment="Center" Padding="26" BorderBrush="{DynamicResource EV.Line}">
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
@@ -563,7 +605,7 @@
         <StackPanel x:Name="Fields"/>
       </ScrollViewer>
       <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="92">
-        <TextBlock x:Name="Error" TextWrapping="Wrap" LineHeight="21" Foreground="#FF9A9F" Margin="0,10,0,0"/>
+        <TextBlock x:Name="Error" TextWrapping="Wrap" LineHeight="21" Foreground="{DynamicResource EV.Red}" Margin="0,10,0,0"/>
       </ScrollViewer>
       <WrapPanel Grid.Row="3" x:Name="Actions" HorizontalAlignment="Right" Margin="0,6,0,0"/>
     </Grid>

@@ -19,6 +19,15 @@ namespace EasyVibrance
         [DllImport("user32.dll")]
         static extern bool GetCursorInfo(ref CursorInfo info);
 
+        [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", ExactSpelling = true)]
+        static extern bool GetMouseSetting(uint action, uint parameter, out uint value, uint flags);
+
+        internal static bool MouseTrailsEnabled()
+        {
+            const uint getMouseTrails = 0x005e;
+            return GetMouseSetting(getMouseTrails, 0, out uint count, 0) && count > 1;
+        }
+
         internal static long? VisiblePointer()
         {
             var info = new CursorInfo { size = Marshal.SizeOf(typeof(CursorInfo)) };
@@ -46,7 +55,8 @@ namespace EasyVibrance
                 WaitForSingleObject(timer, 10);
         }
 
-        internal static void Pace(long deadline, Func<long?> read, Func<long,bool> waitUntil)
+        internal static void Pace(long deadline, Func<long?> read, Func<long,bool> waitUntil,
+            Func<bool> trailsEnabled)
         {
             const uint highResolution = 2, synchronize = 0x100000, modifyState = 2;
             using (var timer = CreateWaitableTimerEx(IntPtr.Zero, null, highResolution, synchronize | modifyState))
@@ -59,16 +69,19 @@ namespace EasyVibrance
                     return waitUntil(until);
                 }
 
-                if (WaitAndCheck(deadline))
+                // With Windows pointer trails enabled, the measured pointer stall
+                // disappears. Keep the input grace period and sample this setting
+                // once per request. Never change it or cache it across hotkeys.
+                if (WaitAndCheck(deadline) && !trailsEnabled())
                     Wait(deadline, read, WaitAndCheck, Stopwatch.GetTimestamp);
             }
         }
 
         static long Ticks(int ms) => Stopwatch.Frequency * ms / 1000;
 
-        // The worker already waited 10 ms. Keep a 20 ms margin past 200 ms if no
-        // motion is seen. An early gesture can finish sooner, but a short
-        // pause between movements must not trigger a driver write.
+        // The first 10 ms have elapsed. Allow late input up to 220 ms.
+        // A pause within a gesture can straddle that boundary. Never shorten
+        // the quiet interval there, but keep the 400 ms hard limit.
         internal static void Wait(long deadline, Func<long?> read, Func<long,bool> waitUntil, Func<long> clock)
         {
             long limit = deadline + Ticks(390);
@@ -76,20 +89,15 @@ namespace EasyVibrance
             long? last = read();
             if (!last.HasValue) return;
             long now = clock();
-            long guard = deadline + Ticks(190);
-            long quiet = Math.Max(guard + Ticks(20), now + Ticks(40));
+            long still = Ticks(55);
+            long quiet = Math.Max(deadline + Ticks(210), now + still);
             while (now < quiet && now < limit)
             {
                 if (!waitUntil(Math.Min(limit, Math.Min(quiet, now + Ticks(4))))) return;
                 long? next = read();
                 if (!next.HasValue) return;
                 now = clock();
-                if (last != next)
-                {
-                    // Require 55 ms of stillness to finish early. Near or past
-                    // the guard, preserve the original 40 ms quiet interval.
-                    quiet = Math.Max(now + Ticks(40), Math.Min(guard, now + Ticks(55)));
-                }
+                if (last != next) quiet = now + still;
                 last = next;
             }
         }

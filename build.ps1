@@ -59,8 +59,8 @@ try {
         "/r:$wpf/WindowsBase.dll","/r:$wpf/PresentationCore.dll","/r:$wpf/PresentationFramework.dll",
         '/resource:src/Studio.xaml,Studio.xaml','/resource:src/Dialogs.xaml,Dialogs.xaml','/resource:out/Logo.png,EasyVibrance.png')
     $params += Get-ChildItem assets/links/*.png | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
-    # Only ship the two flattened banners. SVG sources and build tools stay out of the app.
-    $params += '/resource:assets/banners/display.jpg,display.jpg','/resource:assets/banners/prism.jpg,prism.jpg'
+    # The dashboard and practice view share a locally rendered display image.
+    $params += '/resource:assets/ridge.png,ridge.png'
     $assemblyVersion = "$Version.0"
     @(
         "[assembly: System.Reflection.AssemblyVersion(`"$assemblyVersion`")]",
@@ -68,7 +68,7 @@ try {
     ) | Set-Content out/Version.cs -Encoding ASCII
     $params += 'out/Version.cs'
     if ($Test -or $Preview) {
-        & $csc @params /target:exe /main:EasyVibrance.Checks "/out:$destination/Checks.exe" src/*.cs tests/*.cs
+        & $csc @params /target:exe /resource:tests/PublishedVersions.txt,PublishedVersions.txt /main:EasyVibrance.Checks "/out:$destination/Checks.exe" src/*.cs tests/*.cs
         if ($LASTEXITCODE) { throw "Cannot compile tests" }
         if ($Test) {
             & "$destination/Checks.exe"
@@ -79,6 +79,8 @@ try {
             if ($LASTEXITCODE) { throw "Preview checks failed" }
             & "$destination/Checks.exe" tray-start
             if ($LASTEXITCODE) { throw "Tray lifecycle failed" }
+            & "$destination/Checks.exe" docs
+            if ($LASTEXITCODE) { throw "Documentation captures failed" }
         }
     } else {
         & $csc @params /target:winexe "/out:$destination/EasyVibrance.exe" src/*.cs

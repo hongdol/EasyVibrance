@@ -24,7 +24,7 @@ namespace EasyVibrance
             {
                 var monitor = monitors.FirstOrDefault(m => m.Device == screen.DeviceName);
                 if (monitor == null) continue;
-                var caption = Text(monitor.Title,24,"#A9F7E9");
+                var caption = Text(monitor.Title,24,"EV.Green");
                 caption.HorizontalAlignment=HorizontalAlignment.Center;
                 caption.Margin=new Thickness(4,24,4,24);
                 var badge = Floating(Root.Resources,caption,220);
@@ -60,7 +60,7 @@ namespace EasyVibrance
                     var old = plan.Find(monitor.Device);
                     if (old == null || plan.Find(monitor.Id) != null) continue;
                     // A reused DISPLAYn is not proof of consent for the new hardware.
-                    old.hdrCompatibility = false;
+                    old.hdrCompatibility = old.acmCompatibility = false;
                     old.id = monitor.Id;
                     old.label = monitor.StoredLabel;
                 }
@@ -76,20 +76,23 @@ namespace EasyVibrance
         {
             if (!modes.TryGetValue(m, out var mode)) return m.Description;
             string label;
-            if (mode == ColorMode.Sdr) label = "SDR";
+            if (mode == ColorMode.Sdr) label = T("StandardColor");
+            else if (mode.IsWide()) label = WideLabel(m,mode,editing);
             else if (mode != ColorMode.Hdr) label = T("UnknownMode");
             else if (!m.HasStableId) label = T("HdrIdentity");
-            else if (editing) label = "HDR";
-            else label = T(data.Current.Active.monitors.Find(m.Id)?.hdrCompatibility == true ? "HdrTry" : "HdrBlocked");
-            return m.Description + "   /   " + (vendors[m] ?? T("NoSaturation")) + "   /   " + label;
+            else if (editing) label = T("HdrName");
+            else label = T(data.Current?.Active.monitors.Find(m.Id)?.hdrCompatibility == true ? "HdrTry" : "HdrBlocked");
+            string model = String.IsNullOrWhiteSpace(m.Color.Model) ? "" : m.Color.Model+"   /   ";
+            return m.Description + "   /   " + model + (vendors[m] ?? T("NoSaturation")) + "   /   " + label;
         }
 
-        void DisplayCapability(MonitorInfo m, string vendor, ColorMode mode)
+        void DisplayCapability(MonitorInfo m, string vendor, DisplayColor color)
         {
             Window.Dispatcher.BeginInvoke(new Action(() => {
                 if (disposed || !monitors.Contains(m)) return;
                 vendors[m] = vendor;
-                modes[m] = mode;
+                m.Color = color;
+                modes[m] = color.Mode;
                 outputsReady = modes.Count == monitors.Length;
                 if (outputsReady) QueueUpdatePrompt();
                 ScreenLabel();
@@ -112,7 +115,11 @@ namespace EasyVibrance
                     if (warning) warnings.Add(m); else warnings.Remove(m);
                 }
                 globalDisplayError=m==null ? line : null;
-                if (CanDraw) RenderDisplayStatus();
+                if (CanDraw && (!deferredHotkey || warning))
+                {
+                    RenderDisplayStatus();
+                    if (Window.IsActive && outputsReady) ScreenLabel();
+                }
                 if (warning) Toast(line);
             }));
         }
@@ -124,7 +131,7 @@ namespace EasyVibrance
             var all=states.OrderByDescending(p=>warnings.Contains(p.Key)).Select(p=>p.Value).ToArray();
             label.Text=globalDisplayError ?? String.Join("   /   ",all);
             label.ToolTip=globalDisplayError ?? String.Join("\n",all);
-            label.Foreground=ColorOf(globalDisplayError!=null || warnings.Count>0 ? "#FF969D" : "#5DE1C4");
+            label.Foreground=ColorOf(globalDisplayError!=null || warnings.Count>0 ? "EV.Red" : "EV.Green");
         }
 
         void ConnectMonitors()
@@ -149,7 +156,7 @@ namespace EasyVibrance
             ResolveLegacyDisplays();
             ConnectMonitors();
             TrackForeground(true);
-            if (InDialog && page==DialogPage.Hdr) CloseDialog();
+            if (InDialog && IsGuide) CloseDialog();
             if (editingMonitors)
             {
                 CloseDialog();
@@ -165,6 +172,7 @@ namespace EasyVibrance
             if (game == null) return;
             var plan = game.Active.monitors;
             var targets = monitors.Where(m => plan.Resolve(game, m) != null).ToArray();
+            DisplayArt(targets);
             string caption = plan.mode == MonitorPlan.All ? T("AllCount", targets.Length) :
                 targets.Length == 0 ? T("Offline") : targets.Length == 1 ? targets[0].Title :
                 T("ScreenCount", targets.Length);
@@ -181,12 +189,14 @@ namespace EasyVibrance
                 ? String.Join("   /   ", targets.Select(m => m.Number + " → " + plan.Resolve(game,m).name)) : "";
             summary.ToolTip = Btn("Screen").ToolTip;
             Label("DeviceDetail").Visibility=VisibleIf(targets.Length>0);
-            Label("DeviceDetail").Text = targets.Length == 0 ? "" :
-                String.Join("    /    ", targets.Select(m => Detail(m).Replace(m.Title+"   /   ","")));
+            Label("DeviceDetail").Text = String.Join("\n", targets.OrderByDescending(m =>
+                modes.TryGetValue(m, out var mode) && (mode.IsWide() || mode==ColorMode.Unknown))
+                .Select(m => CompactDetail(m, targets.Length==1)));
             Label("DeviceDetail").ToolTip = Btn("Screen").ToolTip;
+            ShowColorStatus(game, targets);
             if (!outputsReady) return;
             // A preset can supply colors to other layouts even when its own screen is offline.
-            bool supported = monitors.Any(m => vendors[m] != null);
+            bool supported = monitors.Any(m => vendors[m] != null && m.HasStableId);
             rows[3].IsEnabled = supported;
             rows[3].Opacity = supported ? 1 : .5;
             rows[3].ToolTip = supported ? null : T("Unsupported");
@@ -221,7 +231,7 @@ namespace EasyVibrance
                 var counter=Label("TargetCount");
                 counter.Visibility=VisibleIf(manual || count==0);
                 counter.Text=T("TargetCount",count+" / "+monitors.Length);
-                counter.Foreground=ColorOf(count==0 ? "#FFCA82" : "#72EBD4");
+                counter.Foreground=ColorOf(count==0 ? "EV.Orange" : "EV.Green");
                 Label("Error").Text=invalid ? T("SelectOne") : "";
                 Btn("EditorSubmit").IsEnabled=!invalid;
             }
@@ -247,7 +257,7 @@ namespace EasyVibrance
                 if (draft.mode==MonitorPlan.Primary)
                     foreach (var rule in draft.screens) rule.preset=null;
                 draft.screens.RemoveAll(r=>draft.mode==MonitorPlan.Selected ? !selected.Contains(r.id) :
-                    (r.preset==null && !r.hdrCompatibility));
+                    (r.preset==null && !r.Experimental));
                 look.monitors=draft;
             };
         }
@@ -274,23 +284,24 @@ namespace EasyVibrance
             number.Margin=new Thickness(0,0,0,7);
             icon.Children.Add(number);
             var meta=new StackPanel { VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,12,0), ToolTip=detail };
-            var caption=Text(title,15,monitor==null ? "#FFCA82" : "#F2F3FC");
+            var caption=Text(title,15,monitor==null ? "EV.Orange" : "EV.Text");
             caption.FontWeight=FontWeights.SemiBold;
             meta.Children.Add(caption);
-            string info=monitor==null ? detail : detail.Substring(monitor.Title.Length).TrimStart(' ','/');
-            var description=Text(info,13,"#B1BDD6");
+            // Keep the model and geometry together. Mode-specific controls follow below.
+            string info=monitor==null ? detail : String.Join("  ·  ",new[] {
+                monitor.Color.Model,monitor.Resolution,monitor.Primary && !primary ? T("Primary") : null
+            }.Where(s=>!String.IsNullOrWhiteSpace(s)));
+            var description=Text(info,13,"EV.Secondary");
             description.Margin=new Thickness(0,4,0,0);
             if (monitor!=null)
             {
                 description.TextWrapping=TextWrapping.Wrap;
                 description.LineHeight=19;
-                if (modes.TryGetValue(monitor,out var modeInfo) && modeInfo!=ColorMode.Sdr)
-                    description.Foreground=ColorOf("#FFCA82");
             }
             meta.Children.Add(description);
 
             var slot=new Grid();
-            var fixedValue=Text(look.name,14,"#CBC2FF");
+            var fixedValue=Text(look.name,14,"EV.Link");
             fixedValue.TextAlignment=TextAlignment.Right;
             slot.Children.Add(fixedValue);
             var source=new ComboBox { Style=(Style)Modal.Resources["monitorSource"],IsSynchronizedWithCurrentItem=false,
@@ -311,43 +322,54 @@ namespace EasyVibrance
             var toggle=new CheckBox { IsChecked=selected.Contains(rule.id),HorizontalAlignment=HorizontalAlignment.Right,
                 Visibility=manual ? Visibility.Visible : Visibility.Collapsed };
             AutomationProperties.SetName(toggle,detail);
-            bool hdrAvailable=monitor!=null && modes.TryGetValue(monitor,out var detected) && detected==ColorMode.Hdr;
-            Grid hdr=null;
-            if (monitor != null && !monitor.HasStableId) rule.hdrCompatibility=false;
-            if ((hdrAvailable && monitor.HasStableId) || rule.hdrCompatibility)
+            ColorMode detected=ColorMode.Unknown;
+            if (monitor != null)
             {
+                modes.TryGetValue(monitor,out detected);
+                if (!monitor.HasStableId) rule.hdrCompatibility=false;
+                if (!monitor.SinglePanel) rule.acmCompatibility=false;
+            }
+            var options=new List<Grid>();
+            void AddTrial(string prefix, bool allowed, Action<bool> save)
+            {
+                if (options.Count==0) row.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
                 row.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
-                row.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
-                hdr=Columns(Double.NaN,0,58);
-                Grid.SetRow(hdr,1);
-                Grid.SetColumnSpan(hdr,4);
-                hdr.Margin=new Thickness(0,10,0,2);
+                var option=Columns(Double.NaN,0,58);
+                options.Add(option);
+                Grid.SetRow(option,options.Count);
+                Grid.SetColumnSpan(option,4);
+                option.Margin=new Thickness(0,10,0,2);
                 var message=new StackPanel();
-                var label=Text(T("HdrTry"),14,"#FFCA82");
+                var label=Text(T(prefix+"Try"),14);
                 label.FontWeight=FontWeights.SemiBold;
-                var hint=Text(T("HdrHint"),13,"#B1BDD6");
+                label.TextWrapping=TextWrapping.Wrap;
+                var hint=Text(T(prefix+"Hint"),13,"EV.Secondary");
                 hint.TextWrapping=TextWrapping.Wrap;
                 hint.LineHeight=19;
                 hint.Margin=new Thickness(0,3,0,0);
                 message.Children.Add(label);
                 message.Children.Add(hint);
-                var trial=new CheckBox { IsChecked=rule.hdrCompatibility,HorizontalAlignment=HorizontalAlignment.Right };
+                var trial=new CheckBox { IsChecked=allowed,HorizontalAlignment=HorizontalAlignment.Right };
                 AutomationProperties.SetName(trial,title+" / "+label.Text);
                 AutomationProperties.SetHelpText(trial,hint.Text);
-                trial.Click+=(s,e)=>rule.hdrCompatibility=trial.IsChecked==true;
-                Put(hdr,message,trial);
+                trial.Click+=(s,e)=>save(trial.IsChecked==true);
+                Put(option,message,trial);
             }
+            if ((detected==ColorMode.Hdr && monitor.HasStableId) || rule.hdrCompatibility)
+                AddTrial("Hdr",rule.hdrCompatibility,on=>rule.hdrCompatibility=on);
+            if ((detected==ColorMode.Acm && monitor.SinglePanel) || rule.acmCompatibility)
+                AddTrial("Acm",rule.acmCompatibility,on=>rule.acmCompatibility=on);
             void Refresh()
             {
                 bool enabled=primary ? monitor.Primary : !manual || selected.Contains(rule.id);
-                if (hdr!=null) hdr.Visibility=enabled ? Visibility.Visible : Visibility.Collapsed;
+                foreach (var option in options) option.Visibility=VisibleIf(enabled);
                 bool choose=enabled && !primary;
                 source.Visibility=choose ? Visibility.Visible : Visibility.Collapsed;
                 fixedValue.Visibility=VisibleIf(!choose && !manual);
                 fixedValue.ToolTip=fixedValue.Text=enabled ? look.name : T("Off");
-                card.Background=ColorOf(enabled ? "#1C2435" : "#121721");
-                card.BorderBrush=ColorOf(enabled ? "#384663" : "#292F40");
-                frame.Stroke=number.Foreground=ColorOf(monitor==null ? "#FFCA82" : enabled ? "#B9ACFF" : "#808CA8");
+                card.Background=ColorOf(enabled ? "EV.Layer" : "EV.Surface");
+                card.BorderBrush=ColorOf(enabled ? "EV.Blue" : "EV.Line");
+                frame.Stroke=number.Foreground=ColorOf(monitor==null ? "EV.Orange" : enabled ? "EV.Link" : "EV.Secondary");
                 meta.Opacity=enabled ? 1 : .72;
             }
             toggle.Click+=(s,e)=>{
@@ -358,7 +380,7 @@ namespace EasyVibrance
             };
             Refresh();
             Put(row,icon,meta,slot,toggle);
-            if (hdr!=null) row.Children.Add(hdr);
+            foreach (var option in options) row.Children.Add(option);
             return card;
         }
     }

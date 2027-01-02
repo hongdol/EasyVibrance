@@ -50,17 +50,11 @@ namespace EasyVibrance
             action();
         };
         static Stream Resource(string name) => Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
-        static SolidColorBrush ColorOf(string hex)
-        {
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-            brush.Freeze();
-            return brush;
-        }
-
         internal Dashboard(Library model, string file, bool preview = false, RecoveryStore recovery = null,
             bool paceCursor = false)
         {
             data = model;
+            SetPalette(model.darkMode);
             data.appKeys = AppCommand.Resolve(data.appKeys);
             output = new DisplayWorker(recovery, DisplayReport, DisplayCapability,
                 visiblePointer: paceCursor ? new Func<long?>(CursorPacing.VisiblePointer) : null);
@@ -75,17 +69,19 @@ namespace EasyVibrance
                 WindowStartupLocation=WindowStartupLocation.CenterScreen, UseLayoutRounding=true, AllowDrop=true
             };
             Window.SourceInitialized += Start;
-            Window.DpiChanged += (s,e) => {
-                if (!InDialog) return;
-                var header = Find<Border>("NoticeHeader");
-                if (header.Visibility == Visibility.Visible)
-                    SetBannerArt(header, page == DialogPage.Hdr, e.NewDpi.DpiScaleX);
-            };
             Window.Closing += Closing;
             var dispatcher=Window.Dispatcher;
             output.Restored+=()=>dispatcher.BeginInvoke(new Action(QueueUpdatePrompt));
             Window.LostMouseCapture+=(s,e)=>QueueUpdatePrompt();
-            Window.Activated += (s,e) => QueueUpdatePrompt();
+            Window.Activated += (s,e) => {
+                if (deferredHotkey) RefreshDeferredView();
+                else
+                {
+                    QueueUpdatePrompt();
+                    if (CanDraw && outputsReady) ScreenLabel();
+                }
+                CheckColorOnReturn();
+            };
             Window.PreviewLostKeyboardFocus += (s,e) => {
                 if (e.OldFocus is TextBox) QueueUpdatePrompt();
             };
@@ -126,6 +122,7 @@ namespace EasyVibrance
         {
             if (Root!=null) return;
             using (var markup=Resource("Studio.xaml")) Root=(Grid)XamlReader.Load(markup);
+            AttachPalette(Root.Resources);
             double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Width-12)/Root.Width,
                 (SystemParameters.WorkArea.Height-12)/Root.Height));
             Window.Width=Root.Width*scale;
@@ -195,17 +192,18 @@ namespace EasyVibrance
             DrawGames();
             Report(lastStatus ?? T(data.autoApply ? "AutoSave" : "Paused"),lastWarning);
             RenderDisplayStatus();
-            deferredLook=false;
+            deferredLook=deferredHotkey=false;
         }
 
-        bool deferredLook, refreshQueued;
+        bool deferredLook, deferredHotkey;
         bool CanDraw => Root!=null && Window.IsVisible && Window.WindowState!=WindowState.Minimized;
         void RefreshDeferredView()
         {
             if (disposed || !CanDraw) return;
             QueueUpdatePrompt();
-            if (deferredLook) DrawLooks();
-            deferredLook=false;
+            bool draw=deferredLook;
+            deferredLook=deferredHotkey=false;
+            if (draw) DrawLooks();
             RenderDisplayStatus();
             if (lastStatus!=null) Report(lastStatus,lastWarning);
         }
@@ -219,6 +217,7 @@ namespace EasyVibrance
             if (!wasActive && session.Active) returnPages.Stop();
             if (wasActive && !session.Active)
             {
+                if (deferredHotkey) RefreshDeferredView();
                 checkWatcher=true;
                 ScheduleRelease();
             }
@@ -227,7 +226,7 @@ namespace EasyVibrance
             int ms=watcher!=null && watcher.Connected && !session.Active && updateCheck==null ? 2000 : 250;
             if (pulse.Interval.TotalMilliseconds!=ms) pulse.Interval=TimeSpan.FromMilliseconds(ms);
             if (wasActive && !session.Active) QueueUpdatePrompt();
-            if (session.Active && (idle.IsEnabled || transitions.Count>0)) StopMotion();
+            if (session.Active && transitions.Count>0) StopMotion();
             if (updateCheck!=null && (session.Active || data.Match(name)!=null)) updateCheck.Cancel();
         }
 
@@ -344,15 +343,11 @@ namespace EasyVibrance
                     SwitchTiming?.Record(entry);
                     AppLog.Step("preset.hotkey");
                     MarkHotkey(4);
-                    if (game==data.Current)
-                    {
-                        deferredLook=true;
-                        if (CanDraw && !refreshQueued)
-                        {
-                            refreshQueued=true;
-                            Window.Dispatcher.BeginInvoke(DispatcherPriority.DataBind,new Action(RefreshHotkey));
-                        }
-                    }
+                    // A visible background WPF window can add a Present stall to
+                    // the game even when both presets have identical output.
+                    // Coalesce selection and status updates until focus returns.
+                    deferredHotkey=true;
+                    if (game==data.Current) deferredLook=true;
                     MarkHotkey(5);
                     QueueSave();
                     MarkHotkey(6);
@@ -360,16 +355,6 @@ namespace EasyVibrance
                 handled = true;
             }
             return IntPtr.Zero;
-        }
-
-        // Keep layout and slider events out of the native message hook.
-        // Redraw from the current model, never from an earlier key's snapshot.
-        void RefreshHotkey()
-        {
-            refreshQueued=false;
-            if (disposed || !deferredLook || !CanDraw) return;
-            deferredLook=false;
-            if (data.Current!=null) DrawLooks();
         }
 
         void QueueDisplayRefresh()
@@ -402,12 +387,12 @@ namespace EasyVibrance
         {
             lastStatus=text;
             lastWarning=warning;
-            if (!CanDraw) return;
+            if (!CanDraw || (deferredHotkey && !warning)) return;
             Btn("UndoHdr").Visibility=Visibility.Collapsed;
             if (Label("Status").Text!=text && !InDialog) Fade(Label("Status"),.65,130);
             Label("Status").Text = text;
             Label("Status").ToolTip = text;
-            Find<System.Windows.Shapes.Ellipse>("StatusDot").Fill = ColorOf(warning ? "#FF858F" : "#5DE1C4");
+            Find<System.Windows.Shapes.Ellipse>("StatusDot").Fill = ColorOf(warning ? "EV.Red" : "EV.Green");
         }
         void Warn(string reason)
         {
@@ -465,7 +450,7 @@ namespace EasyVibrance
         void HideToTray()
         {
             if (unsaved) Save();
-            if (InDialog && (page==DialogPage.Update || page==DialogPage.Hdr)) CloseDialog();
+            if (InDialog && (page==DialogPage.Update || IsGuide)) CloseDialog();
             AppLog.Step("window.hide");
             Window.Hide();
             ScheduleRelease();

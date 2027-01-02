@@ -52,9 +52,9 @@ namespace EasyVibrance
                     bool handled=false;
                     Message(IntPtr.Zero,0x0312,new IntPtr(1),IntPtr.Zero,ref handled);
                     Checks.Assert(handled && view.ReadInt32(0)==0,"same selection produces no timing event");
-                    HeldDisplayBurst(driver);
+                    int expected=HeldDisplayBurst(driver);
                     int n=view.ReadInt32(0);
-                    Checks.Assert(n==135 && view.ReadInt64(8)==Stopwatch.Frequency &&
+                    Checks.Assert(n==expected && view.ReadInt64(8)==Stopwatch.Frequency &&
                         view.ReadInt64(16)>=start && view.ReadInt64(16+8*(n-1))<=Stopwatch.GetTimestamp(),
                         "one QPC timestamp per accepted preset change");
                     for (int i=0;i<SwitchTrace.Capacity;i++) trace.Record(i+1);
@@ -65,14 +65,16 @@ namespace EasyVibrance
             }
         }
 
-        void HeldDisplayBurst(DisplayChecks.Driver driver)
+        int HeldDisplayBurst(DisplayChecks.Driver driver)
         {
             var game=data.Current;
+            int expected=0;
             void Key(int slot)
             {
+                if (game.selected!=slot) expected++;
                 bool handled=false;
                 Message(IntPtr.Zero,0x0312,new IntPtr(slot),IntPtr.Zero,ref handled);
-                if (!handled) throw new InvalidOperationException("unhandled fixture key");
+                if (!handled || game.selected!=slot) throw new InvalidOperationException("unhandled fixture key");
             }
             using (var entered=new ManualResetEventSlim())
             using (var resume=new ManualResetEventSlim())
@@ -86,13 +88,15 @@ namespace EasyVibrance
                 {
                     Key(0);
                     Checks.Assert(entered.Wait(4000),"mock display holds an in-flight write");
-                    var burst=new HotkeyProbe(128);
+                    const int count=128;
+                    var burst=new HotkeyProbe(count);
                     // The first slot is already selected. Start with the other one.
                     Key(1);
-                    for (int i=0;i<128;i++) burst.Dispatch(this,i);
+                    for (int i=0;i<count;i++) burst.Dispatch(this,i);
+                    expected+=count; // Dispatch alternates from slot zero after Key(1).
                     Key(0);
                     burst.Report("burst");
-                    Checks.Assert(game.selected==0 && pending.IsEnabled && unsaved && !refreshQueued,
+                    Checks.Assert(game.selected==0 && pending.IsEnabled && unsaved && deferredLook && !CanDraw,
                         "hidden burst updates the model before driver release without queuing UI");
                     Pump(850);
                     Checks.Assert(!timedOut && !unsaved && !pending.IsEnabled &&
@@ -110,12 +114,26 @@ namespace EasyVibrance
             Key(0);
             Checks.Assert(!unsaved && !pending.IsEnabled,"same preset does not restart save");
             Show();
+            Pump(100);
+            string status=Label("Status").Text;
             Key(1);
             Key(0);
             Key(1);
-            Checks.Assert(refreshQueued && game.selected==1,"visible burst queues a refresh and selects immediately");
-            Pump(100);
-            Checks.Assert(!refreshQueued && looks.SelectedIndex==1 && bars[2].Value==180,"visible controls catch up to final preset");
+            Checks.Assert(deferredLook && game.selected==1 && Label("Status").Text==status,
+                "hotkey selects immediately without drawing saving status");
+            Pump(600);
+            Checks.Assert(deferredLook && looks.SelectedIndex==0 && bars[2].Value==150 &&
+                Label("Status").Text==status && !unsaved && Library.Open(path).Current.selected==1,
+                "visible game dashboard defers painting through the save deadline");
+            Report("fixture warning",true);
+            Checks.Assert(Label("Status").Text=="fixture warning","warnings bypass deferred painting");
+            string process=game.process;
+            game.process="Fixture";
+            TrackForeground();
+            Checks.Assert(!deferredLook && looks.SelectedIndex==1 && bars[2].Value==180,
+                "leaving the game refreshes the final preset even before dashboard activation");
+            game.process=process;
+            TrackForeground();
             Key(0);
             HideToTray();
             Checks.Assert(!pending.IsEnabled && !unsaved && Library.Open(path).Current.selected==0,
@@ -123,7 +141,21 @@ namespace EasyVibrance
             Pump(60);
             Show();
             Checks.Assert(looks.SelectedIndex==0 && bars[2].Value==150,"hidden pending redraw uses the latest selection on reopen");
+
+            data.Configure(null,"Editor","EditorFixture.exe");
+            DrawGames();
+            inputs[2].Text="1.";
+            Key(1);
+            Checks.Assert(deferredHotkey && !deferredLook && game.selected==1,
+                "a hotkey for another game defers status only");
+            RefreshDeferredView();
+            Checks.Assert(!deferredHotkey && inputs[2].Text=="1." && looks.SelectedIndex==0,
+                "refresh keeps the unrelated game's unfinished value");
+            data.RemoveCurrent();
+            DrawGames();
+            Key(0);
             HideToTray();
+            return expected;
         }
 
         sealed class HotkeyProbe

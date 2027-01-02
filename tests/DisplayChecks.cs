@@ -60,19 +60,26 @@ namespace EasyVibrance
                 calls++;
                 Assert(until == deadline, "precise timer preserves the input deadline");
                 return false;
-            });
+            }, () => { throw new InvalidOperationException("cancelled request read mouse settings"); });
             Assert(calls == 1 && probes == 0, "cancellation during initial wait skips pointer reads");
             calls = 0;
-            CursorPacing.Pace(Stopwatch.GetTimestamp(), () => { probes++; return 0; }, _ => ++calls == 1);
+            CursorPacing.Pace(Stopwatch.GetTimestamp(), () => { probes++; return 0; }, _ => ++calls == 1, () => false);
             Assert(calls == 2 && probes == 1, "cancellation interrupts position sampling");
             calls = 0;
-            CursorPacing.Pace(Stopwatch.GetTimestamp(), () => null, _ => { calls++; return true; });
+            CursorPacing.Pace(Stopwatch.GetTimestamp(), () => null, _ => { calls++; return true; }, () => false);
             Assert(calls == 1, "hidden or unavailable cursor stops after the initial deadline");
+            int settings = 0;
+            calls = probes = 0;
+            for (int i = 0; i < 2; ++i)
+                CursorPacing.Pace(Stopwatch.GetTimestamp(), () => { probes++; return 0; },
+                    _ => ++calls <= 2, () => ++settings == 1);
+            Assert(settings == 2 && calls == 3 && probes == 1,
+                "trails skip only movement sampling and disabling trails restores the guard on the next hotkey");
             calls = 0;
             CursorPacing.Wait(ms(10), () => null, advance, () => now);
             Assert(calls == 0, "hidden pointer needs no further position sampling");
             CursorPacing.Wait(ms(10), () => 0, advance, () => now);
-            Assert(now == ms(10) + ms(190) + ms(20), "stationary visible pointer includes the late gesture margin");
+            Assert(now == ms(10) + ms(210), "stationary visible pointer includes the late gesture margin");
 
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(50) ? 1 : 2, advance, () => now);
@@ -82,16 +89,19 @@ namespace EasyVibrance
             Assert(now >= ms(129) && now <= ms(139), "a brief pause does not start a write between movements");
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(150) ? 1 : 2, advance, () => now);
-            Assert(now == ms(10) + ms(190), "motion near the guard does not add another 55 ms");
+            Assert(now >= ms(205) && now <= ms(209), "motion near 200 ms keeps a full quiet interval");
+            now = ms(10);
+            CursorPacing.Wait(ms(10), () => now < ms(186) ? 1 : now < ms(234) ? 2 : 3, advance, () => now);
+            Assert(now >= ms(289) && now <= ms(293), "a pause across 220 ms does not start a write mid-gesture");
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(201) ? 1 : 2, advance, () => now);
-            Assert(now >= ms(240) && now <= ms(249), "sample just after 200 ms catches a late pointer update");
+            Assert(now >= ms(256) && now <= ms(260), "sample just after 200 ms catches a late pointer update");
             now = ms(195);
             CursorPacing.Wait(ms(10), () => 0, advance, () => now);
-            Assert(now == ms(195) + ms(40), "a late worker still observes a full quiet interval");
+            Assert(now == ms(195) + ms(55), "a late worker still observes a full quiet interval");
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now < ms(185) ? 1 : 2, advance, () => now);
-            Assert(now >= ms(225) && now <= ms(235), "motion extends quiet interval only from last change");
+            Assert(now >= ms(240) && now <= ms(244), "motion extends quiet interval only from last change");
             now = ms(10);
             CursorPacing.Wait(ms(10), () => now, advance, () => now);
             Assert(now == ms(10) + ms(390), "continuous motion cannot extend the deadline indefinitely");
@@ -416,8 +426,73 @@ namespace EasyVibrance
             }
         }
 
+        static void ReturnFromWide(string scratch)
+        {
+            var display=new MonitorInfo { Id="wide-panel", Device="D1", Primary=true };
+            var driver=new Driver { Mode=ColorMode.Wide };
+            var store=new RecoveryStore(scratch+".settle",()=>true);
+            var game=new Game { presets={new Look { effects=15, gamma=1.15, saturation=30 }} };
+            using (var worker=new DisplayWorker(store, (m,t,w)=>{}, (m,v,c)=>{}, m=>driver))
+            {
+                worker.Connect(new[] { display });
+                Assert(worker.WaitIdle(2000),"wide mode connected");
+                driver.Mode=ColorMode.Sdr;
+                worker.Connect(new[] { display });
+                Assert(worker.WaitIdle(2000),"SDR mode connected without blocking restoration");
+                worker.Set(game);
+                Assert(!worker.WaitIdle(80) && driver.writes==0,"defer the first curve after WCG until SDR settles");
+                worker.Reset();
+                Assert(worker.WaitIdle(1000) && driver.writes==0 && store.Empty,
+                    "focus loss cancels the pending SDR curve");
+                game.Active.effects=8;
+                worker.Set(game);
+                Assert(worker.WaitIdle(1000) && driver.saturation==30 && driver.writes==0,
+                    "saturation-only requests skip the SDR wait");
+                game.Active.effects=15;
+                worker.Set(game);
+                Assert(worker.WaitIdle(3500) && driver.writes==1 && driver.boosts==1 &&
+                    Output.Same(driver.ramp,Output.Curve(game.Active)),"apply the current SDR curve exactly once");
+                worker.Reset();
+                Assert(worker.WaitIdle(2000) && store.Empty,"restored after WCG to SDR transition");
+            }
+        }
+
         static void Switching(string scratch)
         {
+            var hdr=DisplayColor.Decode(2,0xf3,"HDR");
+            var wide=DisplayColor.Decode(1,0xd7,"WCG");
+            var sdr=DisplayColor.Decode(0,0x51);
+            Assert(hdr.Mode==ColorMode.Hdr && hdr.HdrSelected==true && hdr.WideSelected==true,
+                "active HDR takes priority over a stored WCG preference");
+            Assert(wide.Mode==ColorMode.Acm && wide.HdrSupported==true && wide.HdrSelected==false &&
+                wide.WideSupported==true && wide.WideSelected==true, "EV-0001 decodes WCG with HDR off");
+            Assert(sdr.Mode==ColorMode.Sdr && sdr.WideSelected==false && sdr.WideSupported==true &&
+                DisplayColor.Decode(5,0xf3).Mode==ColorMode.Unknown, "capability is not active mode");
+            Assert(wide.Merge(sdr).Mode==ColorMode.Unknown && wide.Merge(sdr).Flags==null &&
+                wide.Merge(DisplayColor.Decode(1,0x53)).WideSelected==null && wide.Merge(wide).Model==null &&
+                new DisplayColor(ColorMode.Unknown).HdrSelected==null, "no invented clone or legacy preferences");
+            var test=new Look { brightness=.52,contrast=.51,gamma=1.05,saturation=3,effects=15 };
+            var sample=test.Snapshot();
+            var mock=new Driver { Mode=ColorMode.Acm };
+            long tick=0;
+            int seen=-1;
+            using (var output=new Output("EV-0001", mock, new RecoveryStore(scratch+".acm",()=>true), _=>{},
+                now:()=>tick, readback:(request,mask)=>seen=mask))
+            {
+                output.Set(sample);
+                Assert(seen==8 && mock.writes==0 && mock.saturation==3,"ACM verifies only saturation");
+                mock.Mode=ColorMode.Sdr;
+                output.Set(sample);
+                Assert(seen==15 && mock.writes==1 && mock.boosts==1,"SDR verifies all requested effects independently");
+                mock.ramp=Output.Curve(new Look());
+                tick+=4100;
+                output.Maintain();
+                Assert(seen==8,"external calibration invalidates previous curve verification");
+                output.Reset();
+            }
+            Assert(sample.Matches(test) && !sample.Matches(new Look { effects=15 }), "verification follows preset identity");
+            test.saturation=5;
+            Assert(!sample.Matches(test), "editing a verified preset invalidates its readback");
             Assert(DisplayDriver.NvidiaTarget(63,0,50)==50 && DisplayDriver.NvidiaTarget(0,5,63)==5 &&
                 DisplayDriver.NvidiaTarget(20,30,20)==null && DisplayDriver.NvidiaTarget(20,0,0)==null,
                 "NVIDIA clamps to live range and rejects unusable limits");
@@ -490,7 +565,7 @@ namespace EasyVibrance
             var b = new Driver();
             int errors=0, capabilities=0;
             using (var worker = new DisplayWorker(store, (m,t,error)=>{ if (error) errors++; },
-                (m,v,mode)=>{ if (m!=first || (mode==ColorMode.Unknown && v==null)) capabilities++; },
+                (m,v,mode)=>{ if (m!=first || (mode.Mode==ColorMode.Unknown && v==null)) capabilities++; },
                 m=>m==first ? throw new IOException() : m==second ? a : b))
             {
                 worker.Connect(new[] { first, second, third });
@@ -550,6 +625,8 @@ namespace EasyVibrance
                 Assert(rejected,"invalid hardware target never falls back to primary: "+bad);
             }
             NvidiaSteps(scratch);
+            ReturnFromWide(scratch);
+            AcmChecks.Run(scratch);
             Switching(scratch);
             SaturationChanges(scratch);
             FaultIsolation(scratch);

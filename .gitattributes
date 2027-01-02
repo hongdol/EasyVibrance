@@ -4,5 +4,3 @@
 *.png binary
 *.ico binary
 *.jpg binary
-/tools/banners/*.cjs text eol=lf
-/assets/banners/source/*.svg text eol=lf

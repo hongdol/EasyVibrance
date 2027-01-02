@@ -11,10 +11,13 @@ namespace EasyVibrance
     {
         internal string Id, Device, Resolution;
         internal int Number, TargetCount;
+        internal DisplayColor Color;
+        internal volatile Tuple<Look,int> LastCheck;
         const string MirrorPrefix = "mirror|";
         internal bool Primary;
         internal bool HasStableId => !String.IsNullOrWhiteSpace(Id) &&
             !String.Equals(Id, Device, StringComparison.OrdinalIgnoreCase);
+        internal bool SinglePanel => HasStableId && TargetCount==1;
         internal string StoredLabel => Device + " / " + Resolution;
         internal string Title => T("Monitor", Number);
         internal string Description => Title + "   /   " + Resolution +

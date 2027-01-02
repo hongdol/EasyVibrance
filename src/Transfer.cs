@@ -91,7 +91,7 @@ namespace EasyVibrance
         {
             var row=Columns(28,0,0,0,0,0);
             row.ColumnDefinitions[0].Width=new GridLength(1.6,GridUnitType.Star);
-            var label=Text(title,13,look==null ? "#B7C2DE" : "#D1C8FF");
+            var label=Text(title,13,look==null ? "EV.Secondary" : "EV.Link");
             label.ToolTip=title;
             row.Children.Add(label);
             var values=look==null ? null : new[] { look.brightness,look.contrast,look.gamma,look.saturation };
@@ -100,7 +100,7 @@ namespace EasyVibrance
                 string key=T(ColorKeys[i]);
                 bool enabled=look!=null && look.Uses(i);
                 string value=look==null ? key : enabled ? values[i].ToString(i==3 ? "0" : "F2",Locale.Culture) : T("Off");
-                var cell=Text(value,13,look==null ? "#B7C2DE" : enabled ? "#F0F4FF" : "#9AA8BD");
+                var cell=Text(value,13,look==null ? "EV.Secondary" : enabled ? "EV.Text" : "EV.Secondary");
                 cell.TextAlignment=TextAlignment.Right;
                 cell.ToolTip=look==null ? key : key+"  "+value;
                 System.Windows.Automation.AutomationProperties.SetName(cell,(string)cell.ToolTip);

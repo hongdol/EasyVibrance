@@ -1,0 +1,11 @@
+<svg width="420" height="236" viewBox="0 0 420 236" xmlns="http://www.w3.org/2000/svg"><defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#375bb4"/><stop offset=".4" stop-color="#bb9cc0"/><stop offset=".64" stop-color="#ffc191"/><stop offset=".83" stop-color="#ffe0a4"/></linearGradient>
+<radialGradient id="rise" cx=".72" cy=".54" r=".52"><stop stop-color="#ffefa8"/><stop offset=".35" stop-color="#ffc484" stop-opacity=".78"/><stop offset="1" stop-color="#ff969e" stop-opacity="0"/></radialGradient>
+<linearGradient id="blue" x2=".65" y2="1"><stop stop-color="#586fd6"/><stop offset="1" stop-color="#162766"/></linearGradient>
+<linearGradient id="violet" x2=".85" y2=".3"><stop stop-color="#5157a1"/><stop offset=".78" stop-color="#ab6e9c"/><stop offset="1" stop-color="#ffac87"/></linearGradient></defs>
+<rect fill="url(#sky)" width="420" height="236"/><rect fill="url(#rise)" width="420" height="236"/>
+<circle cx="300" cy="129" r="22" fill="#fff3c1"/>
+<path fill="#f59472" d="M100 180L240 116L275 136L288 134L319 138L365 121L415 112L420 118V236H100"/>
+<path fill="url(#violet)" d="M0 84Q43 89 92 120L133 127L182 146L220 139L260 154L340 140L420 91V236H0"/>
+<path fill="url(#blue)" d="M0 38L66 99L110 110L134 126L179 136L219 162Q290 174 328 204L353 236H0"/>
+<path fill="#182857" d="M0 120L83 157L127 168L156 172L214 194L282 200L332 171L420 129V236H0"/><path fill="#0f1b38" d="M0 161L128 218L187 227L265 232L365 194L420 183V236H0"/></svg>

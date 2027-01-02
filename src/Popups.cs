@@ -18,13 +18,14 @@ namespace EasyVibrance
 
         internal static Window Floating(ResourceDictionary resources, UIElement content, double width)
         {
+            AttachPalette(resources);
             return new Window {
                 Title="EasyVibrance", Width=width, SizeToContent=SizeToContent.Height,
                 WindowStyle=WindowStyle.None, ResizeMode=ResizeMode.NoResize, ShowInTaskbar=false,
                 Background=Brushes.Transparent, AllowsTransparency=true, Topmost=true,
                 Content=new Border {
-                    Resources=resources, Child=content, Background=ColorOf("#171C29"),
-                    CornerRadius=new CornerRadius(15), BorderBrush=ColorOf("#404863"),
+                    Resources=resources, Child=content, Background=ColorOf("EV.Surface"),
+                    CornerRadius=new CornerRadius(15), BorderBrush=ColorOf("EV.Line"),
                     BorderThickness=new Thickness(1), Padding=new Thickness(12)
                 }
             };
@@ -43,7 +44,7 @@ namespace EasyVibrance
         internal static bool Notice(string message, bool confirm=false)
         {
             var stack = new StackPanel { Margin=new Thickness(10) };
-            stack.Children.Add(Text("EasyVibrance",18,"#BCAFFF"));
+            stack.Children.Add(Text("EasyVibrance",18,"EV.Link"));
             var body=Text(message,15);
             body.TextWrapping=TextWrapping.Wrap;
             body.Margin=new Thickness(0,16,0,20);
@@ -59,7 +60,7 @@ namespace EasyVibrance
             actions.Children.Add(cancel);
             if (confirm)
             {
-                var accept=new Button { Content=T("Quit"), Margin=new Thickness(10,0,0,0), Background=ColorOf("#953E56") };
+                var accept=new Button { Content=T("Quit"), Margin=new Thickness(10,0,0,0), Foreground=Brushes.White, Background=ColorOf("EV.DangerFill") };
                 accept.Click+=(s,e)=>dialog.DialogResult=true;
                 actions.Children.Add(accept);
             }
@@ -72,7 +73,7 @@ namespace EasyVibrance
             dismiss.Stop();
             toast?.Close();
             var stack=new StackPanel();
-            stack.Children.Add(Text("EasyVibrance",15,"#B9A9FF"));
+            stack.Children.Add(Text("EasyVibrance",15,"EV.Link"));
             var body=Text(message);
             body.Margin=new Thickness(0,8,0,0);
             body.TextWrapping=TextWrapping.Wrap;
@@ -108,17 +109,17 @@ namespace EasyVibrance
             FrameworkElement glyph;
             if (logo==null)
             {
-                var symbol=Text(icon,15,active ? "#5DE1C4" : "#BBAAFF");
+                var symbol=Text(icon,15,active ? "EV.Green" : "EV.Link");
                 symbol.FontFamily=new FontFamily("Segoe MDL2 Assets");
                 glyph=symbol;
             }
             else glyph=new Image { Source=logo,Width=20,Height=20,HorizontalAlignment=HorizontalAlignment.Left };
-            var right=Text(hint,12,"#AAB4CF");
+            var right=Text(hint,12,"EV.Secondary");
             right.HorizontalAlignment=HorizontalAlignment.Right;
-            Put(row,glyph,Text(title,14,active ? "#72EBD4" : "#EBEEFF"),right);
+            Put(row,glyph,Text(title,14,active ? "EV.Green" : "EV.Text"),right);
             var button=new Button { Height=36, Content=row, Padding=new Thickness(10,0,10,0),
                 HorizontalContentAlignment=HorizontalAlignment.Stretch, ToolTip=title,
-                Background=active ? ColorOf("#183238") : Brushes.Transparent };
+                Background=active ? ColorOf("EV.GreenTint") : Brushes.Transparent };
             System.Windows.Automation.AutomationProperties.SetName(button,title);
             button.Click+=(s,e)=>click();
             return button;
@@ -144,7 +145,7 @@ namespace EasyVibrance
                 var gamesButton=Row(T("ByGame"),"\uE7FC",()=>next(null,null,true),"›");
                 gamesButton.IsEnabled=!InDialog && data.Current!=null;
                 items.Children.Add(gamesButton);
-                items.Children.Add(new Border { Height=1, Background=ColorOf("#343E53"),Margin=new Thickness(6,6,6,6) });
+                items.Children.Add(new Border { Height=1, Background=ColorOf("EV.Line"),Margin=new Thickness(6,6,6,6) });
                 items.Children.Add(Row(T("Quit"),"\uE7E8",()=>run(Quit)));
             }
             else if (game == null)
@@ -188,7 +189,7 @@ namespace EasyVibrance
                 if (home) { panel.Close(); Show(); }
                 else FillTray(panel,monitor!=null ? game : null,null,monitor==null && game!=null);
             },home ? VersionCaption() : null,logo:logo);
-            head.Background=ColorOf("#302B50");
+            head.Background=ColorOf("EV.Tint");
             head.Margin=new Thickness(0,0,0,6);
             body.Children.Add(head);
             body.Children.Add(new ScrollViewer { Content=TrayItems(panel,game,monitor,library),
@@ -221,7 +222,7 @@ namespace EasyVibrance
             var menu=new Popup { PlacementTarget=target, Placement=placement,
                 AllowsTransparency=true, StaysOpen=false, Child=new Border {
                     Resources=Root.Resources, Padding=new Thickness(6), CornerRadius=new CornerRadius(12),
-                    BorderThickness=new Thickness(1), BorderBrush=ColorOf("#46516A"), Background=ColorOf("#191F2F"),
+                    BorderThickness=new Thickness(1), BorderBrush=ColorOf("EV.Line"), Background=ColorOf("EV.Surface"),
                     Width=width, Child=new ScrollViewer { VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                         MaxHeight=310, Content=items }
                 }

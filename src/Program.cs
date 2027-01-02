@@ -45,6 +45,14 @@ namespace EasyVibrance
             finally { AppLog.Stop(); }
         }
 
+        // Startup and the installer must validate the same profile. Only a
+        // missing profiles.json permits importing a legacy settings.json.
+        static string ProfileSource(string file)
+        {
+            string legacy=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"settings.json");
+            return !File.Exists(file) && File.Exists(legacy) ? legacy : file;
+        }
+
         static void Launch(string[] args)
         {
             if (args.Length > 0 && args[0] == "--watch")
@@ -66,7 +74,7 @@ namespace EasyVibrance
                 // No tray, update checks, profile writes, display changes or journal ownership.
                 try
                 {
-                    var model=Library.Open(file);
+                    var model=Library.Open(ProfileSource(file));
                     using (var check=new Dashboard(model,file,true))
                     {
                         check.EnsureInterface();
@@ -100,8 +108,7 @@ namespace EasyVibrance
                         return;
                     }
                     var recovery = new RecoveryStore(RecoveryGuard.Journal, guard.Ensure, guard.Alive, guard.Release);
-                    string import = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
-                    source = !File.Exists(file) && File.Exists(import) ? import : file;
+                    source = ProfileSource(file);
                     Library model;
                     try { model = Library.Open(source); }
                     catch

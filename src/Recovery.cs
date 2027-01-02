@@ -15,12 +15,13 @@ namespace EasyVibrance
     internal sealed class OriginalColors
     {
         public string Monitor, Driver, Receipt;
-        // Legacy Gamma is always SDR. Keep HDR data out of that field even on downgrade.
-        public ushort[] Gamma, HdrGamma;
-        internal ushort[] Ramp => Gamma ?? HdrGamma;
-        internal ColorMode RampMode => HdrGamma == null ? ColorMode.Sdr : ColorMode.Hdr;
+        // Never replay an advanced-color backup as an SDR ramp, even on downgrade.
+        public ushort[] Gamma, HdrGamma, AcmGamma;
+        internal ushort[] Ramp => Gamma ?? HdrGamma ?? AcmGamma;
+        internal ColorMode RampMode => AcmGamma != null ? ColorMode.Acm :
+            HdrGamma != null ? ColorMode.Hdr : ColorMode.Sdr;
 
-        internal static bool ValidHdr(ushort[] values)
+        internal static bool ValidAdvancedRamp(ushort[] values)
         {
             if (values == null || values.Length != 768) return false;
             for (int channel=0; channel<768; channel+=256)
@@ -89,7 +90,8 @@ namespace EasyVibrance
             if (entries == null || entries.Any(x => x == null || String.IsNullOrWhiteSpace(x.Monitor) ||
                 (x.Receipt!=null && !Guid.TryParseExact(x.Receipt,"N",out _)) ||
                 !seen.Add(x.Monitor) || x.Empty || (x.Gamma != null && x.Gamma.Length != 768) ||
-                (x.HdrGamma != null && (x.Gamma != null || !OriginalColors.ValidHdr(x.HdrGamma))) ||
+                (x.HdrGamma != null && (x.Gamma != null || !OriginalColors.ValidAdvancedRamp(x.HdrGamma))) ||
+                (x.AcmGamma != null && (x.Gamma != null || x.HdrGamma != null || !OriginalColors.ValidAdvancedRamp(x.AcmGamma))) ||
                 (x.Saturation.HasValue && x.Driver != "AMD" && x.Driver != "NVIDIA")))
                 throw new InvalidDataException(Locale.T("RecoveryInvalid"));
         }

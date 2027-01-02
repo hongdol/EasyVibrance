@@ -1,3 +1,7 @@
-Prism V, generated with ImageGen on a transparent background
+EasyVibrance — Ribbon V (A)
 
-A single Windows app icon for EasyVibrance, a monitor color utility. Square canvas with a rounded midnight indigo tile and a narrow transparent margin. Center a bold V folded from a single strip of optical glass. The shorter left arm has a horizontal top and shifts from lavender through violet to watermelon pink at the fold. The longer right arm sweeps upward from deep cobalt through ice cyan to turquoise at an oblique tip. Add a thin glint along the inner edge and a shadow at the diagonal fold. Keep the silhouette clear at 16 pixels. Front view, no border, outer shadow, lettering beyond the V or mockup.
+The vector sources are A-Ribbon.svg and A-Ribbon-small.svg. A warm folded
+left stroke meets a cool ascending stroke on a dark rounded tile. Keep the
+silhouette and transparent margin intact. Use the simplified drawing for
+small tray frames. EasyVibrance.png is the full-size artwork. Windows uses
+the multi-resolution EasyVibrance.ico file for the executable and tray.

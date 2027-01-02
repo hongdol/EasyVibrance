@@ -40,7 +40,7 @@ namespace EasyVibrance
                 Assert(Grid.GetColumn(marker)==2 && shade.Opacity==1 && transitions.Count==0,
                     "reduced motion still updates the monitor selection and backdrop");
                 CloseDialog();
-                Assert(shade.Opacity==0 && !idle.IsEnabled,"no delayed work when motion is disabled");
+                Assert(shade.Opacity==0 && transitions.Count==0,"no delayed work when motion is disabled");
                 game.selected=0;
                 DrawLooks();
                 Root.UpdateLayout();
@@ -49,8 +49,8 @@ namespace EasyVibrance
                 motionPreference=()=>true;
                 game.selected=selected;
                 DrawLooks();
-                Assert(crests.All(c=>c.HasAnimatedProperties) && bars[2].Value==185 && switches[2].IsChecked==true,
-                    "preset morph does not animate or delay actual color values");
+                Assert(Label("LookTitle").HasAnimatedProperties && bars[2].Value==185 && switches[2].IsChecked==true,
+                    "preset change does not animate or delay actual color values");
                 Frames("look",13);
                 StopMotion();
                 Screens();
@@ -72,20 +72,16 @@ namespace EasyVibrance
                 var box=(CheckBox)row.Children[3];
                 var knob=(Grid)box.Template.FindName("knob",box);
                 Assert(box.IsChecked==true && knob.HorizontalAlignment==HorizontalAlignment.Right &&
-                    ((TranslateTransform)knob.RenderTransform).X==0 && ((UIElement)box.Template.FindName("ink",box)).Opacity==1,
+                    ((TranslateTransform)knob.RenderTransform).X==0 && ((UIElement)box.Template.FindName("accent",box)).Opacity==1,
                     "settled knob position and contrast match the last input");
                 CloseDialog();
                 Assert(!InDialog && !editingMonitors && !shade.IsHitTestVisible,"closing releases input immediately");
                 Frames("close",5);
                 StopMotion();
 
-                ScheduleIdle();
-                lastInput=unchecked(Environment.TickCount-8000);
-                IdleAccent();
-                Assert(!idle.IsEnabled && crests.All(c=>c.HasAnimatedProperties),"idle gesture is a single pass");
-                Frames("idle",30,100);
                 StopMotion();
-                Assert(!crests.Any(c=>c.HasAnimatedProperties),"idle clocks detached");
+                Frames("idle",30,100);
+                Assert(transitions.Count==0,"rest does not start an ambient animation");
 
                 Screens();
                 CloseDialog();
@@ -99,12 +95,11 @@ namespace EasyVibrance
                 CloseDialog();
                 motionPreference=()=>false;
                 RefreshMotion();
-                Assert(!idle.IsEnabled && shade.Opacity==0 && transitions.Count==0,"disabling motion cancels a transition");
+                Assert(shade.Opacity==0 && transitions.Count==0,"disabling motion cancels a transition");
                 motionPreference=()=>true;
-                ScheduleIdle();
-                ShapeWave(true);
+                Fade(Label("LookTitle"),.7,130);
                 Window.Hide();
-                Assert(!idle.IsEnabled && !MotionAllowed && transitions.Count==0,"hidden window has no scheduled effects");
+                Assert(!MotionAllowed && transitions.Count==0,"hidden window has no scheduled effects");
             }
             finally
             {

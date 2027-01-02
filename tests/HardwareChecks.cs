@@ -43,7 +43,10 @@ namespace EasyVibrance
                             {
                                 using (var probe=new DisplayDriver(display.Device))
                                 {
-                                    var mode=probe.Mode;
+                                    var info=DisplayMode.Inspect(display.Device);
+                                    var mode=info.Mode;
+                                    Console.WriteLine("Display {0} name={1} HDR supported={2} selected={3} WCG supported={4} selected={5}",
+                                        display.Number, info.Model, info.HdrSupported, info.HdrSelected, info.WideSupported, info.WideSelected);
                                     var ramp=probe.ReadGamma();
                                     int? color=probe.ReadSaturation();
                                     bool range=color.HasValue && probe.TargetSaturation(0,out _)<probe.TargetSaturation(63,out _);

@@ -14,9 +14,45 @@ namespace EasyVibrance
 {
     internal sealed partial class Dashboard
     {
+        // Use the actual WPF font fallback for each language. Intentional line
+        // breaks are kept, so an extra wrap or ellipsis cannot pass as a fit.
+        void CheckLineFit(string code,params string[] names)
+        {
+            foreach (string name in names)
+            {
+                var label=Label(name);
+                var text=new TextBlock { Text=label.Text,Language=label.Language,FontFamily=label.FontFamily,
+                    FontSize=label.FontSize,FontStyle=label.FontStyle,FontWeight=label.FontWeight,
+                    FontStretch=label.FontStretch };
+                text.UseLayoutRounding=label.UseLayoutRounding;
+                TextOptions.SetTextFormattingMode(text,TextOptions.GetTextFormattingMode(label));
+                text.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+                Assert(label.IsVisible && text.DesiredSize.Width<=label.ActualWidth+1,
+                    name+" fits without accidental wrap "+code+" ("+text.DesiredSize.Width+" / "+label.ActualWidth+")");
+            }
+        }
+
+        void CheckCompactHeader(string title, string code)
+        {
+            CheckLineFit(code,"EditorTitle","EditorGame");
+            var header=Find<Border>("DefaultHeader");
+            var context=Label("EditorGame");
+            Assert(header.IsVisible && header.Background is SolidColorBrush && header.ActualHeight<=90 &&
+                Btn("EditorClose").IsVisible && Label("EditorTitle").Text==Locale.T(title) &&
+                context.IsVisible && context.ActualWidth>0 && (context.ToolTip as string)?.Length>0,
+                "compact title, context and close action "+title+" "+code);
+        }
+
         internal void CheckUpdateView(string code, Action<string> shot)
         {
             Assert(preview,"only preview fixtures simulate update states");
+            var sampleText=Locale.T("ColorExplanation");
+            var halves=BalanceNote(sampleText,code,sampleText.Length*.72,x=>x.Length).Split('\n');
+            Assert(halves.Length==2 && String.Join(code=="ja" ? "" : " ",halves)==sampleText,
+                "line balance preserves words and Japanese punctuation "+code);
+            Assert(BalanceNote(sampleText,code,sampleText.Length,x=>x.Length)==sampleText &&
+                BalanceNote("Ctrl + Alt + F7\nCtrl + F8",code,18,x=>x.Length)=="Ctrl + Alt + F7\nCtrl + F8",
+                "short notes and authored breaks remain intact "+code);
             updateState=UpdateState.Checking;
             Btn("Update").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var submit=Btn("EditorSubmit");
@@ -38,12 +74,12 @@ namespace EasyVibrance
                 if (code=="ko" && state==UpdateState.Failed) shot("update-failed");
                 if (state==UpdateState.VerificationFailed) shot("updates-verification-"+code);
             }
-            pendingVersion=new Version(1,5,3,0);
+            pendingVersion=new Version(1,6,1,0);
             pauseKey="RegisteredRunning";
             blockingProcess="Codex";
             UpdateStatus(UpdateState.Blocked);
             Assert(staged==null && Label("UpdateDetail").Text.Contains("Codex.exe") &&
-                Label("UpdateHeadline").Text==Locale.T("NewVersionFound","1.5.3") && !InstallOnExit,
+                Label("UpdateHeadline").Text==Locale.T("NewVersionFound","1.6.1") && !InstallOnExit,
                 "metadata only shows the blocking executable and never offers install "+code);
             shot("updates-wait-"+code);
             pendingVersion=null;
@@ -52,15 +88,15 @@ namespace EasyVibrance
             shot("updates-"+code);
             Assert((string)submit.Content==Locale.T("CheckUpdates") && Find<ScrollViewer>("EditorBody").ScrollableHeight==0,
                 "current release and retry fit "+code);
-            Assert(HistoryVersion.Items.Count==9 && (string)HistoryVersion.SelectedItem=="v1.5.2",
+            Assert(HistoryVersion.Items.Count==10 && (string)HistoryVersion.SelectedItem=="v1.6.0",
                 "installed changes available offline "+code);
             HistoryVersion.SelectedItem="v1.2.0";
             Assert(Find<StackPanel>("ChangeRows").Children.Count==2 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),"select older fixes "+code);
             if (code=="ko") shot("updates-history-ko");
-            AcceptUpdate(new ReleaseFeed { Version=new Version(1,5,3,0), Digest=new string('b',64) });
+            AcceptUpdate(new ReleaseFeed { Version=new Version(1,6,1,0), Digest=new string('b',64) });
             Assert(waitingForChoice==staged.Version,"manual release review waits for a choice");
-            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==10 &&
+            Assert((string)HistoryVersion.SelectedItem=="v1.2.0" && HistoryVersion.Items.Count==11 &&
                 ((string)Btn("ReleaseLink").ToolTip).EndsWith("v1.2.0"),
                 "download completion preserves selected release and link "+code);
             staged=null;
@@ -82,7 +118,7 @@ namespace EasyVibrance
             string deferred=data.deferredUpdate;
             data.autoUpdates=true;
             prompted=waitingForChoice=null;
-            staged=new ReleaseFeed { Version=new Version(1,5,3,0), Size=452000, Digest=new string('a',64),
+            staged=new ReleaseFeed { Version=new Version(1,6,1,0), Size=452000, Digest=new string('a',64),
                 Highlights=new[] { "예시 업데이트입니다. 변경 사항을 확인한 뒤 설치 시점을 선택하세요.",
                     "Sample update. Review the changes and choose when to install.",
                     "更新の表示例です。変更点を確認し、更新するタイミングを選んでください。",
@@ -107,17 +143,14 @@ namespace EasyVibrance
             CloseDialog();
             PresentUpdate(true);
             Assert(InDialog && page==DialogPage.Update && !WaitingForPrompt &&
-                (string)HistoryVersion.SelectedItem=="v1.5.3" &&
+                (string)HistoryVersion.SelectedItem=="v1.6.1" &&
                 (string)submit.Content==Locale.T("RestartUpdate") &&
                 (string)Btn("EditorCancel").Content==Locale.T("UpdateLater"),
                 "foreground staged release offers immediate restart or later "+code);
             shot("ready-"+code);
-            var art=Find<Border>("NoticeHeader");
-            var brush=art.Background;
-            Assert(art.Tag as string=="prism.jpg" && brush is ImageBrush && brush.IsFrozen,
-                "update banner uses the frozen Prism brush "+code);
-            Assert(Find<StackPanel>("UpdateHeading").IsVisible && !Find<StackPanel>("HdrHeading").IsVisible &&
-                Label("FromVersion").Text=="v"+ReleaseFeed.Installed.ToString(3) && Label("ToVersion").Text=="v1.5.3" &&
+            CheckCompactHeader("NoticeUpdate",code);
+            var versions="v"+ReleaseFeed.Installed.ToString(3)+"  →  v1.6.1";
+            Assert(Find<Image>("UpdateLogo").IsVisible && Label("EditorGame").Text==versions &&
                 Label("NoticePolicy").Text==Locale.T("ExitVeto") && (string)submit.ToolTip==Locale.T("KeepProfiles"),
                 "update shows installed and target versions with deferral policy "+code);
             var packageInfo=Find<StackPanel>("PackageInfo");
@@ -132,7 +165,7 @@ namespace EasyVibrance
             Btn("BrowseHistory").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(historyOpen && !submit.IsVisible && !packageInfo.IsVisible && HistoryVersion.IsVisible,"history hides installation");
             Btn("EditorCancel").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert(art.Background==brush,"history round trip reuses the decoded banner");
+            Assert(Label("EditorGame").Text==versions,"returning from history restores both versions");
             Assert(!historyOpen && submit.IsVisible && offer.Children[1].IsVisible,"back keeps expanded item");
             Btn("PackageToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(Find<Border>("DigestPanel").IsVisible && Label("DigestValue").Text==staged.Digest &&
@@ -151,18 +184,18 @@ namespace EasyVibrance
             PresentUpdate(true);
             quitting=true;
             Assert(!InDialog && PendingUpdate==null && !CanInstallAutomatically &&
-                Library.Open(path).deferredUpdate=="1.5.3","Later suppresses repeat and persists exit veto "+code);
+                Library.Open(path).deferredUpdate=="1.6.1","Later suppresses repeat and persists exit veto "+code);
             restartNow=true;
             Assert(PendingUpdate==staged,"explicit restart overrides deferral");
             restartNow=quitting=false;
             prompted=null;
             Assert(WaitingForPrompt && !InstallOnExit,"next launch can ask again without installing silently");
-            staged.Version=new Version(1,5,4,0);
+            staged.Version=new Version(1,6,2,0);
             Assert(!Deferred && InstallOnExit,"later applies only to the selected version");
             Updates();
             Btn("EditorClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(Deferred && !WaitingForPrompt,"close acts as Later");
-            Assert(art.Background==null,"closing updates releases the banner");
+            Assert(!InDialog,"shared close action dismisses the update");
             data.deferredUpdate=deferred;
             data.Write(path);
             Updates();
@@ -206,39 +239,147 @@ namespace EasyVibrance
             modes.Remove(screen);
             outputsReady=wasReady;
             shot("ready-hdr-"+code);
-            var header=Find<Border>("NoticeHeader");
-            Assert(Find<StackPanel>("HdrHeading").IsVisible && !Find<StackPanel>("UpdateHeading").IsVisible &&
-                Btn("EditorSubmit").ToolTip==null && !Find<StackPanel>("PackageInfo").IsVisible,"HDR uses its own heading and actions "+code);
-            Assert(header.Tag as string=="display.jpg" && header.Background.IsFrozen, "HDR artwork "+code);
-            if (code=="ko")
-            {
-                foreach (bool hdr in new[] {true,false})
-                foreach (int width in new[] {640,800,960,1120,1280})
-                {
-                    SetBannerArt(header,hdr,width/640d);
-                    var art=(BitmapSource)((ImageBrush)header.Background).ImageSource;
-                    Assert(art.IsFrozen && art.PixelWidth==width && Math.Abs(art.PixelHeight-width*17/64d)<1,
-                        "banner decoded to requested scale "+width);
-                }
-                SetBannerArt(header,false,3);
-                Assert(((BitmapSource)((ImageBrush)header.Background).ImageSource).PixelWidth==1280,
-                    "banner decode is capped at native resolution");
-            }
+            CheckCompactHeader("NoticeHdr",code);
+            Assert(Label("EditorGame").Text.Contains(screen.Title) && Label("EditorGame").Text.Contains(Locale.T("Primary")) &&
+                Find<Border>("EditorMark").IsVisible && !Find<Image>("UpdateLogo").IsVisible &&
+                Btn("EditorSubmit").ToolTip==null && !Find<StackPanel>("PackageInfo").IsVisible,
+                "HDR identifies the primary display and has no update actions "+code);
             Switch("MuteHdr").IsChecked=true;
-            Btn("NoticeClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert(header.Background==null,"closing HDR releases the banner");
+            Btn("EditorClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(!data.hideHdrGuide && !InDialog,"close without saving HDR preference");
             OpenGuide(new[] { screen });
             Btn("HdrToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Switch("MuteHdr").IsChecked=true;
             shot("ready-guide-"+code);
+            CheckLineFit(code,"HdrSaveStep","HdrShortcut");
+            var mute=Switch("MuteHdr");
+            Assert(((Border)mute.Template.FindName("box",mute)).Background==ColorOf("EV.Blue"),
+                "white check uses solid accent "+code);
             Assert(Find<ScrollViewer>("EditorBody").ScrollableHeight==0 && !Btn("EditorCancel").IsVisible,
                 "HDR guide fits with one action "+code);
             Btn("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(Library.Open(path).hideHdrGuide && Btn("UndoHdr").IsVisible,"confirmation remembers guide preference");
             Btn("UndoHdr").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(!Library.Open(path).hideHdrGuide,"guide dismissal can be undone");
+            var look=data.Current.Active;
+            var prev=look.monitors;
+            var effects=look.effects;
+            bool oldColor=data.hideColorGuide;
+            look.monitors=new MonitorPlan();
+            look.effects=Look.AllBits;
+            monitors=new[] { screen };
+            outputsReady=true;
+            screen.Resolution="2560 × 1440";
+            screen.TargetCount=1;
+            screen.Color=DisplayColor.Decode(1,0xd7,"LG ULTRAGEAR");
+            screen.LastCheck=Tuple.Create(look.Snapshot(),8);
+            modes[screen]=screen.Color.Mode;
+            data.hideColorGuide=false;
+            data.hideHdrGuide=true;
+            guideSeen=guideInline=false;
+            DrawLooks();
+            shot("ready-acm-dashboard-"+code);
+            Assert(ColorGuideNeeded && limits[0].IsVisible && !limits[3].IsVisible && bars[0].IsEnabled &&
+                LastCheck(screen,look).Contains("1 / 4") && Detail(screen).Contains(Locale.T("AcmMode")),
+                "EV-0001 keeps sliders editable and reports partial results "+code);
+            OpenDisplayGuide();
+            shot("ready-acm-guide-"+code);
+            CheckCompactHeader("AcmTitle",code);
+            CheckLineFit(code,"ColorSteps");
+            Assert(Label("ScreenSummary").Text==Locale.T("ColorVerified","1 / 4") &&
+                Label("EditorGame").Text.Contains(screen.Title),"last verified count and ACM heading "+code);
+            Assert(page==DialogPage.Color && !Btn("OpenDisplay").IsVisible && Btn("ConfigureAcm").IsVisible &&
+                Label("ColorSteps").Text==Locale.T("AcmSteps") && !Btn("HdrToggle").IsVisible &&
+                Find<StackPanel>("OutputCards").Children.Count==1 && Switch("MuteHdr").IsVisible,
+                "lead with per-preset settings and keep Windows changes optional "+code);
+            PressButton("ColorMore");
+            shot("ready-acm-help-"+code);
+            Assert(Btn("OpenDisplay").IsVisible && Label("ColorImpact").IsVisible &&
+                Find<ScrollViewer>("EditorBody").ScrollableHeight==0,"fallback and impact are visible together "+code);
+            CheckLineFit(code,"ColorExplanation","ColorFallback","ColorImpact");
+            PressButton("ColorMore");
+            Assert(!Btn("OpenDisplay").IsVisible,"collapse Windows fallback "+code);
+            Switch("MuteHdr").IsChecked=true;
+            screen.LastCheck=null;
+            ScreenLabel();
+            string Result() => ((StackPanel)Find<StackPanel>("OutputCards").Children[0]).Children
+                .OfType<TextBlock>().Last().Text;
+            var cardRows=((StackPanel)Find<StackPanel>("OutputCards").Children[0]).Children.OfType<Grid>().ToArray();
+            Assert(cardRows.Length==2 && ((TextBlock)cardRows[0].Children[1]).Text==Locale.T("AvailableNow") &&
+                ((TextBlock)cardRows[1].Children[1]).Text==Locale.T("NeedsCompatibility") &&
+                !Label("ColorImpact").IsVisible,"group available and paused controls without a premature conflict warning "+code);
+            Assert(Result().Contains(Locale.T("NotChecked")),"open guide clears stale confirmation "+code);
+            screen.LastCheck=Tuple.Create(look.Snapshot(),8);
+            ScreenLabel();
+            Assert(Result().Contains("1 / 4") && Switch("MuteHdr").IsChecked==true,
+                "returning from a game refreshes readback without resetting dismissal "+code);
+            Btn("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!ColorGuideNeeded && Library.Open(path).hideColorGuide && data.hideHdrGuide,
+                "remember ACM dismissal separately "+code);
+            Btn("UndoHdr").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!data.hideColorGuide && data.hideHdrGuide,"undo preserves the earlier HDR preference "+code);
+            OpenColorGuide();
+            Btn("ConfigureAcm").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var card=(Border)Find<StackPanel>("MonitorRows").Children[0];
+            var trial=(CheckBox)((Grid)((Grid)card.Child).Children[4]).Children[1];
+            Assert(trial.IsChecked==false && page==DialogPage.Monitor,"ACM is opt-in "+code);
+            trial.IsChecked=true;
+            trial.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            shot("ready-acm-option-"+code);
+            Btn("EditorSubmit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(Library.Open(path).Current.Active.monitors.Find(screen.Id).acmCompatibility &&
+                !ColorGuideNeeded && !limits[0].IsVisible,"save ACM only for this display "+code);
+            screen.LastCheck=Tuple.Create(look.Snapshot(allowAcm:true),15);
+            ScreenLabel();
+            Assert(VerifiedCount(screen,look)=="4 / 4" && !HoldsCurve(screen),"confirmed ACM controls "+code);
+            shot("ready-acm-active-"+code);
+            screen.LastCheck=Tuple.Create(look.Snapshot(allowAcm:true),8);
+            ScreenLabel();
+            Assert(HoldsCurve(screen) && Detail(screen).Contains(Locale.T("AcmStopped")),
+                "lost ACM ramp is visible even when saturation succeeds "+code);
+            OpenColorGuide();
+            Assert(Label("ColorSteps").Text==Locale.T("AcmConflict"),"show calibration advice only after a failed check "+code);
+            CloseDialog();
+            look.monitors=new MonitorPlan();
+            screen.LastCheck=Tuple.Create(look.Snapshot(),8);
+            var other=new MonitorInfo { Number=2, Id="secondary", Device="other", Resolution="1920 × 1080" };
+            monitors=new[] { screen, other };
+            modes[other]=ColorMode.Sdr;
+            vendors[other]="NVIDIA";
+            look.monitors.mode=MonitorPlan.All;
+            ScreenLabel();
+            Assert(limits[0].Text==Locale.T("PartHeld") && limits[3].Text=="","mixed SDR and WCG status "+code);
+            OpenColorGuide();
+            Assert(Find<StackPanel>("OutputCards").Children.Count==2,"show both selected displays "+code);
+            if (code=="ko") shot("ready-acm-multiple-ko");
+            CloseDialog();
+            modes.Remove(other);
+            vendors.Remove(other);
+            monitors=new[] { screen };
+            look.monitors.mode=MonitorPlan.Primary;
+            screen.Color=DisplayColor.Decode(1,0x53);
+            modes[screen]=screen.Color.Mode;
+            Assert(!Detail(screen).Contains(Locale.T("AcmMode")) && Detail(screen).Contains(Locale.T("WideMode")),
+                "wide gamut without an enabled preference is not labelled ACM "+code);
+            screen.Color=default;
+            screen.LastCheck=null;
+            modes[screen]=ColorMode.Unknown;
+            ScreenLabel();
+            Btn("ColorStatus").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!Detail(screen).Contains(Locale.T("AcmMode")) && Label("ColorSteps").Text==Locale.T("ModeRetry") &&
+                !Switch("MuteHdr").IsVisible, "unknown color is not labelled ACM "+code);
+            CloseDialog();
+            modes[screen]=ColorMode.Sdr;
+            ScreenLabel();
+            Assert(!limits[0].IsVisible,"SDR clears the hold indicator "+code);
+            look.monitors=prev;
+            look.effects=effects;
+            data.hideColorGuide=oldColor;
+            monitors=original;
+            modes.Remove(screen);
             vendors.Remove(screen);
+            outputsReady=wasReady;
+            DrawLooks();
             guideSeen=guideInline=false;
             data.hideHdrGuide=old;
             data.Write(path);

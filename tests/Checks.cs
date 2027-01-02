@@ -344,6 +344,16 @@ namespace EasyVibrance
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             try
             {
+                if (args.Length==4 && args[0]=="previous")
+                {
+                    PublishedUpgrades.Run(args[1],args[2],args[3]);
+                    return 0;
+                }
+                if (args.Length==1 && args[0]=="docs")
+                {
+                    Dashboard.Documentation(scratch,Shot);
+                    return 0;
+                }
                 if (args.Length==1 && args[0]=="feed")
                 {
                     try
@@ -599,6 +609,7 @@ namespace EasyVibrance
                         (string)view.Find<System.Windows.Controls.Button>("Reset").Content==Locale.ForLanguage("Reset",i) &&
                         view.Find<System.Windows.Controls.TextBlock>("Chord").Text==Locale.T("Unbound"),"quick language applies and persists "+code);
                     Shot(view,"preview-"+code);
+                    view.CheckAppearance(code,temp,name=>Shot(view,name));
                     if (code!="ko")
                     {
                         Shot(view,"preset-dashboard-"+code);
@@ -670,7 +681,9 @@ namespace EasyVibrance
                 Shot(view,"welcome");
                 Shot(view,"add-game-welcome");
                 Assert(view.Find<System.Windows.Controls.Border>("Welcome").IsVisible &&
-                    !view.Find<System.Windows.Controls.Grid>("Workspace").IsVisible,"empty dashboard");
+                    !view.Find<System.Windows.Controls.Grid>("Workspace").IsVisible &&
+                    System.Windows.Controls.Grid.GetColumnSpan(view.Find<System.Windows.Controls.Border>("StatusBar"))==2,
+                    "empty dashboard centers status without a sidebar");
                 Click(view.Find<System.Windows.Controls.Button>("FirstGame"));
                 var edge=view.Find<System.Windows.Controls.Border>("WindowEdge");
                 Assert(!edge.IsHitTestVisible && edge.BorderThickness.Left==1,"one-pixel edge does not intercept input");
@@ -682,6 +695,7 @@ namespace EasyVibrance
                 Click(submit);
                 Assert(model.Current.title=="FirstGame" && list.Items.Count==1 && looks.Items.Count==1,
                     "first game populates dashboard");
+                view.CheckTour(temp,name=>Shot(view,name));
                 Click(view.Find<System.Windows.Controls.Button>("Export"));
                 Shot(view,"preset-export");
                 Click(view.Find<System.Windows.Controls.Button>("Cancel"));

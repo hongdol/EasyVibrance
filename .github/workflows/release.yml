@@ -75,6 +75,10 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "Windows x64 $version  SHA-256  $hash" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Verify upgrades from pinned public releases
+        shell: pwsh
+        run: ./tests/Verify-Releases.ps1
+
       - name: Share the tested harness with isolated measurement runners
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -109,6 +113,7 @@ jobs:
             out/tests/updates-*.png
             out/tests/tray.png
             out/tests/ready-*.png
+            out/tests/docs-*.png
             out/tests/download-*.png
             out/tests/update-failed.png
             out/tests/add-game-*.png
