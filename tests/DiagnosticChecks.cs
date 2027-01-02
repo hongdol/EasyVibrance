@@ -46,7 +46,7 @@ namespace EasyVibrance
         internal void CheckUpdateView(string code, Action<string> shot)
         {
             Assert(preview,"only preview fixtures simulate update states");
-            var sampleText=Locale.T("AcmSteps");
+            var sampleText=Locale.T("ColorExplanation");
             var halves=BalanceNote(sampleText,code,sampleText.Length*.72,x=>x.Length).Split('\n');
             Assert(halves.Length==2 && String.Join(code=="ja" ? "" : " ",halves)==sampleText,
                 "line balance preserves words and Japanese punctuation "+code);
@@ -288,9 +288,17 @@ namespace EasyVibrance
             CheckLineFit(code,"ColorSteps");
             Assert(Label("ScreenSummary").Text==Locale.T("ColorVerified","1 / 4") &&
                 Label("EditorGame").Text.Contains(screen.Title),"last verified count and ACM heading "+code);
-            Assert(page==DialogPage.Color && Btn("OpenDisplay").IsVisible && !Btn("HdrToggle").IsVisible &&
+            Assert(page==DialogPage.Color && !Btn("OpenDisplay").IsVisible && Btn("ConfigureAcm").IsVisible &&
+                Label("ColorSteps").Text==Locale.T("AcmSteps") && !Btn("HdrToggle").IsVisible &&
                 Find<StackPanel>("OutputCards").Children.Count==1 && Switch("MuteHdr").IsVisible,
-                "ACM guidance offers display settings independently of HDR "+code);
+                "lead with per-preset settings and keep Windows changes optional "+code);
+            PressButton("ColorMore");
+            shot("ready-acm-help-"+code);
+            Assert(Btn("OpenDisplay").IsVisible && Label("ColorImpact").IsVisible &&
+                Find<ScrollViewer>("EditorBody").ScrollableHeight==0,"fallback and impact are visible together "+code);
+            CheckLineFit(code,"ColorExplanation","ColorFallback","ColorImpact");
+            PressButton("ColorMore");
+            Assert(!Btn("OpenDisplay").IsVisible,"collapse Windows fallback "+code);
             Switch("MuteHdr").IsChecked=true;
             screen.LastCheck=null;
             ScreenLabel();

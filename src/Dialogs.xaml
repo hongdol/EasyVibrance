@@ -203,11 +203,23 @@
             <Border x:Name="ColorHelp" Background="{DynamicResource EV.Layer}" Padding="16,13" Margin="0,4,0,0" CornerRadius="12">
               <StackPanel>
                 <TextBlock x:Name="ColorSteps" TextWrapping="Wrap" Foreground="{DynamicResource EV.Text}" FontSize="14" LineHeight="22"/>
-                <TextBlock x:Name="ColorImpact" Text="{DynamicResource Loc.ColorImpact}" Margin="0,7,0,0" TextWrapping="Wrap" Foreground="{DynamicResource EV.Orange}" FontSize="13" LineHeight="19"/>
-                <WrapPanel Margin="0,12,0,0">
-                  <Button x:Name="ConfigureAcm" Content="{DynamicResource Loc.ConfigureAcm}" Style="{DynamicResource primary}" Margin="0,0,8,4" Height="36"/>
-                  <Button x:Name="OpenDisplay" Content="{DynamicResource Loc.OpenDisplay}" Margin="0,0,0,4" Height="36" Background="{DynamicResource EV.Line}"/>
+                <WrapPanel x:Name="ColorActions" Margin="0,12,0,0">
+                  <Button x:Name="ConfigureAcm" Content="{DynamicResource Loc.ConfigureAcm}" Style="{DynamicResource primary}" Margin="0,0,10,0" Height="36"/>
+                  <Button x:Name="ColorMore" Background="Transparent" Foreground="{DynamicResource EV.Link}" Padding="8,0" Height="36"
+                          AutomationProperties.Name="{DynamicResource Loc.ColorTrouble}">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{DynamicResource Loc.ColorTrouble}"/>
+                      <Path x:Name="ColorArrow" Stroke="{DynamicResource EV.Link}" StrokeThickness="1.6" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="9,0,0,0"/>
+                    </StackPanel>
+                  </Button>
                 </WrapPanel>
+                <StackPanel x:Name="ColorDetails" Visibility="Collapsed">
+                  <Border Height="1" Background="{DynamicResource EV.Line}" Margin="0,14,0,12"/>
+                  <TextBlock x:Name="ColorExplanation" Text="{DynamicResource Loc.ColorExplanation}" FontSize="14" LineHeight="22" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="ColorFallback" Text="{DynamicResource Loc.ColorFallback}" Margin="0,5,0,0" FontSize="14" LineHeight="22" TextWrapping="Wrap"/>
+                </StackPanel>
+                <TextBlock x:Name="ColorImpact" Margin="0,7,0,0" TextWrapping="Wrap" Foreground="{DynamicResource EV.Orange}" FontSize="13" LineHeight="19"/>
+                <Button x:Name="OpenDisplay" Content="{DynamicResource Loc.OpenDisplay}" HorizontalAlignment="Left" Margin="0,12,0,0" Height="36"/>
               </StackPanel>
             </Border>
           </StackPanel>

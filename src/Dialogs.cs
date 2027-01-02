@@ -32,6 +32,11 @@ namespace EasyVibrance
             SetUpPresetEditors();
             Click("RestoreGuide",()=>RestoreGuide());
             Click("OpenDisplay",OpenDisplaySettings);
+            Click("ColorMore",()=>{
+                colorHelpOpen=!colorHelpOpen;
+                SetColorHelp(true,true);
+                if (colorHelpOpen) Btn("OpenDisplay").BringIntoView();
+            });
             Click("ConfigureAcm",()=>{
                 if (data.Current==null || !outputsReady) return;
                 CloseDialog();

@@ -195,6 +195,19 @@ namespace EasyVibrance
             return box;
         }
 
+        bool colorHelpOpen;
+        void SetColorHelp(bool selectable,bool wide)
+        {
+            if (!selectable) colorHelpOpen=false;
+            Find<WrapPanel>("ColorActions").Visibility=VisibleIf(selectable);
+            Find<StackPanel>("ColorDetails").Visibility=VisibleIf(colorHelpOpen);
+            Find<System.Windows.Shapes.Path>("ColorArrow").Data=System.Windows.Media.Geometry.Parse(
+                colorHelpOpen ? "M0,5 L5,0 10,5" : "M0,0 L5,5 10,0");
+            Label("ColorImpact").Text=T(selectable ? "ColorImpact" : "ColorSettingImpact");
+            Label("ColorImpact").Visibility=VisibleIf(wide && (!selectable || colorHelpOpen));
+            Btn("OpenDisplay").Visibility=VisibleIf(!selectable || colorHelpOpen);
+        }
+
         void RefreshColorCards(MonitorInfo[] targets)
         {
             var cards=Find<StackPanel>("OutputCards");
@@ -210,13 +223,14 @@ namespace EasyVibrance
                 cards.Children.Add(OutputCard(m,multiple));
             Find<Border>("ColorHelp").Visibility=VisibleIf(wide || unknown);
             bool selectable=acm && data.Current!=null;
-            Btn("ConfigureAcm").Visibility=VisibleIf(selectable);
+            SetColorHelp(selectable,wide);
             bool enabled=selectable && automatic.All(m=>data.Current.Active.monitors.Find(m.Id)?.acmCompatibility==true);
             bool stopped=selectable && automatic.Any(m=>data.Current.Active.monitors.Find(m.Id)?.acmCompatibility==true && AcmMismatch(m));
+            bool saturation=automatic.All(m=>m.HasStableId && vendors[m]!=null);
             string action=stopped ? T("AcmConflict") : enabled ? T("AcmInUse") :
-                selectable ? T("AcmSteps") : wide ? T("ColorSteps") : "";
+                selectable ? T(saturation ? "AcmSteps" : "AcmUnavailable") :
+                acm ? T("AcmFirst") : wide ? T("ColorSteps") : "";
             Label("ColorSteps").Text=action+(wide && unknown ? "\n" : "")+(unknown ? T("ModeRetry") : "");
-            Label("ColorImpact").Visibility=VisibleIf(wide && !selectable);
         }
 
         void OpenColorGuide()
@@ -227,6 +241,7 @@ namespace EasyVibrance
             bool wide=targets.Any(m=>modes[m].IsWide());
             if (wide) guideSeen=true;
             ShowInlineGuide();
+            colorHelpOpen=false;
             Open(T("ColorStatus"),DialogPage.Color);
             RefreshColorCards(targets);
             Switch("MuteHdr").IsChecked=false;
