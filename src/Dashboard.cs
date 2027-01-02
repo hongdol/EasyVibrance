@@ -86,8 +86,12 @@ namespace EasyVibrance
             output.Restored+=()=>dispatcher.BeginInvoke(new Action(QueueUpdatePrompt));
             Window.LostMouseCapture+=(s,e)=>QueueUpdatePrompt();
             Window.Activated += (s,e) => {
-                QueueUpdatePrompt();
-                if (CanDraw && outputsReady) ScreenLabel();
+                if (deferredHotkey) RefreshDeferredView();
+                else
+                {
+                    QueueUpdatePrompt();
+                    if (CanDraw && outputsReady) ScreenLabel();
+                }
                 CheckColorOnReturn();
             };
             Window.PreviewLostKeyboardFocus += (s,e) => {
@@ -199,17 +203,18 @@ namespace EasyVibrance
             DrawGames();
             Report(lastStatus ?? T(data.autoApply ? "AutoSave" : "Paused"),lastWarning);
             RenderDisplayStatus();
-            deferredLook=false;
+            deferredLook=deferredHotkey=false;
         }
 
-        bool deferredLook, refreshQueued;
+        bool deferredLook, deferredHotkey;
         bool CanDraw => Root!=null && Window.IsVisible && Window.WindowState!=WindowState.Minimized;
         void RefreshDeferredView()
         {
             if (disposed || !CanDraw) return;
             QueueUpdatePrompt();
-            if (deferredLook) DrawLooks();
-            deferredLook=false;
+            bool draw=deferredLook;
+            deferredLook=deferredHotkey=false;
+            if (draw) DrawLooks();
             RenderDisplayStatus();
             if (lastStatus!=null) Report(lastStatus,lastWarning);
         }
@@ -223,6 +228,7 @@ namespace EasyVibrance
             if (!wasActive && session.Active) returnPages.Stop();
             if (wasActive && !session.Active)
             {
+                if (deferredHotkey) RefreshDeferredView();
                 checkWatcher=true;
                 ScheduleRelease();
             }
@@ -348,15 +354,11 @@ namespace EasyVibrance
                     SwitchTiming?.Record(entry);
                     AppLog.Step("preset.hotkey");
                     MarkHotkey(4);
-                    if (game==data.Current)
-                    {
-                        deferredLook=true;
-                        if (CanDraw && !refreshQueued)
-                        {
-                            refreshQueued=true;
-                            Window.Dispatcher.BeginInvoke(DispatcherPriority.DataBind,new Action(RefreshHotkey));
-                        }
-                    }
+                    // A visible background WPF window can add a Present stall to
+                    // the game even when both presets have identical output.
+                    // Coalesce selection and status updates until focus returns.
+                    deferredHotkey=true;
+                    if (game==data.Current) deferredLook=true;
                     MarkHotkey(5);
                     QueueSave();
                     MarkHotkey(6);
@@ -364,16 +366,6 @@ namespace EasyVibrance
                 handled = true;
             }
             return IntPtr.Zero;
-        }
-
-        // Keep layout and slider events out of the native message hook.
-        // Redraw from the current model, never from an earlier key's snapshot.
-        void RefreshHotkey()
-        {
-            refreshQueued=false;
-            if (disposed || !deferredLook || !CanDraw) return;
-            deferredLook=false;
-            if (data.Current!=null) DrawLooks();
         }
 
         void QueueDisplayRefresh()
@@ -406,7 +398,7 @@ namespace EasyVibrance
         {
             lastStatus=text;
             lastWarning=warning;
-            if (!CanDraw) return;
+            if (!CanDraw || (deferredHotkey && !warning)) return;
             Btn("UndoHdr").Visibility=Visibility.Collapsed;
             if (Label("Status").Text!=text && !InDialog) Fade(Label("Status"),.65,130);
             Label("Status").Text = text;

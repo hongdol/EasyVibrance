@@ -115,7 +115,7 @@ namespace EasyVibrance
                     if (warning) warnings.Add(m); else warnings.Remove(m);
                 }
                 globalDisplayError=m==null ? line : null;
-                if (CanDraw)
+                if (CanDraw && (!deferredHotkey || warning))
                 {
                     RenderDisplayStatus();
                     if (Window.IsActive && outputsReady) ScreenLabel();

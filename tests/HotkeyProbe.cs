@@ -92,7 +92,7 @@ namespace EasyVibrance
                     for (int i=0;i<128;i++) burst.Dispatch(this,i);
                     Key(0);
                     burst.Report("burst");
-                    Checks.Assert(game.selected==0 && pending.IsEnabled && unsaved && !refreshQueued,
+                    Checks.Assert(game.selected==0 && pending.IsEnabled && unsaved && deferredLook && !CanDraw,
                         "hidden burst updates the model before driver release without queuing UI");
                     Pump(850);
                     Checks.Assert(!timedOut && !unsaved && !pending.IsEnabled &&
@@ -110,12 +110,26 @@ namespace EasyVibrance
             Key(0);
             Checks.Assert(!unsaved && !pending.IsEnabled,"same preset does not restart save");
             Show();
+            Pump(100);
+            string status=Label("Status").Text;
             Key(1);
             Key(0);
             Key(1);
-            Checks.Assert(refreshQueued && game.selected==1,"visible burst queues a refresh and selects immediately");
-            Pump(100);
-            Checks.Assert(!refreshQueued && looks.SelectedIndex==1 && bars[2].Value==180,"visible controls catch up to final preset");
+            Checks.Assert(deferredLook && game.selected==1 && Label("Status").Text==status,
+                "hotkey selects immediately without drawing saving status");
+            Pump(600);
+            Checks.Assert(deferredLook && looks.SelectedIndex==0 && bars[2].Value==150 &&
+                Label("Status").Text==status && !unsaved && Library.Open(path).Current.selected==1,
+                "visible game dashboard defers painting through the save deadline");
+            Report("fixture warning",true);
+            Checks.Assert(Label("Status").Text=="fixture warning","warnings bypass deferred painting");
+            string process=game.process;
+            game.process="Fixture";
+            TrackForeground();
+            Checks.Assert(!deferredLook && looks.SelectedIndex==1 && bars[2].Value==180,
+                "leaving the game refreshes the final preset even before dashboard activation");
+            game.process=process;
+            TrackForeground();
             Key(0);
             HideToTray();
             Checks.Assert(!pending.IsEnabled && !unsaved && Library.Open(path).Current.selected==0,
@@ -123,6 +137,19 @@ namespace EasyVibrance
             Pump(60);
             Show();
             Checks.Assert(looks.SelectedIndex==0 && bars[2].Value==150,"hidden pending redraw uses the latest selection on reopen");
+
+            data.Configure(null,"Editor","EditorFixture.exe");
+            DrawGames();
+            inputs[2].Text="1.";
+            Key(1);
+            Checks.Assert(deferredHotkey && !deferredLook && game.selected==1,
+                "a hotkey for another game defers status only");
+            RefreshDeferredView();
+            Checks.Assert(!deferredHotkey && inputs[2].Text=="1." && looks.SelectedIndex==0,
+                "refresh keeps the unrelated game's unfinished value");
+            data.RemoveCurrent();
+            DrawGames();
+            Key(0);
             HideToTray();
         }
 
