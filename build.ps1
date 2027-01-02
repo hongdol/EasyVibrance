@@ -68,7 +68,7 @@ try {
     ) | Set-Content out/Version.cs -Encoding ASCII
     $params += 'out/Version.cs'
     if ($Test -or $Preview) {
-        & $csc @params /target:exe /main:EasyVibrance.Checks "/out:$destination/Checks.exe" src/*.cs tests/*.cs
+        & $csc @params /target:exe /resource:tests/PublishedVersions.txt,PublishedVersions.txt /main:EasyVibrance.Checks "/out:$destination/Checks.exe" src/*.cs tests/*.cs
         if ($LASTEXITCODE) { throw "Cannot compile tests" }
         if ($Test) {
             & "$destination/Checks.exe"
@@ -79,6 +79,8 @@ try {
             if ($LASTEXITCODE) { throw "Preview checks failed" }
             & "$destination/Checks.exe" tray-start
             if ($LASTEXITCODE) { throw "Tray lifecycle failed" }
+            & "$destination/Checks.exe" docs
+            if ($LASTEXITCODE) { throw "Documentation captures failed" }
         }
     } else {
         & $csc @params /target:winexe "/out:$destination/EasyVibrance.exe" src/*.cs

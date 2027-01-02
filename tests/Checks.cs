@@ -344,6 +344,16 @@ namespace EasyVibrance
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             try
             {
+                if (args.Length==4 && args[0]=="previous")
+                {
+                    PublishedUpgrades.Run(args[1],args[2],args[3]);
+                    return 0;
+                }
+                if (args.Length==1 && args[0]=="docs")
+                {
+                    Dashboard.Documentation(scratch,Shot);
+                    return 0;
+                }
                 if (args.Length==1 && args[0]=="feed")
                 {
                     try

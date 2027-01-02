@@ -16,13 +16,19 @@
 ./tools/Measure-Background.ps1 -SelfTest
 ./tools/Measure-Game.ps1 -SelfTest
 ./build.ps1 -Staging -VerifyUpdate
+$hash=(Get-FileHash out/EasyVibrance-win-x64.zip).Hash
+./.github/release-notes/render.ps1 -Tag "v$((Get-Content VERSION -Raw).Trim())" -Hash $hash | Set-Content out/release-notes.md -Encoding utf8
+./tests/Verify-Releases.ps1
 ./out/tests/Checks.exe feed
 ```
 
 - `-Test`는 임시 프로필, 가상 화면과 단축키로 회귀를 검사한다. `-Preview`는 4개 표시 언어, 항목별 스위치, 여섯 행 표시, 스크롤 및 커스텀 트레이 메뉴를 확인한다. 두 옵션을 함께 쓰면 한 번 컴파일한다. 화면 캡처는 로컬 `out/tests`에 저장하고 브랜치 CI에서는 예시 데이터로 만든 `game-picker-preview`를 14일 보관한다.
 - Windows 빌드 후 전용 커밋, 창을 숨긴 뒤의 메모리, 모의 게임 실행을 서로 다른 러너에서 병렬 측정한다. 작업 요약에서 각 측정값을 확인한다. 상세 비교 기준은 [성능 측정](Performance.ko.md)을 참고한다.
 - 브랜치 검증이 끝나면 `EasyVibrance-X.Y.Z-win-x64-preview.zip`을 내려받는다. 중간 파일인 `candidate-*`와 `probes-*`는 검증용이다. 1일 후 만료되면 전체 워크플로를 다시 실행한다.
-- `-VerifyUpdate`는 임시 폴더에 이전 버전 역할을 하는 테스트 프로그램을 만들고 실제 Windows 프로세스로 설치, 시작 검사 실패, 다운로드 후 변조, 파일 교체 직후 중단, 새 버전 재시작을 시험한다. 모의 GitHub 응답과 실제 빌드 ZIP을 사용한다. 다섯 시나리오 모두 원래 프로필 해시가 같아야 한다.
+- `-VerifyUpdate`는 임시 폴더에 이전 버전 역할을 하는 테스트 프로그램을 만들고 실제 Windows 프로세스로 설치, 시작 검사 실패, 다운로드 후 변조, 파일 교체 직후 중단, 새 버전 재시작을 시험한다. 모의 GitHub 응답과 실제 빌드 ZIP을 사용한다. 구형 설정만 있는 경우, 구형 설정이 손상된 경우, 두 파일이 모두 있는 경우도 검사한다. 여덟 시나리오에서 프로필과 기존 백업이 보존돼야 한다.
+- 이전 버전 검사는 공개 ZIP을 내려받아 테스트 실행 파일에 포함된 SHA-256 목록과 대조한다. 각 버전의 실제 설정 저장, 업데이트 확인, 파일 교체, 시작 검사와 롤백 코드를 임시 폴더에서 실행한다. 다운로드 응답은 게시 전에는 후보 ZIP으로 재현한다. 별도 설치 프로세스 실행과 재시작은 위 통합 검사에서 확인한다.
+- 게시 후에는 공개 ZIP을 받은 다음 `./tests/Verify-Releases.ps1 -Live -Package <공개 ZIP 경로>`를 실행한다. 각 버전의 업데이터가 GitHub에서 직접 받은 파일이 공개 ZIP과 같아야 한다. 다음 버전을 준비할 때 최신 정식 태그와 GitHub가 기록한 SHA-256을 `tests/PublishedVersions.txt`에 추가한다.
+- `-Preview` 실행 시 `out/tests/docs-*.png`에 언어별 문서 화면을 만든다. `docs-` 접두사를 제외한 이름으로 `assets`에 저장하고 각 README에서 해당 이미지 커밋을 참조한다. 업데이트 알림의 다음 버전과 모니터 구성은 예시다.
 - `feed`는 익명으로 정식 릴리스를 확인한다. 비공개 저장소나 공개 정식 버전이 없는 경우 404가 정상이다. 최신 버전이 더 높으면 테스트 폴더에만 다운로드한다. 공개 후에는 설치본의 버전 버튼으로 현재 버전 비교도 확인한다.
 - 태그 워크플로는 ZIP을 초안에 올리고 GitHub의 SHA-256과 빌드 파일을 대조한 뒤 게시한다. 수동 워크플로는 게시를 건너뛴다.
 

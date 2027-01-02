@@ -46,11 +46,12 @@ namespace EasyVibrance
     {
         // Exercise the production feed, including the GitHub asset redirect,
         // with the exact package just produced by this build.
-        sealed class Feed : HttpMessageHandler
+        internal sealed class Feed : HttpMessageHandler
         {
             internal Version Version;
             internal byte[] Package;
             internal int Requests;
+            internal string Notes { get; set; }
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
             {
                 token.ThrowIfCancellationRequested();
@@ -62,7 +63,7 @@ namespace EasyVibrance
                 {
                     string hash=ReleaseFeed.Hash(new MemoryStream(Package));
                     var metadata=new {
-                        tag_name="v"+Version.ToString(3), prerelease=false, draft=false,
+                        tag_name="v"+Version.ToString(3), prerelease=false, draft=false, body=Notes,
                         assets=new[] { new { id=123, name=ReleaseFeed.Archive, state="uploaded",
                             size=Package.Length, digest="sha256:"+hash } }
                     };

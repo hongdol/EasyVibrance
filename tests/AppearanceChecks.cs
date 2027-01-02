@@ -11,17 +11,22 @@ namespace EasyVibrance
     {
         void PressButton(string id) => Btn(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-        void Showcase(string code,string theme,Action<string> shot)
+        static Game ExampleGame(string title,string process,string code)
         {
             var index=Array.IndexOf(Locale.Codes,code);
-            var game=data.games[0];
-            var selected=data.selectedGame;
-            var example=new Game { title=game.title,process=game.process,selected=1 };
+            var example=new Game { title=title,process=process,selected=1 };
             example.presets.Add(new Look { name=Locale.T("Original"),effects=0,binding=(int)KeyChord.Default(0) });
             example.presets.Add(new Look { name=new[] { "야간","Night","夜間","Ночь" }[index],
                 brightness=.58,contrast=.56,gamma=1.24,saturation=28,effects=Look.AllBits,
                 binding=(int)(Keys.Control|Keys.Shift|Keys.F8) });
-            data.games[0]=example;
+            return example;
+        }
+
+        void Showcase(string code,string theme,Action<string> shot)
+        {
+            var game=data.games[0];
+            var selected=data.selectedGame;
+            data.games[0]=ExampleGame(game.title,game.process,code);
             data.selectedGame=0;
             DrawGames();
             shot("ready-"+theme+"-"+code);
