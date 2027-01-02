@@ -14,7 +14,10 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/dashboard-ja.png" width="840" alt="EasyVibrance 1.5.0 で Escape from Tarkov の「夜間」プリセットとショートカット Ctrl + Shift + F8 を表示した画面">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dark-ja.png">
+    <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dashboard-ja.png" width="840" alt="EasyVibrance 1.6.0 で Escape from Tarkov の「夜間」プリセットとショートカット Ctrl + Shift + F8 を表示した画面">
+  </picture>
 </p>
 
 <p align="center">
@@ -27,8 +30,12 @@ Windows x64 と .NET Framework 4.7.2 以降が必要です。初回起動時の�
 
 1. **アプリを起動する**　[最新の ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip) を「ドキュメント」など書き込み可能なフォルダーにすべて展開し、展開先の `EasyVibrance.exe` を起動します。初回は韓国語で表示されます。地球アイコンの横の **한국어** をクリックし、**日本語** を選ぶと設定が保存されます。
 2. **ゲームを登録する**　**ゲームを追加** をクリックし、**実行中のプロセス** からゲーム本体を選びます。タルコフの場合はランチャーではなく `EscapeFromTarkov.exe` を選びます。ゲームを起動していない場合は **実行ファイルを選択** を使います。ゲーム名は空欄でも自動で設定されます。最後に **ゲームを追加** をクリックします。
-3. **色を調整する**　ゲームとプリセットを選びます。最初はすべての効果がオフです。スライダーを動かすとその効果がオンになり、値が自動保存されます。モニターが複数ある場合は、右下の **対象モニター** も確認してください。
+3. **色を調整する**　ゲームとプリセットを選びます。最初はすべての効果がオフです。スライダーを動かすとその効果がオンになり、値が自動保存されます。モニターが複数ある場合は、右上の **対象モニター** も確認してください。
 4. **ゲームで確認する**　**ゲームごとに自動適用** をオンにしてゲームに戻ります。`Alt + Tab` でデスクトップや未登録のアプリに切り替えると元の色に戻り、ゲームに戻ると再びプリセットが適用されます。
+
+最初のゲームを追加したら、ショートカットを設定してサンプル画像で試せます。**両方を保存** で「元の色」と「鮮やか」（彩度 +20）が作成され、「元の色」が選択されます。**スキップ** すると既定のプリセットだけが残ります。
+
+`F1` で **設定** を開き、ダークモードを有効にしたり、左下のリンクを非表示にしたりできます。
 
 > [!TIP]
 > 昼用のプリセットを選び、**複製** して夜用に調整します。**ゲーム内ショートカット** をオンにして、各プリセットの横に表示されたキーで切り替えてみましょう。初期設定は `Ctrl + Alt + 1` ～ `Ctrl + Alt + 9` です。
@@ -53,7 +60,7 @@ Windows の HDR がオンのとき、初期設定では **明るさ、コント�
 
 起動時に **HDR が有効です** と表示されたら、上部のモニター番号を確認してください。**HDR 互換モードを有効にする方法** を開くと手順が表示されます。**確認** を押しても案内が閉じるだけで、Windows の HDR 設定やプリセットは変わりません。
 
-1. ゲームとプリセットを選び、右下の **対象モニター** にあるモニター番号をクリックします。既定のショートカットは `Ctrl + M` です。
+1. ゲームとプリセットを選び、右上の **対象モニター** にあるモニター番号をクリックします。既定のショートカットは `Ctrl + M` です。
 2. **メイン**、**すべて**、**個別に選択** から適用範囲を選びます。**識別** をクリックすると各画面に番号が表示されます。
 3. 対象の画面で **HDR 互換モード（試験版）** をオンにし、**保存** をクリックします。設定はプリセットごと、モニターごとに保存されます。試したい効果をオンにしてゲームで確認してください。
 
@@ -61,13 +68,13 @@ Windows の HDR がオンのとき、初期設定では **明るさ、コント�
 <summary><strong>HDR の案内、モニター設定とトラブルシューティング</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/hdr-guide-ja.png" width="840" alt="EasyVibrance 1.5.0 — メインモニターの HDR 設定手順を開いた画面">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/hdr-guide-ja.png" width="840" alt="EasyVibrance 1.6.0 — メインモニターの HDR 設定手順を開いた画面">
 </p>
 
 案内を非表示にするには **今後表示しない** にチェックを入れ、**確認** を押します。× で閉じると選択は保存されません。直後に **元に戻す** を押すか、**設定 → 画面の案内を再表示** を選ぶと、次回の起動時から再び案内が表示されます。
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/hdr-ja.png" width="840" alt="EasyVibrance 1.5.0 の「夜間」プリセットでメインモニターだけに HDR 互換モードを設定した例">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/hdr-ja.png" width="840" alt="EasyVibrance 1.6.0 の「夜間」プリセットでメインモニターだけに HDR 互換モードを設定した例">
 </p>
 
 - **項目が表示されない場合**　Windows の **設定 → システム → ディスプレイ** で対象の画面の HDR がオンか確認し、アプリでもその画面を選びます。アプリがモニターを識別し、HDR が有効と確認できる必要があります。複製表示の場合はすべての画面で HDR の確認が必要です。
@@ -89,13 +96,13 @@ NVIDIA の SDR 複製表示と HDR・SDR の拡張表示で動作を確認しま
 <summary><strong>更新画面、トレイでの動作とファイルの検証</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/updates-ja.png" width="840" alt="EasyVibrance 1.5.0 — 更新の確認結果とバージョン別の変更点">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/updates-ja.png" width="840" alt="EasyVibrance 1.6.0 — 更新の確認結果とバージョン別の変更点">
 </p>
 
-次の画像は 1.5.0 での更新通知の例です。**1.5.1 は説明用の架空のバージョンです。**
+次の画像は 1.6.0 での更新通知の例です。**1.6.1 は説明用の架空のバージョンです。**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/ready-ja.png" width="840" alt="EasyVibrance 1.5.0 — 主な変更点と「後で」「インストールして再起動」を表示した更新通知の例">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/ready-ja.png" width="840" alt="EasyVibrance 1.6.0 — 主な変更点と「後で」「インストールして再起動」を表示した更新通知の例">
 </p>
 
 - 自動更新は既定でオンです。 登録したアプリがバックグラウンドで動作中でも、手動で最新版を確認できます。更新がある場合は表示されたアプリを終了し、画面の復元後に再試行してください。`.easyvibrance-update` は更新用の作業フォルダーです。存在するだけで更新が停止することはありません。
@@ -112,7 +119,7 @@ NVIDIA の SDR 複製表示と HDR・SDR の拡張表示で動作を確認しま
 | 元の色と比較 | **プリセットを追加** で作成した直後は、すべての効果がオフです。そのプリセットに切り替えると元の色を確認できます。効果をオフにしても数値は残ります。 |
 | 一時停止 | **ゲームごとに自動適用** をオフにすると、色の調整とゲーム内でのプリセット切り替えが停止します。 |
 | 並べ替え | ゲームやプリセットを目的の位置にドラッグします。 |
-| 画面ごとに色を変える | 初期設定はメインモニターです。**色の調整** の下のモニターボタン → **個別に選択** で画面ごとにプリセットを選び、**保存** します。ショートカットで複数の画面の設定を一度に切り替えられます。 |
+| 画面ごとに色を変える | 初期設定はメインモニターです。**色の調整** の上のモニターボタン → **個別に選択** で画面ごとにプリセットを選び、**保存** します。ショートカットで複数の画面の設定を一度に切り替えられます。 |
 | 別のゲームにコピー | プリセットを選び、**複製** → **コピー先のゲーム** でゲームを選択し、**コピー** を押します。モニターごとに参照する色のプリセットもコピーされます。 |
 | 共有 | **エクスポート** でコードや `.evpreset` ファイルを共有します。受け取ったファイルはアプリにドロップします。 |
 | コードを使う | **インポート** でコードを貼り付け、**コードを確認** を押して取り込み先のゲームを選びます。 |

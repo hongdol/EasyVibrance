@@ -14,7 +14,10 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/dashboard-ko.png" width="840" alt="EasyVibrance 1.5.0에서 타르코프 야간 프리셋의 색상 설정과 단축키 Ctrl + Shift + F8을 보여 주는 화면">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dark-ko.png">
+    <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/dashboard-ko.png" width="840" alt="EasyVibrance 1.6.0에서 타르코프 야간 프리셋의 색상 설정과 단축키 Ctrl + Shift + F8을 보여 주는 화면">
+  </picture>
 </p>
 
 <p align="center">
@@ -27,8 +30,12 @@ Windows x64와 .NET Framework 4.7.2 이상이 필요합니다. 처음 실행하�
 
 1. **앱 실행** — [최신 ZIP](https://github.com/hongdol/EasyVibrance/releases/latest/download/EasyVibrance-win-x64.zip)을 문서 폴더처럼 파일을 저장할 수 있는 곳에 모두 풀고, 압축을 푼 폴더에서 `EasyVibrance.exe`를 실행하세요.
 2. **게임 등록** — **게임 추가**를 누르고 **실행 중인 프로세스**에서 실제 게임 창을 선택하세요. 예를 들어 타르코프는 런처 대신 `EscapeFromTarkov.exe`를 선택합니다. 게임을 실행하지 않았다면 **실행 파일 찾기**를 쓰세요. 게임 이름은 비워 두고 **게임 추가**를 눌러도 됩니다.
-3. **색상 조정** — 게임과 프리셋을 선택하세요. 처음에는 모든 효과가 꺼져 있습니다. 슬라이더를 움직이면 그 효과가 켜지고 값이 자동 저장됩니다. 모니터가 여러 대라면 오른쪽 아래 **대상 모니터**에서 게임을 띄울 화면을 확인하세요.
+3. **색상 조정** — 게임과 프리셋을 선택하세요. 처음에는 모든 효과가 꺼져 있습니다. 슬라이더를 움직이면 그 효과가 켜지고 값이 자동 저장됩니다. 모니터가 여러 대라면 오른쪽 위 **대상 모니터**에서 게임을 띄울 화면을 확인하세요.
 4. **게임에서 확인** — **게임별 자동 적용**을 켜고 게임 창으로 돌아가세요. 게임을 켜 둔 채 `Alt + Tab`으로 바탕화면이나 미등록 앱으로 전환하면 원래 색상으로 돌아옵니다. 게임으로 돌아가면 프리셋이 다시 적용됩니다.
+
+첫 게임을 추가한 후 단축키를 정하고 예시 이미지에서 연습할 수 있습니다. **프리셋 2개 저장**을 누르면 원본 화면과 선명하게(채도 +20)가 만들어지고 원본 화면이 선택됩니다. **건너뛰기**를 누르면 기본 프리셋 하나만 남습니다.
+
+`F1`로 **환경 설정**을 열면 다크 모드를 켜거나 왼쪽 아래 채널 아이콘을 숨길 수 있습니다.
 
 > [!TIP]
 > 주간용 프리셋을 선택한 뒤 **복제**를 눌러 야간용을 만드세요. **게임 중 단축키**를 켜고 두 프리셋 옆에 표시된 키로 전환해 보세요. 기본 단축키는 `Ctrl + Alt + 1`부터 `Ctrl + Alt + 9`까지입니다.
@@ -53,7 +60,7 @@ Windows HDR을 켜면 EasyVibrance는 기본적으로 **밝기, 대비, 감마**
 
 앱을 열 때 **HDR이 켜져 있습니다** 안내가 뜨면 상단의 모니터 번호를 확인하세요. **HDR 호환 모드 켜는 방법**을 펼치면 설정 순서가 나옵니다. **확인**은 안내만 닫습니다. Windows HDR과 프리셋은 그대로 유지됩니다.
 
-1. 조정할 게임과 프리셋을 선택하고 오른쪽 아래 **대상 모니터**에서 모니터 번호를 누르세요. 기본 단축키는 `Ctrl + M`입니다.
+1. 조정할 게임과 프리셋을 선택하고 오른쪽 위 **대상 모니터**에서 모니터 번호를 누르세요. 기본 단축키는 `Ctrl + M`입니다.
 2. **주 모니터**, **모두**, **직접 선택** 중 적용 범위를 고르세요. 어느 화면인지 헷갈리면 **화면 식별**을 누르세요.
 3. 원하는 화면의 **HDR 호환 모드 (실험적)** 옵션을 켜고 **저장**하세요. 이 설정은 프리셋과 모니터별로 저장됩니다. 밝기, 대비, 감마 중 바꿀 효과를 켜고 게임에서 확인하세요.
 
@@ -61,13 +68,13 @@ Windows HDR을 켜면 EasyVibrance는 기본적으로 **밝기, 대비, 감마**
 <summary><strong>HDR 안내, 모니터 설정과 문제 해결</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/hdr-guide-ko.png" width="840" alt="EasyVibrance 1.5.0 — 주 모니터의 HDR 안내와 설정 방법을 펼친 화면">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/hdr-guide-ko.png" width="840" alt="EasyVibrance 1.6.0 — 주 모니터의 HDR 안내와 설정 방법을 펼친 화면">
 </p>
 
 안내를 숨기려면 **다시 보지 않기**를 선택하고 **확인**을 누르세요. ×로 닫으면 선택이 저장되지 않습니다. 숨긴 직후 **실행 취소**를 누르거나 **환경 설정 → 화면 안내 다시 표시**를 선택하면 다음 실행부터 다시 볼 수 있습니다.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/hdr-ko.png" width="840" alt="EasyVibrance 1.5.0의 야간 프리셋에서 주 모니터에만 HDR 호환 모드를 켠 예시">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/hdr-ko.png" width="840" alt="EasyVibrance 1.6.0의 야간 프리셋에서 주 모니터에만 HDR 호환 모드를 켠 예시">
 </p>
 
 - **옵션이 보이지 않아요.** Windows **설정 → 시스템 → 디스플레이**에서 HDR을 켠 화면을 앱에서도 선택하세요. 앱이 모니터를 식별하고 HDR 상태를 확인해야 옵션이 나타납니다. 복제 화면은 모두 HDR로 확인돼야 합니다.
@@ -89,13 +96,13 @@ NVIDIA의 SDR 복제 환경과 HDR·SDR 확장 환경에서 테스트했습니�
 <summary><strong>업데이트 화면, 트레이 동작과 파일 검증</strong></summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/updates-ko.png" width="840" alt="EasyVibrance 1.5.0 — 최신 버전 확인 결과와 버전별 변경 내역 목록">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/updates-ko.png" width="840" alt="EasyVibrance 1.6.0 — 최신 버전 확인 결과와 버전별 변경 내역 목록">
 </p>
 
-아래는 1.5.0의 업데이트 알림입니다. **1.5.1은 설명을 위한 예시입니다.**
+아래는 1.6.0의 업데이트 알림입니다. **1.6.1은 설명을 위한 예시입니다.**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/cdfe1f23f9d16bda30b85150bdbe43b30fd7a621/assets/ready-ko.png" width="840" alt="EasyVibrance 1.5.0 — 업데이트 알림 예시에서 주요 변경 사항, 나중에, 설치 후 다시 시작 버튼이 보이는 화면">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/ready-ko.png" width="840" alt="EasyVibrance 1.6.0 — 업데이트 알림 예시에서 주요 변경 사항, 나중에, 설치 후 다시 시작 버튼이 보이는 화면">
 </p>
 
 - 자동 업데이트는 기본으로 켜져 있습니다. 등록한 앱이 백그라운드에서 실행 중이어도 수동으로 최신 버전을 확인할 수 있습니다. 새 버전이 있으면 표시된 앱을 종료하고 화면 복구를 마친 뒤 다시 시도하세요. `.easyvibrance-update`는 설치 작업 폴더입니다. 폴더가 있다는 것만으로 업데이트가 중단되지는 않습니다.
@@ -113,7 +120,7 @@ NVIDIA의 SDR 복제 환경과 HDR·SDR 확장 환경에서 테스트했습니�
 | 원본과 비교 | **프리셋 추가**로 만든 프리셋은 모든 효과가 꺼져 있습니다. 이 프리셋으로 전환해 원본과 비교하세요. 효과를 꺼도 입력한 값은 유지됩니다. |
 | 적용 일시 중지 | **게임별 자동 적용**을 끄면 색상 적용과 게임 중 프리셋 전환이 함께 멈춥니다. |
 | 순서 바꾸기 | 게임이나 프리셋을 원하는 위치로 드래그하세요. |
-| 모니터별 색상 지정 | 기본 대상은 주 모니터입니다. **색상 조정** 아래 모니터 버튼 → **직접 선택**에서 화면별 프리셋을 고르고 **저장**하세요. 단축키로 화면별 조합을 한 번에 바꿀 수 있습니다. |
+| 모니터별 색상 지정 | 기본 대상은 주 모니터입니다. **색상 조정** 위의 모니터 버튼 → **직접 선택**에서 화면별 프리셋을 고르고 **저장**하세요. 단축키로 화면별 조합을 한 번에 바꿀 수 있습니다. |
 | 다른 게임에 복사 | 프리셋을 선택하고 **복제** → **복사할 게임**에서 대상을 고른 뒤 **복사**를 누르세요. 모니터별로 연결된 색상 프리셋도 함께 복사됩니다. |
 | 프리셋 공유 | **내보내기**로 코드나 `.evpreset` 파일을 보내세요. 받은 파일은 앱에 끌어다 놓으세요. |
 | 공유 코드 사용 | **가져오기** → 코드 붙여넣기 → **코드 확인** 후 대상 게임을 선택하세요. |
