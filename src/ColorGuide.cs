@@ -58,7 +58,7 @@ namespace EasyVibrance
         string WideLabel(MonitorInfo m,ColorMode mode,bool editing=false)
         {
             if (mode!=ColorMode.Acm || !m.SinglePanel) return T("WideMode");
-            if (editing) return "ACM";
+            if (editing) return T("AutoColor");
             if (data.Current?.Active.monitors.Find(m.Id)?.acmCompatibility!=true) return T("AcmMode");
             return T(AcmMismatch(m) ? "AcmStopped" : "AcmTry");
         }
@@ -68,9 +68,10 @@ namespace EasyVibrance
             if (!modes.TryGetValue(m, out var mode)) return m.Description;
             if (!mode.IsWide() && mode != ColorMode.Unknown)
                 return single ? Detail(m).Substring(m.Title.Length).TrimStart(' ','/') :
-                    m.Title+"  ·  "+(mode==ColorMode.Hdr ? "HDR" : "SDR");
+                    m.Title+"  ·  "+T(mode==ColorMode.Hdr ? "HdrName" : "StandardColor");
             string status = mode==ColorMode.Unknown ? T("UnknownMode") :
-                WideLabel(m,mode);
+                mode==ColorMode.Acm && m.SinglePanel && data.Current?.Active.monitors.Find(m.Id)?.acmCompatibility!=true
+                    ? T("AcmTitle") : WideLabel(m,mode);
             return single ? m.Title+"  ·  "+m.Resolution+(vendors[m]==null ? "" : "  ·  "+vendors[m])+"\n"+status : m.Title+"  ·  "+status;
         }
 
@@ -104,17 +105,6 @@ namespace EasyVibrance
             if (outputsReady && InDialog && page==DialogPage.Color) RefreshColorCards(targets);
         }
 
-        void GuideBanner(string heading, string help)
-        {
-            Banner(true);
-            Label("GuideHeading").Text=T(heading);
-            Label("GuideHeading").MaxWidth=page==DialogPage.Color ? 328 : 378;
-            Label("GuideHeading").HorizontalAlignment=HorizontalAlignment.Left;
-            var panel=Find<StackPanel>("HdrHeading");
-            panel.ToolTip=T(help);
-            AutomationProperties.SetHelpText(panel,T(help));
-        }
-
         static int CountBits(int mask) => Enumerable.Range(0,4).Count(i => (mask & (1<<i)) != 0);
 
         string VerifiedCount(MonitorInfo m, Look look)
@@ -130,17 +120,20 @@ namespace EasyVibrance
         string LastCheck(MonitorInfo m, Look look)
         {
             string count=VerifiedCount(m,look);
-            string result=count!=null ? T("ColorVerified",count) : T("NotChecked");
-            return T("ColorSelected",CountBits(look.Mask))+"    ·    "+result;
+            return count!=null ? T("ColorVerified",count) : T("NotChecked");
         }
 
-        static TextBlock ColorLine(string text,string color)
+        static Grid ControlStatus(string control,string status,string role)
         {
-            var line=Text(text,13,color);
-            line.TextWrapping=TextWrapping.Wrap;
-            line.TextTrimming=TextTrimming.None;
-            line.LineHeight=19;
-            line.Margin=new Thickness(0,4,0,0);
+            var line=Columns(Double.NaN,0,0);
+            line.Margin=new Thickness(0,11,0,11);
+            var name=Text(T(control),15);
+            name.FontWeight=FontWeights.SemiBold;
+            var value=Text(T(status),14,role);
+            value.TextAlignment=TextAlignment.Right;
+            value.Margin=new Thickness(10,0,0,0);
+            name.TextWrapping=value.TextWrapping=TextWrapping.Wrap;
+            Put(line,name,value);
             return line;
         }
 
@@ -150,29 +143,55 @@ namespace EasyVibrance
             return name+" "+T(support == false ? "NotSupported" : selected == true ? "SelectedOn" : "SelectedOff");
         }
 
-        StackPanel OutputCard(MonitorInfo m)
+        StackPanel OutputCard(MonitorInfo m,bool multiple)
         {
-            var box = new StackPanel { Margin=new Thickness(0,0,0,14) };
-            var look = data.Current?.Active.monitors.Resolve(data.Current,m);
+            var box=new StackPanel { Margin=new Thickness(0,0,0,12) };
+            var look=data.Current?.Active.monitors.Resolve(data.Current,m);
+            var mode=modes[m];
             var c=m.Color;
-            var title=Text(m.Title+(m.Primary ? "  ·  "+T("Primary") : "")+
-                (String.IsNullOrWhiteSpace(c.Model) ? "" : "  ·  "+c.Model),16);
-            title.FontWeight=FontWeights.SemiBold;
-            title.ToolTip=Detail(m);
-            box.Children.Add(title);
-            var meta=new[] { m.Resolution, vendors[m], ModeFlags("HDR",c.HdrSupported,c.HdrSelected),
-                ModeFlags("WCG",c.WideSupported,c.WideSelected) };
-            box.Children.Add(ColorLine(String.Join("   /   ",meta.Where(s=>!String.IsNullOrWhiteSpace(s))),"EV.Secondary"));
+            var info=new[] { Detail(m),ModeFlags(T("HdrName"),c.HdrSupported,c.HdrSelected),
+                ModeFlags(T("WideName"),c.WideSupported,c.WideSelected) };
+            string details=String.Join("\n",info.Where(s=>!String.IsNullOrWhiteSpace(s)));
+            if (multiple)
+            {
+                string name=m.Title+(String.IsNullOrWhiteSpace(c.Model) ? "" : "  ·  "+c.Model);
+                var title=Text(name,16);
+                if (mode==ColorMode.Acm && m.SinglePanel) title.Text+="  ·  "+T("AutoColor");
+                else if (mode==ColorMode.Hdr) title.Text+="  ·  HDR";
+                else if (mode.IsWide()) title.Text+="  ·  "+T("WideTitle");
+                title.FontWeight=FontWeights.SemiBold;
+                title.Margin=new Thickness(0,4,0,0);
+                title.ToolTip=details;
+                box.Children.Add(title);
+            }
+            else
+            {
+                var context=Label("EditorGame");
+                context.Text=m.Title+(m.Primary ? "  ·  "+T("Primary") : "");
+                context.ToolTip=details;
+                AutomationProperties.SetHelpText(context,details);
+            }
+            bool color=vendors[m]!=null && m.HasStableId;
+            box.Children.Add(ControlStatus("Saturation",color ? "AvailableNow" : "NotSupported",color ? "EV.Green" : "EV.Orange"));
+            box.Children.Add(new Border { Height=1,Background=ColorOf("EV.Line") });
             bool blocked=HoldsCurve(m);
-            string curve=modes[m].IsWide() ? WideLabel(m,modes[m]) :
-                modes[m]==ColorMode.Unknown ? T("UnknownMode") :
-                blocked ? T("HdrBlocked") : (modes[m]==ColorMode.Hdr ? T("HdrTry") : "SDR");
-            if (!m.HasStableId) curve=T("UnidentifiedDisplay");
-            box.Children.Add(ColorLine(curve,blocked ? "EV.Orange" : "EV.Green"));
-            bool canColor=vendors[m]!=null && m.HasStableId;
-            box.Children.Add(ColorLine(canColor ? T("Saturation")+"  ·  "+T("AvailableNow") : T("NoSaturation"),
-                canColor ? "EV.Green" : "EV.Orange"));
-            if (look!=null) box.Children.Add(ColorLine(look.name+"   /   "+LastCheck(m,look),"EV.Secondary"));
+            string status;
+            if (!m.HasStableId) status="UnidentifiedDisplay";
+            else if (!blocked) status=mode==ColorMode.Sdr ? "AvailableNow" : "EnabledCompatibility";
+            else if (mode==ColorMode.Hdr) status="NeedsHdr";
+            else if (mode==ColorMode.Unknown) status="Unconfirmed";
+            else if (mode==ColorMode.Acm && m.SinglePanel && data.Current!=null)
+                status=AcmMismatch(m) ? "AdjustmentPaused" : "NeedsCompatibility";
+            else status="ColorPaused";
+            box.Children.Add(ControlStatus("CurveControls",status,blocked ? "EV.Orange" : "EV.Green"));
+            if (look!=null)
+            {
+                var result=Text(look.name+"  ·  "+LastCheck(m,look),13,"EV.Secondary");
+                result.ToolTip=details;
+                AutomationProperties.SetHelpText(result,details);
+                result.TextWrapping=TextWrapping.Wrap;
+                box.Children.Add(result);
+            }
             return box;
         }
 
@@ -180,8 +199,24 @@ namespace EasyVibrance
         {
             var cards=Find<StackPanel>("OutputCards");
             cards.Children.Clear();
+            bool multiple=targets.Length>1;
+            Label("EditorGame").Visibility=VisibleIf(targets.Length==1);
+            var automatic=targets.Where(m=>modes[m]==ColorMode.Acm && m.SinglePanel).ToArray();
+            bool acm=automatic.Length>0;
+            bool wide=targets.Any(m=>modes[m].IsWide());
+            bool unknown=targets.Any(m=>modes[m]==ColorMode.Unknown);
+            Label("ModalTitle").Text=T(multiple ? "ColorStatus" : acm ? "AcmTitle" : wide ? "WideTitle" : "ColorStatus");
             foreach (var m in targets.OrderByDescending(t=>modes[t].IsWide() || modes[t]==ColorMode.Unknown))
-                cards.Children.Add(OutputCard(m));
+                cards.Children.Add(OutputCard(m,multiple));
+            Find<Border>("ColorHelp").Visibility=VisibleIf(wide || unknown);
+            bool selectable=acm && data.Current!=null;
+            Btn("ConfigureAcm").Visibility=VisibleIf(selectable);
+            bool enabled=selectable && automatic.All(m=>data.Current.Active.monitors.Find(m.Id)?.acmCompatibility==true);
+            bool stopped=selectable && automatic.Any(m=>data.Current.Active.monitors.Find(m.Id)?.acmCompatibility==true && AcmMismatch(m));
+            string action=stopped ? T("AcmConflict") : enabled ? T("AcmInUse") :
+                selectable ? T("AcmSteps") : wide ? T("ColorSteps") : "";
+            Label("ColorSteps").Text=action+(wide && unknown ? "\n" : "")+(unknown ? T("ModeRetry") : "");
+            Label("ColorImpact").Visibility=VisibleIf(wide && !selectable);
         }
 
         void OpenColorGuide()
@@ -190,28 +225,14 @@ namespace EasyVibrance
             var targets=ColorTargets();
             if (targets.Length==0) return;
             bool wide=targets.Any(m=>modes[m].IsWide());
-            bool unknown=targets.Any(m=>modes[m]==ColorMode.Unknown);
             if (wide) guideSeen=true;
             ShowInlineGuide();
             Open(T("ColorStatus"),DialogPage.Color);
-            bool acm=targets.Any(m=>modes[m]==ColorMode.Acm && m.SinglePanel);
-            GuideBanner(acm ? "AcmTitle" : wide ? "WideTitle" : "ColorStatus","ColorStatus");
-            Label("NoticeKicker").ToolTip=Label("NoticeKicker").Text=String.Join(", ",targets.Select(m=>m.Title));
             RefreshColorCards(targets);
-            Find<Border>("ColorHelp").Visibility=VisibleIf(wide || unknown);
-            bool selectable=acm && data.Current!=null;
-            Btn("ConfigureAcm").Visibility=VisibleIf(selectable);
-            bool enabled=selectable && targets.Where(m=>modes[m]==ColorMode.Acm && m.SinglePanel)
-                .All(m=>data.Current.Active.monitors.Find(m.Id)?.acmCompatibility==true);
-            Label("ColorSteps").Text=(enabled ? T("AcmInUse") : selectable ? T("AcmSteps") : wide ? T("ColorSteps") : "")+
-                (wide && unknown ? "\n" : "")+(unknown ? T("ModeRetry") : "");
-            Label("ColorImpact").Visibility=VisibleIf(wide);
-            Label("ColorImpact").Text=T(selectable ? "AcmConflict" : "ColorImpact");
             Switch("MuteHdr").IsChecked=false;
             Switch("MuteHdr").Visibility=VisibleIf(wide && !data.hideColorGuide);
             Btn("EditorCancel").Visibility=Visibility.Collapsed;
             Btn("EditorSubmit").Content=T("HdrOk");
-            Btn("NoticeClose").Focus();
         }
 
         void OpenDisplaySettings()

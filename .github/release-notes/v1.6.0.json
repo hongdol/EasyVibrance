@@ -1,10 +1,10 @@
 {
   "en": [
-    "A redesigned dashboard, dark mode, first-game shortcut practice and optional ACM support.",
+    "Try dark mode and practice shortcuts on the new dashboard.",
     "",
     "- **Dashboard** See the game, preset and target display together. Press F1 to enable dark mode or hide the channel icons.",
     "- **First game** Try Original colors and Vivid on a sample image. Skip to keep only the default preset.",
-    "- **ACM compatibility** Enable it per preset and display to try brightness, contrast and gamma with Windows auto color management on.",
+    "- **Auto color management** Turn on compatibility mode to adjust colors while Windows manages app colors.",
     "  If another loader changes gamma, EasyVibrance stops adjusting the curve. Check game exceptions in your calibration software.",
     "- **Color status** Check why only saturation changes with HDR off.",
     "  See the last verified count per display and open Windows display settings.",
@@ -14,11 +14,11 @@
     "- **Late movement** With trails off, the same option waits up to 15 ms longer after late pointer movement to avoid a write during a short pause."
   ],
   "ko": [
-    "새 디자인과 다크 모드, 첫 게임 단축키 연습, ACM 호환 모드를 추가했습니다.",
+    "새 대시보드에서 다크 모드와 단축키 연습을 만나보세요.",
     "",
     "- **새 디자인** 게임과 프리셋을 한눈에 보고 대상 모니터를 확인하세요. F1에서 다크 모드를 켜거나 채널 아이콘을 숨길 수 있습니다.",
     "- **첫 게임 설정** 원본 화면과 선명하게 프리셋을 예시 이미지로 연습하세요. 건너뛰면 기본 프리셋만 유지합니다.",
-    "- **ACM 호환 모드** 자동 색 관리를 유지하면서 밝기, 대비, 감마를 사용하려면 대상 모니터에서 실험 옵션을 켜세요.",
+    "- **자동 색 관리 호환 모드** 자동 색 관리를 유지하려면 대상 모니터의 호환 모드를 켜세요.",
     "  다른 프로그램이 감마를 바꾸면 곡선 적용을 중단합니다. 보정 프로그램의 게임 예외를 확인하세요.",
     "- **색상 상태** HDR이 꺼져 있어도 채도만 바뀌는 이유를 안내합니다.",
     "  모니터별 마지막 적용 결과를 확인하고 Windows 디스플레이 설정을 열 수 있습니다.",
@@ -28,11 +28,11 @@
     "- **늦은 입력** 같은 옵션에서 자국 표시가 꺼져 있으면 늦게 감지한 이동 후 최대 15ms 더 기다립니다. 이동 중 잠깐 멈출 때 채도 적용과 다음 움직임이 겹치는 문제를 줄입니다."
   ],
   "ja": [
-    "新しいデザイン、ダークモード、初回のショートカット練習、ACM 互換モードを追加しました。",
+    "新しい画面でダークモードとショートカット練習をお試しください。",
     "",
     "- **新しいデザイン** ゲーム、プリセット、対象の画面を一度に確認できます。F1 でダークモードやリンクの表示を変更できます。",
     "- **初回設定** サンプル画像で「元の色」と「鮮やか」の切り替えを試せます。スキップすると既定のプリセットだけが残ります。",
-    "- **ACM 互換モード** 自動色管理を維持して明るさ、コントラスト、ガンマを調整するには、対象の画面で試験機能を有効にします。",
+    "- **自動色管理** 自動色管理のまま色を調整するには、対象画面の互換モードをオンにします。",
     "  外部からガンマを変更すると調整を停止します。補正ソフトでゲームの例外を確認してください。",
     "- **色の状態** HDR がオフでも彩度しか変わらない原因を案内します。",
     "  画面ごとの前回の適用結果を確認し、Windows のディスプレイ設定を開けます。",
@@ -42,11 +42,11 @@
     "- **遅い入力** 軌跡が無効なときは、同じオプションで遅れて検出した移動後に最大 15ms 長く待ち、短い停止中の彩度変更を抑えます。"
   ],
   "ru": [
-    "Обновлённый интерфейс, тёмная тема, тренировка клавиш и режим совместимости с ACM.",
+    "Попробуйте тёмную тему и тренировку клавиш в новом интерфейсе.",
     "",
     "- **Интерфейс** Игра, профиль и монитор теперь видны вместе. Нажмите F1, чтобы включить тёмную тему или скрыть ссылки.",
     "- **Первая игра** Попробуйте смену профилей на примере изображения. Если пропустить этот шаг, останется только исходный профиль.",
-    "- **Совместимость с ACM** Включите экспериментальный режим для нужного дисплея, чтобы менять яркость, контраст и гамму без отключения автоуправления цветом.",
+    "- **Автоуправление цветом** Включите режим совместимости для регулировки цветов при активном автоуправлении.",
     "  При внешнем изменении гаммы коррекция прекращается. Проверьте исключения для игры в программе калибровки.",
     "- **Состояние цвета** Узнайте, почему при выключенном HDR меняется только насыщенность.",
     "  Проверьте результат для каждого монитора и откройте параметры дисплея Windows.",

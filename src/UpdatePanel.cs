@@ -398,7 +398,6 @@ namespace EasyVibrance
         {
             gameExitRetry.Stop();
             Open(T("Updates"),DialogPage.Update);
-            Label("EditorGame").ToolTip=Label("EditorGame").Text=T("InstalledVersion",ReleaseFeed.Installed.ToString(3));
             Label("UpdateMode").Text=T(data.autoUpdates ? "On" : "Off");
             Label("UpdateMode").Foreground=ColorOf(data.autoUpdates ? "EV.Green" : "EV.Secondary");
             LoadHistory();

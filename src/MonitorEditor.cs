@@ -76,11 +76,11 @@ namespace EasyVibrance
         {
             if (!modes.TryGetValue(m, out var mode)) return m.Description;
             string label;
-            if (mode == ColorMode.Sdr) label = "SDR";
+            if (mode == ColorMode.Sdr) label = T("StandardColor");
             else if (mode.IsWide()) label = WideLabel(m,mode,editing);
             else if (mode != ColorMode.Hdr) label = T("UnknownMode");
             else if (!m.HasStableId) label = T("HdrIdentity");
-            else if (editing) label = "HDR";
+            else if (editing) label = T("HdrName");
             else label = T(data.Current?.Active.monitors.Find(m.Id)?.hdrCompatibility == true ? "HdrTry" : "HdrBlocked");
             string model = String.IsNullOrWhiteSpace(m.Color.Model) ? "" : m.Color.Model+"   /   ";
             return m.Description + "   /   " + model + (vendors[m] ?? T("NoSaturation")) + "   /   " + label;
@@ -287,15 +287,16 @@ namespace EasyVibrance
             var caption=Text(title,15,monitor==null ? "EV.Orange" : "EV.Text");
             caption.FontWeight=FontWeights.SemiBold;
             meta.Children.Add(caption);
-            string info=monitor==null ? detail : detail.Substring(monitor.Title.Length).TrimStart(' ','/');
+            // Keep the model and geometry together. Mode-specific controls follow below.
+            string info=monitor==null ? detail : String.Join("  ·  ",new[] {
+                monitor.Color.Model,monitor.Resolution,monitor.Primary && !primary ? T("Primary") : null
+            }.Where(s=>!String.IsNullOrWhiteSpace(s)));
             var description=Text(info,13,"EV.Secondary");
             description.Margin=new Thickness(0,4,0,0);
             if (monitor!=null)
             {
                 description.TextWrapping=TextWrapping.Wrap;
                 description.LineHeight=19;
-                if (modes.TryGetValue(monitor,out var modeInfo) && modeInfo!=ColorMode.Sdr)
-                    description.Foreground=ColorOf("EV.Orange");
             }
             meta.Children.Add(description);
 
@@ -339,8 +340,9 @@ namespace EasyVibrance
                 Grid.SetColumnSpan(option,4);
                 option.Margin=new Thickness(0,10,0,2);
                 var message=new StackPanel();
-                var label=Text(T(prefix+"Try"),14,"EV.Orange");
+                var label=Text(T(prefix+"Try"),14);
                 label.FontWeight=FontWeights.SemiBold;
+                label.TextWrapping=TextWrapping.Wrap;
                 var hint=Text(T(prefix+"Hint"),13,"EV.Secondary");
                 hint.TextWrapping=TextWrapping.Wrap;
                 hint.LineHeight=19;

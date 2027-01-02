@@ -104,37 +104,11 @@
           <Border x:Name="EditorMark" Width="40" Height="40" Background="{DynamicResource EV.Tint}" CornerRadius="12" Margin="0,0,14,0">
             <Path x:Name="EditorIcon" Style="{StaticResource settingIcon}" VerticalAlignment="Center" Stroke="{DynamicResource EV.Link}"/>
           </Border>
-          <TextBlock Style="{DynamicResource heading}" FontSize="22" VerticalAlignment="Center"
+          <TextBlock x:Name="EditorTitle" Style="{DynamicResource heading}" FontSize="22" VerticalAlignment="Center"
                      Text="{Binding Text, ElementName=ModalTitle}" Margin="0,0,14,0"/>
           <TextBlock x:Name="EditorGame" Style="{DynamicResource sub}" VerticalAlignment="Center" TextAlignment="Right"
                      Margin="0,0,16,0" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
-      </Border>
-      <Border x:Name="NoticeHeader" TextElement.Foreground="White" Visibility="Collapsed" CornerRadius="19,19,0,0" Height="158">
-        <Grid>
-          <Button x:Name="NoticeClose" Foreground="White" Style="{DynamicResource iconButton}" Content="{DynamicResource CloseIcon}"
-                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0"
-                  ToolTip="{DynamicResource Loc.Close}" AutomationProperties.Name="{DynamicResource Loc.Close}"/>
-          <StackPanel Margin="29,0,0,0" Width="378" HorizontalAlignment="Left" VerticalAlignment="Center">
-            <StackPanel x:Name="HdrHeading" ToolTip="{DynamicResource Loc.KeepHdr}" AutomationProperties.HelpText="{DynamicResource Loc.KeepHdr}">
-              <StackPanel Orientation="Horizontal">
-                <Path Style="{StaticResource settingIcon}" VerticalAlignment="Center" Data="M2,4 H22 V18 H2 Z M12,18 V22 M7,22 H17"
-                      Width="20" Height="20" Margin="0,0,9,0" Stretch="Uniform"/>
-                <TextBlock x:Name="NoticeKicker" Foreground="#C5BAFF" FontWeight="SemiBold" MaxWidth="340" TextTrimming="CharacterEllipsis"/>
-              </StackPanel>
-              <TextBlock x:Name="GuideHeading" Text="{DynamicResource Loc.NoticeHdr}" FontSize="29" FontWeight="Bold" Margin="0,9,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
-            <StackPanel x:Name="UpdateHeading">
-              <TextBlock Text="{DynamicResource Loc.NoticeUpdate}" FontSize="27" FontWeight="Bold" TextWrapping="Wrap"/>
-              <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                <TextBlock x:Name="FromVersion" Foreground="#BDC6DA" FontSize="17" VerticalAlignment="Center"/>
-                <Path Data="M0,6 H20 M14,0 L20,6 14,12" Stroke="#A99AF5" StrokeThickness="1.6"
-                      StrokeLineJoin="Round" Margin="13,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="ToVersion" Foreground="#DFDAFF" FontWeight="SemiBold" FontSize="21" VerticalAlignment="Center"/>
-              </StackPanel>
-            </StackPanel>
-          </StackPanel>
-        </Grid>
       </Border>
       <ScrollViewer x:Name="EditorBody" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="28,20,28,22">
@@ -265,7 +239,19 @@
                 </Button>
                 <StackPanel x:Name="HdrSteps" Margin="18,0,18,16" Visibility="Collapsed">
                   <Border Height="1" Margin="0,0,0,12" Background="{DynamicResource EV.Line}"/>
-                  <TextBlock x:Name="HdrInstructions" LineHeight="25" TextWrapping="Wrap" Foreground="{DynamicResource EV.Text}"/>
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <TextBlock Text="1" LineHeight="25" Foreground="{DynamicResource EV.Secondary}"/>
+                    <TextBlock Grid.Row="1" Text="2" LineHeight="25" Foreground="{DynamicResource EV.Secondary}"/>
+                    <TextBlock Grid.Row="2" Text="3" LineHeight="25" Foreground="{DynamicResource EV.Secondary}"/>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource Loc.PickGameStep}" LineHeight="25" TextWrapping="Wrap"/>
+                    <DockPanel Grid.Column="1" Grid.Row="1">
+                      <TextBlock x:Name="HdrShortcut" DockPanel.Dock="Right" LineHeight="25" Margin="12,0,0,0" Foreground="{DynamicResource EV.Secondary}"/>
+                      <TextBlock Text="{DynamicResource Loc.PickMonitorStep}" LineHeight="25" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <TextBlock x:Name="HdrSaveStep" Grid.Column="1" Grid.Row="2" Text="{DynamicResource Loc.SaveHdrStep}" LineHeight="25" TextWrapping="Wrap"/>
+                  </Grid>
                   <TextBlock Text="{DynamicResource Loc.HdrScope}" Style="{DynamicResource sub}" TextWrapping="Wrap" LineHeight="19" Margin="0,10,0,0"/>
                 </StackPanel>
               </StackPanel>
@@ -319,8 +305,11 @@
                   <Button x:Name="CopyDigest" DockPanel.Dock="Right" FontSize="13" Height="34"
                           Padding="12,0" Margin="12,0,0,0" Background="{DynamicResource EV.Tint}"
                           AutomationProperties.Name="{DynamicResource Loc.CopyDigest}"/>
-                  <TextBlock x:Name="DigestValue" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
-                             Foreground="{DynamicResource EV.Text}" VerticalAlignment="Center" AutomationProperties.Name="SHA-256"/>
+                  <StackPanel>
+                    <TextBlock Text="{DynamicResource Loc.CheckValue}" FontSize="13" Foreground="{DynamicResource EV.Secondary}" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="DigestValue" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
+                               Foreground="{DynamicResource EV.Text}" AutomationProperties.Name="{DynamicResource Loc.CheckValue}"/>
+                  </StackPanel>
                 </DockPanel>
               </Border>
             </StackPanel>

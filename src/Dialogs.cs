@@ -30,7 +30,6 @@ namespace EasyVibrance
             SetUpHistory();
             SetUpVerification();
             SetUpPresetEditors();
-            Click("NoticeClose",CloseDialog);
             Click("RestoreGuide",()=>RestoreGuide());
             Click("OpenDisplay",OpenDisplaySettings);
             Click("ConfigureAcm",()=>{
@@ -96,8 +95,6 @@ namespace EasyVibrance
             ClearPicker();
             page=next;
             historyOpen=false;
-            Find<Border>("DefaultHeader").Visibility=Visibility.Visible;
-            Find<Border>("NoticeHeader").Visibility=Visibility.Collapsed;
             Btn("EditorCancel").Visibility=Btn("EditorSubmit").Visibility=Visibility.Visible;
             Switch("MuteHdr").Visibility=VisibleIf(IsGuide);
             Label("NoticePolicy").Visibility=Visibility.Collapsed;
@@ -115,7 +112,13 @@ namespace EasyVibrance
                 Find<Image>("UpdateLogo").Visibility=VisibleIf(updates);
                 Find<Border>("EditorMark").Visibility=VisibleIf(!updates);
                 context.Visibility=VisibleIf(page!=DialogPage.Game);
+                System.Windows.Automation.AutomationProperties.SetHelpText(context,"");
                 context.ToolTip=context.Text=data.Current?.title ?? "";
+                var heading=Label("EditorTitle");
+                string help=IsGuide ? T(page==DialogPage.Hdr ? "KeepHdr" : "ColorStatus") : null;
+                heading.ToolTip=help;
+                System.Windows.Automation.AutomationProperties.SetHelpText(heading,help ?? "");
+                if (IsGuide) SetEditorIcon("M2,4 H22 V18 H2 Z M12,18 V22 M7,22 H17");
                 Btn("EditorSubmit").ToolTip=null;
                 Btn("ClearPresetKey").Visibility=page==DialogPage.Shortcut ? Visibility.Visible : Visibility.Collapsed;
                 Btn("IdentifyScreens").Visibility=page==DialogPage.Monitor ? Visibility.Visible : Visibility.Collapsed;
@@ -153,7 +156,6 @@ namespace EasyVibrance
             commitPreset=null;
             ClearPicker();
             Modal.Visibility=Visibility.Collapsed;
-            Find<Border>("NoticeHeader").Background=null;
             DialogMotion(null);
             if (focusBeforeDialog != null) Keyboard.Focus(focusBeforeDialog);
             Fields.Children.Clear();

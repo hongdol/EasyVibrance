@@ -37,7 +37,8 @@ namespace EasyVibrance
             Find<DockPanel>("InlineGuide").Visibility=VisibleIf(show);
             Find<StackPanel>("TargetDetails").Visibility=VisibleIf(!show);
             if (!show) return;
-            string title=color ? T("WideMode") : T("HdrInline",String.Join(", ",targets.Select(m=>m.Title)));
+            bool automatic=targets.Any(m=>modes[m]==ColorMode.Acm && m.SinglePanel);
+            string title=color ? T(automatic ? "AcmTitle" : "WideTitle") : T("HdrInline",String.Join(", ",targets.Select(m=>m.Title)));
             Btn("WelcomeHdr").Content=title+"   /   "+T("HdrHow");
             Label("InlineTitle").Text=title;
             Btn("InlineRead").ToolTip=title+" / "+T(color ? "ColorStatus" : "HowHdr");
@@ -98,19 +99,17 @@ namespace EasyVibrance
             Open(T("NoticeHdr"),DialogPage.Hdr);
             string screens=String.Join(", ",targets.Select(m=>m.Title));
             if (targets.Length==1 && targets[0].Primary) screens+="   /   "+T("Primary");
-            GuideBanner("NoticeHdr","KeepHdr");
-            Label("NoticeKicker").ToolTip=Label("NoticeKicker").Text=screens;
+            Label("EditorGame").ToolTip=Label("EditorGame").Text=screens;
             var color=Label("HdrColor");
             int supported=targets.Count(m=>vendors.TryGetValue(m,out var vendor) && vendor!=null);
             color.Text=T(supported==targets.Length ? "AvailableNow" : supported==0 ? "NoSaturation" : "SomeDisplays");
             color.Foreground=ColorOf(supported==targets.Length ? "EV.Green" : "EV.Orange");
-            Label("HdrInstructions").Text="1    "+T("PickGameStep")+"\n2    "+WithKey("Screen",T("PickMonitorStep"))+
-                "\n3    "+T("SaveHdrStep");
+            var shortcut=(System.Windows.Forms.Keys)data.appKeys["Screen"];
+            Label("HdrShortcut").Text=shortcut==System.Windows.Forms.Keys.None ? "" : KeyChord.Label(shortcut);
             Switch("MuteHdr").IsChecked=false;
             SetSteps(false);
             Btn("EditorCancel").Visibility=Visibility.Collapsed;
             Btn("EditorSubmit").Content=T("HdrOk");
-            Btn("NoticeClose").Focus();
         }
 
         void SetSteps(bool show)
@@ -121,32 +120,6 @@ namespace EasyVibrance
             if (show) Fade(box,.4,130);
         }
 
-        // Decode only for a visible notice. One brush belongs to this dialog,
-        // including trips into version history, and is released on close.
-        static void SetBannerArt(Border header, bool hdr, double scale)
-        {
-            string resource = hdr ? "display.jpg" : "prism.jpg";
-            int width = 160 * Math.Max(4, Math.Min(8, (int)Math.Ceiling(scale * 4)));
-            if (header.Tag as string == resource && header.Background is ImageBrush current &&
-                current.ImageSource is System.Windows.Media.Imaging.BitmapSource image &&
-                image.PixelWidth == width) return;
-
-            var brush = new ImageBrush(ImageOf(resource, width)) { Stretch = Stretch.Fill };
-            brush.Freeze();
-            header.Background = brush;
-            header.Tag = resource;
-        }
-
-        void Banner(bool hdr)
-        {
-            var header=Find<Border>("NoticeHeader");
-            SetBannerArt(header, hdr, VisualTreeHelper.GetDpi(Window).DpiScaleX);
-            header.Visibility=Visibility.Visible;
-            Find<Border>("DefaultHeader").Visibility=Visibility.Collapsed;
-            Find<StackPanel>("HdrHeading").Visibility=VisibleIf(hdr);
-            Find<StackPanel>("UpdateHeading").Visibility=VisibleIf(!hdr);
-        }
-
         void UpdatePresentation(bool ready)
         {
             if (!ready) historyOpen=false;
@@ -155,20 +128,16 @@ namespace EasyVibrance
             Find<Border>("HistoryCard").Visibility=VisibleIf(!offer);
             Find<StackPanel>("UpdateSummary").Visibility=VisibleIf(!ready);
             Find<DockPanel>("UpdatePreferences").Visibility=VisibleIf(!ready);
-            Find<Border>("DefaultHeader").Visibility=VisibleIf(!offer);
-            Find<Border>("NoticeHeader").Visibility=VisibleIf(offer);
+            Label("ModalTitle").Text=T(offer ? "NoticeUpdate" : "Updates");
+            var installed=ReleaseFeed.Installed.ToString(3);
+            Label("EditorGame").ToolTip=Label("EditorGame").Text=offer
+                ? "v"+installed+"  →  v"+staged.Version.ToString(3)
+                : T("InstalledVersion",installed);
             Label("NoticePolicy").Visibility=VisibleIf(offer);
             Btn("EditorSubmit").Visibility=VisibleIf(!historyOpen);
             if (historyOpen) Btn("EditorCancel").Content=T("GoBack");
             if (offer)
-            {
-                Banner(false);
-                Label("FromVersion").Text="v"+ReleaseFeed.Installed.ToString(3);
-                Label("ToVersion").Text="v"+staged.Version.ToString(3);
                 Label("NoticePolicy").Text=T(staged.RequiresRetry || !data.autoUpdates ? "ConfirmInstall" : "ExitVeto");
-                if (!Btn("NoticeClose").IsKeyboardFocusWithin && !Find<Border>("EditorPanel").IsKeyboardFocusWithin)
-                    Btn("NoticeClose").Focus();
-            }
         }
 
         void ToggleHistory()
@@ -201,8 +170,7 @@ namespace EasyVibrance
         void AddOfferRow(StackPanel rows, ReleaseHistory.Note note)
         {
             var summary=Text(note.Summary,15,"EV.Text");
-            summary.TextWrapping=TextWrapping.Wrap;
-            summary.TextTrimming=TextTrimming.None;
+            WrapNote(summary);
             summary.LineHeight=22;
             var arrow=new Path { Stroke=ColorOf("EV.Secondary"), StrokeThickness=1.6, VerticalAlignment=VerticalAlignment.Center,
                 Visibility=VisibleIf(note.Detail!=null), Data=Geometry.Parse("M1,1 L6,6 11,1") };
@@ -227,8 +195,7 @@ namespace EasyVibrance
             }
             button.ToolTip=note.Title;
             var detail=Text(note.Detail,14,"EV.Secondary");
-            detail.TextWrapping=TextWrapping.Wrap;
-            detail.TextTrimming=TextTrimming.None;
+            WrapNote(detail);
             detail.LineHeight=21;
             var more=new Border { BorderBrush=ColorOf("EV.Blue"),BorderThickness=new Thickness(2,0,0,0),
                 Padding=new Thickness(12,0,0,0),Margin=new Thickness(52,0,22,14),Child=detail,Visibility=Visibility.Collapsed };

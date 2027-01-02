@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using static EasyVibrance.Locale;
 
 namespace EasyVibrance
@@ -64,6 +65,52 @@ namespace EasyVibrance
                     AddChange(list,item.Kind,item.Text[lang]);
         }
 
+        // Downloaded notes vary in length. Prefer a phrase boundary in two-line
+        // labels, but leave explicit newlines, longer text and codes to WPF.
+        internal static string BalanceNote(string source,string language,double width,Func<string,double> measure)
+        {
+            if (width<=0 || source.Length<12 || source.Length>320 || source.IndexOf('\n')>=0) return source;
+            double full=measure(source);
+            if (full<=width || full>width*2) return source;
+            int split=-1, best=int.MaxValue;
+            for (int i=source.Length/3; i<=source.Length*2/3; i++)
+            {
+                char prev=source[i-1], next=source[i];
+                bool end="。！？、，.!?,".IndexOf(prev)>=0;
+                if (next!=' ' && !(language=="ja" && (end || "はがをにでとも".IndexOf(prev)>=0))) continue;
+                if (language=="ru" && i>=2 && source[i-2]==' ') continue;
+                if (language=="ja" && "。、！？）」』】".IndexOf(next)>=0) continue;
+                int score=Math.Abs(source.Length-2*i)-(end ? source.Length/5 : 0);
+                if (score<best) { best=score; split=i; }
+            }
+            if (split<0) return source;
+            string left=source.Substring(0,split).TrimEnd(), right=source.Substring(split).TrimStart();
+            if (right.Length==0 || ".,!?、。）」』】".IndexOf(right[0])>=0 ||
+                measure(left)>width || measure(right)>width) return source;
+            return left+"\n"+right;
+        }
+
+        static void WrapNote(TextBlock label)
+        {
+            label.TextWrapping=TextWrapping.Wrap;
+            label.TextTrimming=TextTrimming.None;
+            string source=label.Text;
+            if (source.Contains("\n")) return;
+            var language=Locale.Culture.TwoLetterISOLanguageName;
+            label.SizeChanged+=(s,e)=>{
+                if (!e.WidthChanged || e.NewSize.Width<=0 ||
+                    (label.Text==source && e.NewSize.Height<=label.LineHeight+1)) return;
+                var probe=new TextBlock { Language=label.Language, FontFamily=label.FontFamily,
+                    FontSize=label.FontSize, FontWeight=label.FontWeight, UseLayoutRounding=label.UseLayoutRounding };
+                TextOptions.SetTextFormattingMode(probe,TextOptions.GetTextFormattingMode(label));
+                label.Text=BalanceNote(source,language,e.NewSize.Width,value=>{
+                    probe.Text=value;
+                    probe.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+                    return probe.DesiredSize.Width;
+                });
+            };
+        }
+
         static void AddChange(StackPanel rows, string kind, string summary)
         {
             var line=new DockPanel { Margin=new Thickness(0,10,0,0) };
@@ -76,8 +123,7 @@ namespace EasyVibrance
                 line.Children.Add(badge);
             }
             var text=Text(summary,14,"EV.Text");
-            text.TextWrapping=TextWrapping.Wrap;
-            text.TextTrimming=TextTrimming.None;
+            WrapNote(text);
             text.LineHeight=21;
             line.Children.Add(text);
             rows.Children.Add(line);
