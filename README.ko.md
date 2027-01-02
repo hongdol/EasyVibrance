@@ -102,7 +102,7 @@ NVIDIA의 SDR 복제 환경과 HDR·SDR 확장 환경에서 테스트했습니�
 아래는 1.6.0의 업데이트 알림입니다. **1.6.1은 설명을 위한 예시입니다.**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/ready-ko.png" width="840" alt="EasyVibrance 1.6.0 — 업데이트 알림 예시에서 주요 변경 사항, 나중에, 설치 후 다시 시작 버튼이 보이는 화면">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/e4e250522ddc3b57f45fb60222fb3a02b1f63d99/assets/ready-ko.png" width="840" alt="EasyVibrance 1.6.0 — 업데이트 알림 예시에서 주요 변경 사항, 나중에, 설치 후 다시 시작 버튼이 보이는 화면">
 </p>
 
 - 자동 업데이트는 기본으로 켜져 있습니다. 등록한 앱이 백그라운드에서 실행 중이어도 수동으로 최신 버전을 확인할 수 있습니다. 새 버전이 있으면 표시된 앱을 종료하고 화면 복구를 마친 뒤 다시 시도하세요. `.easyvibrance-update`는 설치 작업 폴더입니다. 폴더가 있다는 것만으로 업데이트가 중단되지는 않습니다.

@@ -102,7 +102,7 @@ Click the version number at the top to check for updates. Select a version under
 The next screenshot shows an update prompt in 1.6.0. **Version 1.6.1 is an example only.**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/ready-en.png" width="840" alt="EasyVibrance 1.6.0 — Sample update prompt with expandable changes, Later and Install and restart">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/e4e250522ddc3b57f45fb60222fb3a02b1f63d99/assets/ready-en.png" width="840" alt="EasyVibrance 1.6.0 — Sample update prompt with expandable changes, Later and Install and restart">
 </p>
 
 - Automatic updates are on by default. Manual version checks work even while a registered app runs in the background. If a newer version is available, close the named app and let display recovery finish before retrying. The `.easyvibrance-update` folder holds installer files. Its presence alone does not pause updates.

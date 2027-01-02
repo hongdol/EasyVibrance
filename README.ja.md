@@ -102,7 +102,7 @@ NVIDIA の SDR 複製表示と HDR・SDR の拡張表示で動作を確認しま
 次の画像は 1.6.0 での更新通知の例です。**1.6.1 は説明用の架空のバージョンです。**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/0364810307e137aa4b38a2f4fe59e0aa8402533a/assets/ready-ja.png" width="840" alt="EasyVibrance 1.6.0 — 主な変更点と「後で」「インストールして再起動」を表示した更新通知の例">
+  <img src="https://raw.githubusercontent.com/hongdol/EasyVibrance/e4e250522ddc3b57f45fb60222fb3a02b1f63d99/assets/ready-ja.png" width="840" alt="EasyVibrance 1.6.0 — 主な変更点と「後で」「インストールして再起動」を表示した更新通知の例">
 </p>
 
 - 自動更新は既定でオンです。 登録したアプリがバックグラウンドで動作中でも、手動で最新版を確認できます。更新がある場合は表示されたアプリを終了し、画面の復元後に再試行してください。`.easyvibrance-update` は更新用の作業フォルダーです。存在するだけで更新が停止することはありません。
